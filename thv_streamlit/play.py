@@ -3,16 +3,15 @@ from .common import ROOT, embed, secret, store, style
 
 @st.cache_data
 def page_html() -> str:
-    return (ROOT / 'index.html').read_text(encoding='utf-8')
+    return (ROOT / 'index.html').read_text(encoding='utf-8').replace('</head>', '<style>.ver{display:none}</style></head>', 1)   # the app strip above carries the version
 
 def run():
     # Let the embedded game fill the window instead of a fixed-height box.
     st.markdown("""<style>
-      .block-container{padding:2.6rem 0 0 0 !important;max-width:100% !important}
-      header[data-testid="stHeader"]{background:#eceff3;height:2.6rem;min-height:2.6rem;box-shadow:none}   /* a slim strip in the game's own colour that keeps only the page menu (review 27, o2) */
-      [data-testid="stDecoration"]{display:none}
-      iframe{width:100% !important;height:calc(100vh - 2.6rem) !important;border:0}
-      footer{display:none}
+      .block-container{padding:0 !important;max-width:100% !important}
+      [data-testid="stVerticalBlock"]{gap:0 !important}
+      .thv-links{margin:0}
+      iframe{width:100% !important;height:calc(100vh - 2.4rem) !important;border:0;display:block}
       [data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]{display:none !important}
     </style>
     """, unsafe_allow_html=True)

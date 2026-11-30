@@ -14,7 +14,7 @@ def build():
               .replace('/*@FONT_SERIF@*/', b64('newsreader-latin-wght-normal.woff2'))
               .replace('/*@FONT_SERIF_I@*/', b64('newsreader-latin-wght-italic.woff2')))
     data = json.dumps(bank, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
-    html = (SRC / 'shell.html').read_text(encoding='utf-8')
+    html = (SRC / 'shell.html').read_text(encoding='utf-8').replace('/*@VERSION@*/', (ROOT / 'VERSION').read_text().strip())
     parts = {'/*@CSS@*/': css, '/*@BANK@*/': data,
              '/*@SCORING@*/': (SRC / 'scoring.js').read_text(encoding='utf-8'),
              '/*@JS@*/': (SRC / 'tie.js').read_text(encoding='utf-8') + (SRC / 'app.js').read_text(encoding='utf-8')}

@@ -818,13 +818,12 @@ function fitQuestion() {   // on a large screen the question and its instrument 
   root.style.removeProperty('--fitw'); qa('.focus-card').forEach(e => { e.style.zoom = ''; e.style.minHeight = '' });
   if (!card || innerWidth < 1000) return;
   const natural = () => Math.max(...[...card.children].map(e => e.offsetHeight)), avail = innerHeight - 230;
-  let z = Math.max(1, Math.min(1.6, innerWidth / (base === 1240 ? 1010 : 760), avail * 0.86 / natural()));
+  let z = Math.max(1, Math.min(1.25, innerWidth / (base === 1240 ? 1010 : 760), avail * 0.97 / natural()));
   for (let k = 0; k < 4 && z > 1; k++) {
     root.style.setProperty('--fitw', Math.min(base * z, innerWidth) + 'px'); card.style.zoom = z; card.style.minHeight = '0';
-    if (natural() * z <= avail * 0.9) break; z = Math.max(1, z - 0.08);
+    if (natural() * z <= avail * 0.98) break; z = Math.max(1, z - 0.08);
   }
   if (z <= 1) { root.style.removeProperty('--fitw'); card.style.zoom = ''; card.style.minHeight = ''; return }
-  card.style.minHeight = innerHeight >= 760 && base === 1240 ? (innerHeight - 250) / z + 'px' : '';
 }
 function balanceRecord() {   // the record page's two columns end together: "By area" goes under "This round" when the left column is the taller one (review 47, m-5)
   const g = qs('.rec-grid'); if (!g) return; const [a, b] = g.querySelectorAll(':scope>.rec-col'); if (!a || !b) return;

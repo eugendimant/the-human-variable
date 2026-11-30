@@ -3,6 +3,7 @@ from pathlib import Path
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / 'VERSION').read_text().strip()
 FORMAT_NAME = {'choice': 'Pick one', 'causal': 'Find the cause', 'multi': 'Pick two', 'estimate': 'Estimate', 'forecast': 'Forecast',
                'rank': 'Rank', 'allocate': 'Allocate', 'delegate': 'Delegate'}
 
@@ -33,7 +34,7 @@ def tutor():
 STYLE = """<style>
 html, body, [class*="css"], .stMarkdown, .stButton button, input, textarea { font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }
 .stApp { background: #eceff3; color: #14203a; }
-header[data-testid="stHeader"] { background: transparent; }
+header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer { display: none !important; }   /* one top bar only: ours (owner, 2026-11-30) */
 h1 { font-weight: 800; letter-spacing: -0.035em; }
 .stMarkdown p { font-size: 17px; line-height: 1.5; }
 .stButton button, .stFormSubmitButton button, .stDownloadButton button { border-radius: 999px; border: 1.5px solid #14203a; background: #fff; color: #14203a; font-weight: 700; padding: .45rem 1.1rem; }
@@ -41,9 +42,11 @@ h1 { font-weight: 800; letter-spacing: -0.035em; }
 .stButton button:hover { border-color: #2f54eb; color: #2f54eb; }
 .stButton button[kind="primary"]:hover, .stFormSubmitButton button:hover { background: #1f3cc2; border-color: #1f3cc2; color: #fff; }   /* white on blue keeps 6:1 (audit 34) */
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stSidebarNav"] { display: none !important; }   /* no menu of internal pages: students use the links above, the instructor page asks for its passcode (owner, 2026-11-18) */
-.thv-links { position: fixed; top: .55rem; right: 6.5rem; z-index: 1000000; display: flex; gap: 8px; font: 600 14px/1.2 'Helvetica Neue', Arial, sans-serif; }
-.thv-links a { color: #14203a; text-decoration: none; border: 1px solid #14203a; border-radius: 6px; padding: 6px 12px; background: #fff; }
-.thv-links a:hover { border-color: #2f54eb; color: #2f54eb; }
+.thv-links { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 2.4rem; padding: 0 1rem; margin: 0 0 .6rem; background: #fff; border-bottom: 1px solid #cbd3dd; font: 600 14px/1.2 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }
+.thv-links nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.thv-links a { color: #14203a; text-decoration: none; }
+.thv-links a:hover { color: #2f54eb; }
+.thv-links .thv-ver { color: #5b6678; font-weight: 500; font-size: 12px; font-variant-numeric: tabular-nums; }
 .block-container { padding-top: 1.2rem; max-width: 1180px; }
 h1, h2, h3 { letter-spacing: -0.02em; }
 .thv-code { font-size: 64px; font-weight: 800; letter-spacing: .12em; color: #14203a; line-height: 1; }
@@ -51,7 +54,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .thv-ev { color: #7d5200; font-weight: 700; }
 </style>"""
 
-LINKS = '<div class="thv-links"><a href="./" target="_self">Play</a><a href="join" target="_self">Join a class</a><a href="tutor" target="_self">Ask the tutor</a><a href="teach" target="_self">Admin</a></div>'
+LINKS = f'<div class="thv-links"><nav><a href="./" target="_self">Play</a><a href="join" target="_self">Join a class</a><a href="tutor" target="_self">Ask the tutor</a><a href="teach" target="_self">Admin</a></nav><span class="thv-ver" title="Version of this app">v{VERSION}</span></div>'
 
 def style(): st.markdown(STYLE + LINKS, unsafe_allow_html=True)
 

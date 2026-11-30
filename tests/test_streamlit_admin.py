@@ -29,3 +29,13 @@ def test_every_page_hides_the_sidebar_and_links_to_join_and_admin():
     from thv_streamlit import common
     assert 'stSidebar' in common.STYLE and 'display: none' in common.STYLE
     assert all(f'href="{h}"' in common.LINKS for h in ('./', 'join', 'tutor', 'teach'))
+
+
+def test_one_version_number_shows_top_right_on_the_page_and_on_the_streamlit_app():
+    import re
+    from thv_streamlit import common
+    v = (ROOT / 'VERSION').read_text().strip()
+    assert re.fullmatch(r'\d+', v)
+    page = (ROOT / 'index.html').read_text(encoding='utf-8')
+    assert f'<span class="ver" title="Version of this page">v{v}</span>' in page
+    assert f'>v{v}</span>' in common.LINKS and 'thv-ver' in common.LINKS
