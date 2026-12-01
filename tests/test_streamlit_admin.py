@@ -28,7 +28,7 @@ def test_admin_page_is_off_without_a_passcode(tmp_path, monkeypatch):
 def test_every_page_hides_the_sidebar_and_links_to_join_and_admin():
     from thv_streamlit import common
     assert 'stSidebar' in common.STYLE and 'display: none' in common.STYLE
-    assert all(f'href="{h}"' in common.LINKS for h in ('./', 'join', 'tutor', 'teach'))
+    assert all(f'href="{h}"' in common.LINKS for h in ('join', 'tutor', 'teach'))
 
 
 def test_one_version_number_shows_top_right_on_the_page_and_on_the_streamlit_app():
@@ -39,3 +39,8 @@ def test_one_version_number_shows_top_right_on_the_page_and_on_the_streamlit_app
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
     assert f'<span class="ver" title="Version of this page">v{v}</span>' in page
     assert f'>v{v}</span>' in common.LINKS and 'thv-ver' in common.LINKS
+
+
+def test_streamlit_strip_has_no_second_play_link_the_game_has_its_own():
+    from thv_streamlit import common
+    assert '>Play<' not in common.LINKS

@@ -10,7 +10,7 @@
   --ev:#e0a01c;--ev-soft:#fbefd2;--ev-ink:#7d5200;
   --good:#1d7a52;--bad:#b4362a;
   --sans:'Schibsted Grotesk',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
-  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+  --serif:var(--sans);   /* one typeface on every page (owner, 2026-12-01: too many different fonts) */
   --r-panel:14px;--r-ctl:10px;--gut:clamp(16px,4vw,56px);--max:1280px;
   --t1:clamp(40px,6.2vw,88px);--t2:clamp(30px,3.6vw,48px);--t3:clamp(22px,2.2vw,30px);--t4:19px;--t5:16px;--t6:14px;--t7:12.5px;
 }

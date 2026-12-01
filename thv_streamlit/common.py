@@ -54,7 +54,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .thv-ev { color: #7d5200; font-weight: 700; }
 </style>"""
 
-LINKS = f'<div class="thv-links"><nav><a href="./" target="_self">Play</a><a href="join" target="_self">Join a class</a><a href="tutor" target="_self">Ask the tutor</a><a href="teach" target="_self">Admin</a></nav><span class="thv-ver" title="Version of this app">v{VERSION}</span></div>'
+LINKS = f'<div class="thv-links"><nav><a href="join" target="_self">Join a class</a><a href="tutor" target="_self">Ask the tutor</a><a href="teach" target="_self">Admin</a></nav><span class="thv-ver" title="Version of this app">v{VERSION}</span></div>'
 
 def style(): st.markdown(STYLE + LINKS, unsafe_allow_html=True)
 

@@ -1192,3 +1192,9 @@ Reviewers have scored visual 12/15 for six reviews and called the look "a well-m
 - **One typeface on predict screens (owner, 2026-11-30: "too many different fonts").** The scene text and the forecast claim were serif over sans options. Both are sans now; the claim is smaller. The type audit lists 45 sans sizes and 30+ serif rules still to cut (reveal text, library, record).
 - **Wasted space.** The forced centring of the card (`min-height: calc(100vh - 250px)`) and its JS twin are gone. The zoom cap is 1.25 (was 1.6) so text does not balloon. Bottom padding 112 px (was 140).
 - Not done yet: reveal-column gaps (about 174 px), mobile forecast, allocate and causal overflow, library and record gaps, a single size scale in place of about 100 literal px values.
+
+## Iteration 94
+- **Second Play removed (owner, 2026-12-01).** The Streamlit strip now holds Join a class, Ask the tutor and Admin; the game has its own Play. Test added.
+- **One typeface everywhere (owner, 2026-11-30 and 2026-12-01).** The serif variable now points at the sans, so reveal text, library, record, modals and the front page lede use Schibsted Grotesk only.
+- Version is v94 (file `VERSION`). The owner's 2026-12-01 screenshot showed the previous Streamlit build, which had not redeployed.
+- Still open: reveal-column gaps, mobile overflow on forecast, allocate and causal, one size scale.
