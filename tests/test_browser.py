@@ -944,7 +944,7 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         first = inst.text_content('.rp-first'); assert 'The study found US$94.15 in cash first.' in first and first.startswith('The room put ')
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
-        assert 'Scored out of 100: the share of pairs you put in the study’s order.' in ph.text_content('.score-how')
+        assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
         assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and 'ranked first' in ph.text_content('.hb-scale')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[1]]['question'])
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
