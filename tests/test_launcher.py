@@ -26,6 +26,23 @@ def test_no_tunnel_url_stops_with_a_plain_message():
     assert 'did not give a public link' in str(e.value) and 'no such host' in str(e.value)
 
 
+def test_a_silent_cloudflared_times_out_with_a_plain_message():
+    """Round 2 review M6: readline blocks, so the timeout must not depend on a line arriving."""
+    def silent():
+        yield 'starting'
+        time.sleep(30); yield 'never'
+    t0 = time.time()
+    with pytest.raises(SystemExit) as e: L.tunnel_url(silent(), timeout=1)
+    assert time.time() - t0 < 5 and 'did not answer in 1 seconds' in str(e.value)
+
+
+def test_bat_runs_python_to_find_it_and_needs_the_unzipped_folder():
+    """Round 2 review M7: the Microsoft Store stub passes 'where python', so the .bat runs python --version instead."""
+    bat = (ROOT / 'start_cambridge.bat').read_bytes().decode()
+    assert '\r\n' in bat and 'where python' not in bat and 'python --version' in bat and 'py -3 --version' in bat
+    assert 'Extract All' in bat and '3.10' in bat and 'Add python.exe to PATH' in bat
+
+
 def test_console_link_carries_the_session_in_the_fragment_only():
     s = {'code': 'AB2CD', 'secret': 'k' * 32, 'title': 'Cambridge Judge EMBA', 'preset': L.PRESET}
     link = L.console_link(PUBLIC, s)

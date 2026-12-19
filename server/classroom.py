@@ -102,8 +102,9 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
     elif f == 'estimate':
         e = c['estimate']; u = e.get('unit', '%'); lo, hi = e['target'] - e['tolerance'], e['target'] + e['tolerance']
         out['popular'] = {'label': 'Room median', 'text': _num(statistics.median(answers), u), 'pct': None}
-        k, m = tally(('below ' + _num(lo, u)) if a < lo else ('above ' + _num(hi, u)) if a > hi else None for a in answers)
-        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, '. The study found '], [1, _num(e['target'], u)], [0, '.']]}
+        gap = _num(e['tolerance'], '') + (' percentage points' if u == '%' else ' ' + u.strip() if u.strip() else '')
+        k, m = tally(f'more than {gap} below' if a < lo else f'more than {gap} above' if a > hi else None for a in answers)
+        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, ' the study’s '], [1, _num(e['target'], u)], [0, '.']]}   # says how far off, not a band edge (round 2 review, m10)
     elif f == 'rank':
         top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
         k, m = tally(a[0] for a in answers if a)
@@ -252,7 +253,7 @@ class Store:
     def submit(self, code: str, token: str, answer, confidence=None, challenge=None) -> dict:
         r = self._row(code); num = self._participant(code, token)
         if r[4] != 'open': raise Conflict('Responses are closed for this decision')
-        if challenge is not None and challenge != r[3]: raise Conflict('The class has moved on; that answer was for an earlier decision')   # never filed under another decision (audit 49, M1)
+        if challenge is not None and challenge != r[3]: raise Conflict('The class has moved on. That answer was for an earlier decision')   # never filed under another decision (audit 49, M1)
         c = CHALLENGES[r[3]]
         if not scoring.valid(c, answer): raise ClassroomError('That answer does not fit this decision')
         if confidence is not None and (type(confidence) not in (int, float) or not 0 <= confidence <= 100): raise ClassroomError('Confidence must be 0 to 100')
@@ -297,7 +298,7 @@ class Store:
 
     def scoreboard(self, code: str) -> dict:
         """The room against the evidence, over every decision this session has revealed, from the stored responses.
-        A participant who skipped decisions is scored over the decisions they answered; the count is reported."""
+        A participant who skipped decisions is scored over the decisions they answered, ranked below everyone who answered more, and the count is reported."""
         db = self.db()
         revealed = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES]
         names = dict(db.execute('SELECT num, name FROM participants WHERE code=?', (code,)).fetchall())
@@ -313,8 +314,9 @@ class Store:
         for num, cid, a, sc, ok in rows:
             p = people.setdefault(num, {'number': num, 'name': names.get(num, ''), 'total': 0.0, 'answered': 0, 'matched': 0})
             p['total'] += sc; p['answered'] += 1; p['matched'] += ok; all_scores.append(sc)
-        ranked = sorted(people.values(), key=lambda p: (-p['total'], -p['answered'], p['number']))
-        top = [p | {'total': round(100 * p['total'])} for p in ranked[:3]]
+        # most decisions answered first, then the average per answered decision: skipping a risky forecast can never lift anyone up the list
+        ranked = sorted(people.values(), key=lambda p: (-p['answered'], -p['total'] / p['answered'], p['number']))
+        top = [p | {'total': round(100 * p['total']), 'average': round(100 * p['total'] / p['answered'])} for p in ranked[:3]]
         answered = [d for d in decisions if d['n']]
         worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
         misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])

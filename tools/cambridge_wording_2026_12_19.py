@@ -5,11 +5,12 @@ an edit whose old text is gone and whose new text is present is skipped, any oth
 Terms defined in place: ECUs (now "points"), trustees, stakes, the safe middle option, variance.
 Wallet items say "reported to the owner", the measure the study used (cohn19, Fig. 2 legend).
 The open-dashboard reveal states the two comparisons behind 20% and 21.9 (prox22, PDF pages 3 and 6)."""
-import json
+import json, re
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 bp = ROOT / 'src/bank.json'; B = json.loads(bp.read_text())
 C = {c['id']: c for c in B['challenges']}
+LATER = set(re.findall(r"\('([\w-]+)', '([\w.]+)', '", (ROOT / 'tools/cambridge_review_2026_12_19.py').read_text()))   # fields a later script rewrites in full
 
 EDITS = [
     # civic-wallet-rank
@@ -60,11 +61,12 @@ def put(c, path, v):
 changed = 0
 for cid, path, old, new in EDITS:
     cur = get(C[cid], path)
-    if new in cur: continue
+    if new in cur or new.rstrip(';') in cur: continue   # the house-style script later turns a closing semicolon into a full stop
     if old in cur:
         put(C[cid], path, cur.replace(old, new, 1)); changed += 1
         print(f'{cid} {path}\n  before: {cur}\n  after:  {get(C[cid], path)}')
     else:
+        if (cid, path) in LATER: continue   # rewritten in full by tools/cambridge_review_2026_12_19.py
         raise SystemExit(f'{cid} {path}: neither old nor new text found')
 bp.write_text(json.dumps(B, ensure_ascii=False, indent=1) + '\n')
 print(changed, 'edits applied')

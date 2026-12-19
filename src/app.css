@@ -847,3 +847,4 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 /* how a decision is scored, under the score in a live class (council round 2) */
 .score-how{margin:-8px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:60ch}
 .rp-first{margin:12px 0 0;font-size:16px;line-height:1.4}
+.ed-note+.ed-note{margin-top:12px}   /* two paragraphs on the class edition home, not one block (round 2 review, m1) */

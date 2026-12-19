@@ -6,7 +6,7 @@ public address, so the join link, QR code and room code on screen work from any 
 Close this window to stop everything.
 """
 from __future__ import annotations
-import base64, json, os, platform, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.request, webbrowser
+import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.request, webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -60,14 +60,30 @@ def cloudflared() -> str:
 
 
 def tunnel_url(lines, timeout: float = 90) -> str:
-    """The https://....trycloudflare.com address cloudflared prints while it starts."""
-    end, seen = time.time() + timeout, []
-    for line in lines:
+    """The https://....trycloudflare.com address cloudflared prints while it starts.
+    A reader thread hands the lines over, so a silent cloudflared still ends in a plain message after `timeout` seconds.
+    The thread keeps reading afterwards, so cloudflared never blocks on a full pipe."""
+    q, seen, end = queue.Queue(), [], time.time() + timeout
+    def pump():
+        for line in lines: q.put(line)
+        q.put(None)
+    threading.Thread(target=pump, daemon=True).start()
+    while True:
+        try: line = q.get(timeout=max(0.0, end - time.time()))
+        except queue.Empty:
+            raise SystemExit(f'Cloudflare did not answer in {round(timeout)} seconds. Check the internet connection, close this window and double-click again.\n' + '\n'.join(seen[-5:]))
+        if line is None: break
         m = URL_RE.search(line)
         if m and m.group(0) != 'https://api.trycloudflare.com': return m.group(0)
         seen.append(line.rstrip())
-        if time.time() > end: break
-    raise SystemExit('Cloudflare did not give a public link. Check the internet connection and double-click again.\n' + '\n'.join(seen[-5:]))
+    raise SystemExit('Cloudflare did not give a public link. Check the internet connection, close this window and double-click again.\n' + '\n'.join(seen[-5:]))
+
+
+def keep_awake() -> None:
+    """Windows: no sleep and no screen-off while this window is open (the class link stops if the laptop sleeps)."""
+    if os.name == 'nt':
+        try: import ctypes; ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001 | 0x00000002)
+        except Exception: pass
 
 
 def get_ok(url: str, timeout: float) -> bool:
@@ -95,6 +111,7 @@ def console_link(public: str, session: dict) -> str:
 
 def main() -> None:
     os.chdir(ROOT)
+    if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
     port = free_port()
     env = dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode)
@@ -109,19 +126,28 @@ def main() -> None:
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
         procs.append(cf)
         public = tunnel_url(iter(cf.stdout.readline, ''))
-        threading.Thread(target=lambda: [None for _ in iter(cf.stdout.readline, '')], daemon=True).start()   # keep reading so cloudflared never blocks
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode)
-        webbrowser.open(console_link(public, session))
+        webbrowser.open(console_link(public, session)); keep_awake()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
         say(f'  Join link:   {public}/?room={session["code"]}&edition=cambridge')
         say(f'  Room code:   {session["code"]}')
-        say(f'  Passcode for a new session, if you need one: {passcode}')
-        say('Keep this window open during the class. Close it to stop.')
+        say('If you close the browser tab, click this window and press Enter: the console opens again on the same session.')
+        say('To start a fresh session instead, type new and press Enter.')
+        say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
+        def keys():
+            nonlocal session
+            try:
+                for line in sys.stdin:
+                    if line.strip().lower() == 'new':
+                        session = create_session(port, passcode); say(f'New session {session["code"]}. Join link: {public}/?room={session["code"]}&edition=cambridge')
+                    webbrowser.open(console_link(public, session))
+            except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
+        threading.Thread(target=keys, daemon=True).start()
         while all(p.poll() is None for p in procs): time.sleep(2)
-        say('The server or the public link stopped. Close this window and double-click again.')
+        say('The server or the public link stopped. Close this window and double-click again. The room will need the new link.')
     except KeyboardInterrupt:
         pass
     finally:

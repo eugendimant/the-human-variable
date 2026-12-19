@@ -178,3 +178,10 @@ body.projector:has(.sb-card) .play-grid{margin-top:0!important}
 /* projector reveal: the instructor's controls (hidden until pointed at) sit below the lesson, so they leave no gap under the question */
 body.projector .play-grid>.card>.rv-col{grid-column:2;grid-row:1/span 30}body.projector .rv-col>.proj-controls{margin-top:14px}
 @media (min-width:900px){.join-url>span{white-space:nowrap}}   /* a long tunnel address breaks before /?room, never inside the host or after the ? */
+/* round 2 review M5: while answers are open the question and its options take most of the width, so long scenes wrap into fewer lines and the fit zoom keeps text at 20 px or more at 1280x720 */
+body.projector .play-grid>.card:not(:has(.rv)){grid-template-columns:minmax(0,2.7fr) minmax(0,1fr);column-gap:36px}
+body.projector .play-grid>.card:not(:has(.rv)) .count-row{padding:24px 0 24px 24px}
+body.projector .play-grid>.card:not(:has(.rv)) .count-row b{font-size:clamp(80px,8vw,150px)}
+body.projector .play-grid>.card:not(:has(.rv)) .present-opts li{padding-top:5px;padding-bottom:5px}
+body.projector .play-grid>.card:not(:has(.rv)) .scene{margin-bottom:12px}
+body.projector .play-grid>.card:not(:has(.rv)){padding-top:20px;padding-bottom:20px}body.projector .play-grid>.card:not(:has(.rv)) .present-opts{margin-bottom:10px}

@@ -195,6 +195,19 @@ def test_room_results_over_revealed_decisions_with_skips(store):
     store.control(code, key, 'end')
     assert not store.db().execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]   # names go with the session
 
+def test_skipping_a_forecast_never_tops_the_room(store):
+    """Round 2 review B1: a confident wrong forecast can score below zero, so the top three put everyone who answered more
+    decisions first and then rank by the average per answered decision, which is what the projector shows."""
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+    full, skip = store.join(code, 'Full'), store.join(code, 'Skip')
+    ch = cl.CHALLENGES['dimant-deviant-choice']; store.control(code, key, 'open', ch['id'])
+    store.submit(code, full['token'], ch['answer']); store.submit(code, skip['token'], ch['answer']); store.control(code, key, 'reveal')
+    fc = cl.CHALLENGES['bz08']; store.control(code, key, 'open', fc['id'])
+    store.submit(code, full['token'], 0 if fc['forecast']['truth'] else 100); store.control(code, key, 'reveal')   # sure and wrong: -100
+    sb = store.control(code, key, 'results')['scoreboard']
+    assert [p['name'] for p in sb['top']] == ['Full', 'Skip']
+    assert sb['top'][0]['average'] == 0 and sb['top'][1]['average'] == 100 and sb['top'][0]['answered'] == 2
+
 def test_consensus_miss_for_each_format_in_the_sequence():
     """A miss line is written only when more than half the room gave the same answer and the evidence says otherwise."""
     rank = cl.CHALLENGES['civic-wallet-rank']; wrong_first = [i for i in range(3) if i != rank['rankAnswer'][0]][0]
@@ -204,7 +217,7 @@ def test_consensus_miss_for_each_format_in_the_sequence():
     assert cl.popular(fc, [bad, bad, 50])['miss']['pct'] == 67 and cl.popular(fc, [bad, 100 - bad])['miss'] is None   # half is not most
     e = cl.CHALLENGES['dimant-proximity-estimate']['estimate']
     r = cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['max']] * 3)
-    assert r['miss'] and ''.join(t for _, t in r['miss']['parts']).endswith(f"The study found {e['target']:g}%.") and r['popular']['label'] == 'Room median'
+    assert r['miss'] and ''.join(t for _, t in r['miss']['parts']).endswith(f"estimated more than {e['tolerance']:g} percentage points above the study’s {e['target']:g}%.") and r['popular']['label'] == 'Room median'
     assert cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['target']] * 3)['miss'] is None
     multi = cl.CHALLENGES['biz05']; wrong = [i for i in range(len(multi['options'])) if i not in multi['multiAnswers']][:1] + multi['multiAnswers'][:1]
     r = cl.popular(multi, [wrong, wrong[::-1], multi['multiAnswers']])

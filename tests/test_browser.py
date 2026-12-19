@@ -804,10 +804,32 @@ PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parse
   for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) if (hit(boxes[i], boxes[j])) out.push('overlap: ' + leaves[i].textContent.trim().slice(0, 20) + ' | ' + leaves[j].textContent.trim().slice(0, 20))
   const code = document.querySelector('.join-code'), qr = document.querySelector('svg.qr'), url = document.querySelector('.join-url');
   // the text the room reads on a reveal and on the results, after the fit zoom (council round 2: at least 20 px at 1280x720)
-  const main = [...document.querySelectorAll('.pl-explain, .proj-left .lesson p, .rv-row > span:first-child, .rp-name, .rp-first, .sb-line, .sb-dt, .sb-name, .sb-n, .sb-top strong, .sb-h3')].filter(vis);
+  const main = [...document.querySelectorAll('.play-grid>.card:not(:has(.rv)) .scene, .play-grid>.card:not(:has(.rv)) .present-opts li, .play-grid>.card:not(:has(.rv)) .claim, .pl-explain, .proj-left .lesson p, .rv-row > span:first-child, .rp-name, .rp-first, .sb-line, .sb-dt, .sb-name, .sb-n, .sb-top strong, .sb-h3')].filter(vis);
   const ctl = [...document.querySelectorAll('.play-grid .proj-controls')].filter(vis);
   return { bad: out, code: code && vis(code) ? parseFloat(getComputedStyle(code).fontSize) * z : null, qr: qr && vis(qr) ? qr.getBoundingClientRect().width : null, url: url && vis(url) ? url.textContent : null,
     minText: main.length ? Math.min(...main.map(e => parseFloat(getComputedStyle(e).fontSize) * z)) : null, controls: ctl.length ? Math.min(...ctl.map(e => +getComputedStyle(e).opacity)) : null } })()"""
+
+def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
+    """Round 2 review M5: while answers are open, the scene, claim and options of each of the nine decisions read at 20 px or
+    more at 1280x720 after the fit zoom, with nothing cut or overlapping."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'open.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = app.STORE.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+        bad = {}
+        for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+            app.STORE.control(code, key, 'open', cid); inst.reload(); inst.wait_for_selector('.stage-h'); inst.wait_for_timeout(600)
+            r = inst.evaluate(PROJ_JS)
+            if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad[cid] = (r['minText'], r['bad'][:3])
+            app.STORE.control(code, key, 'reveal')
+        assert not bad, bad
+        assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()
 
 def test_projector_fits_every_live_state(browser, tmp_path):
     """Cambridge build, item 4: at 1280x720 and 1906x907 the projected waiting, open, answers-arriving, reveal and results screens
