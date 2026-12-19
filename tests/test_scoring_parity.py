@@ -9,7 +9,7 @@ def cases():
     for c in BANK['challenges']:
         f = c['format']
         for _ in range(6):
-            if f in ('choice', 'causal'): r = rnd.randrange(len(c['options']))
+            if f in ('choice', 'causal', 'poll'): r = rnd.randrange(len(c['options']))
             elif f == 'multi': r = rnd.sample(range(len(c['options'])), 2)
             elif f == 'estimate': r = rnd.randint(c['estimate']['min'], c['estimate']['max'])
             elif f == 'forecast': r = rnd.randrange(0, 101, 5)
@@ -35,6 +35,7 @@ def test_parity():
 def test_answers_score_full():
     for c in BANK['challenges']:
         f = c['format']
+        if f == 'poll': continue   # no answer key: tests/test_classroom.py checks that a poll never scores
         r = {'choice': c.get('answer'), 'causal': c.get('answer'), 'multi': c.get('multiAnswers'), 'estimate': (lambda e: e and e['min'] + round((e['target'] - e['min']) / e.get('step', 1)) * e.get('step', 1))(c.get('estimate')),   # nearest slider position to the target
              'forecast': 100 if c.get('forecast', {}).get('truth') else 0, 'rank': c.get('rankAnswer')}.get(f)
         if f == 'allocate':

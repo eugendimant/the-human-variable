@@ -4717,5 +4717,59 @@
    "quote": "A subject received 10 Experimental Currency Units (ECU) for a correct guess and 4 ECU for an incorrect guess.",
    "location": "Section 2.1 (version of record)"
   }
+ ],
+ "mm-class-dilemma-poll": [
+  {
+   "source": "awad18",
+   "quote": "gather 40 million decisions in ten languages from over 2.3 million people in 233 countries and territories",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Abstract"
+  },
+  {
+   "source": "awad18",
+   "quote": "our sample is self-selected, and not guaranteed to exactly match the socio-demographics of each country.",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Discussion"
+  },
+  {
+   "source": "awad18",
+   "quote": "The first cluster, which we label the Western cluster",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Cultural clusters"
+  },
+  {
+   "source": "awad18",
+   "quote": "The second cluster (which we call the Eastern cluster)",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Cultural clusters"
+  },
+  {
+   "source": "awad18",
+   "quote": "The third cluster (a broadly Southern cluster)",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Cultural clusters"
+  },
+  {
+   "source": "awad18",
+   "quote": "is much less pronounced for countries in the Eastern cluster",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Cultural clusters, preference for sparing the young"
+  },
+  {
+   "source": "awad18",
+   "quote": "much higher for countries in the Southern cluster",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Cultural clusters, preference for sparing the young"
+  }
+ ],
+ "mm-class-dilemma-ai-poll": [
+  {
+   "source": "awad18",
+   "quote": "gather 40 million decisions in ten languages from over 2.3 million people in 233 countries and territories",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Abstract"
+  },
+  {
+   "source": "awad18",
+   "quote": "the strongest preferences are observed for sparing humans over animals, sparing more lives, and sparing young lives.",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Results, Global preferences"
+  },
+  {
+   "source": "awad18",
+   "quote": "our sample is self-selected, and not guaranteed to exactly match the socio-demographics of each country.",
+   "location": "Author manuscript of the Nature article, MIT DSpace deposit (handle 1721.1/125065), Discussion"
+  }
  ]
 }

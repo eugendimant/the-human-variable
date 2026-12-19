@@ -12,11 +12,11 @@ Generated from `src/bank.json` by `tools/make_audit_doc.py`. Audit date: 2026-10
 
 ## Summary
 
-- Decisions in scored play: 116 (formats: forecast 35, choice 32, estimate 25, multi 11, delegate 4, causal 4, rank 3, allocate 2).
-- Sources: 114 (66 checked against the published full text, 3 against the authors' accepted manuscript, 1 against the publisher's abstract and figure legends, 43 against the published abstract, 1 quarantined).
+- Decisions in scored play: 118 (formats: forecast 35, choice 32, estimate 25, multi 11, delegate 4, causal 4, rank 3, allocate 2, poll 2).
+- Sources: 115 (66 checked against the published full text, 4 against the authors' accepted manuscript, 1 against the publisher's abstract and figure legends, 43 against the published abstract, 1 quarantined).
 - Corrections applied to the 28 carried-forward sources and their 60 decisions: 25 logged changes (`docs/audit/corrections_2026-10-31.json`).
 - Decisions retired with reasons: 35 (listed below).
-- Track balance: AI × Business 46, Business 32, Culture & Society 31, Judgment 7.
+- Track balance: AI × Business 48, Business 32, Culture & Society 31, Judgment 7.
 
 ## Sources
 
@@ -26,6 +26,7 @@ Generated from `src/bank.json` by `tools/make_audit_doc.py`. Audit date: 2026-10
 | Adams et al. (2021). *People systematically overlook subtractive changes*. [doi:10.1038/s41586-021-03380-y](https://doi.org/10.1038/s41586-021-03380-y) | Nature 592(7853) 258-261 | Abstract and figure legends | biz07, biz08 |  |
 | Allcott, Braghieri, Eichmeyer & Gentzkow (2020). *The Welfare Effects of Social Media*. [doi:10.1257/aer.20190658](https://doi.org/10.1257/aer.20190658) | American Economic Review 110(3) 629-676 | Accepted manuscript | facebook-deactivation | ["Effect sizes (SD units, minutes, WTA) were read in the authors' final manuscript dated Nov 2019, not the typeset AER pages; direction of every effect is confirmed by the AER abstract."] |
 | Altay & Gilardi (2024). *People are skeptical of headlines labeled as AI-generated, even if true or human-made, because they assume full AI automation*. [doi:10.1093/pnasnexus/pgae403](https://doi.org/10.1093/pnasnexus/pgae403) | PNAS Nexus 3(10) pgae403 | Full text | axb09 |  |
+| Awad et al. (2018). *The Moral Machine experiment*. [doi:10.1038/s41586-018-0637-6](https://doi.org/10.1038/s41586-018-0637-6) | Nature 563(7729) 59-64 | Accepted manuscript | mm-class-dilemma-poll, mm-class-dilemma-ai-poll | Quotes read from the MIT deposit through a text fetch limited to short passages; nature.com was not reachable. Check against the Nature PDF before teaching. Quote no effect size beyond those in src/evidence.json. |
 | Ayers et al. (2023). *Comparing Physician and Artificial Intelligence Chatbot Responses to Patient Questions Posted to a Public Social Media Forum*. [doi:10.1001/jamainternmed.2023.1838](https://doi.org/10.1001/jamainternmed.2023.1838) | JAMA Internal Medicine 183(6) 589-596 | Full text | axe05 | Evaluators were blinded but were also coauthors; accuracy was not separately assessed and longer chatbot answers may have inflated empathy ratings (authors' own limitations). |
 | Bail et al. (2018). *Exposure to opposing views on social media can increase political polarization*. [doi:10.1073/pnas.1804840115](https://doi.org/10.1073/pnas.1804840115) | Proceedings of the National Academy of Sciences 115(37) 9216-9221 | Full text | opposing-views-bot |  |
 | Bastani et al. (2025). *Generative AI without guardrails can harm learning: Evidence from high school mathematics*. [doi:10.1073/pnas.2422633122](https://doi.org/10.1073/pnas.2422633122) | Proceedings of the National Academy of Sciences 122(26) e2422633122 | Full text | rollout4 | Correction (PNAS 2025, doi:10.1073/pnas.2518204122) fixes one author affiliation only; findings unchanged. |

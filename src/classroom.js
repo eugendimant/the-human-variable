@@ -3,18 +3,20 @@
 // Instructor console for a live class. Talks to the Python server; holds the instructor key in sessionStorage only.
 const qs = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FORMAT_NAME = { choice: 'Pick one', causal: 'Find the cause', multi: 'Pick two', estimate: 'Estimate', forecast: 'Forecast', rank: 'Rank', allocate: 'Allocate', delegate: 'Delegate' };
+const FORMAT_NAME = { choice: 'Pick one', causal: 'Find the cause', multi: 'Pick two', estimate: 'Estimate', forecast: 'Forecast', rank: 'Rank', allocate: 'Allocate', delegate: 'Delegate', poll: 'Class poll' };
 const LIVE = BANK.challenges.filter(c => c.sources.every(id => BANK.sources[id] && BANK.sources[id].verification.status !== 'quarantined'));
 const BY = Object.fromEntries(LIVE.map(c => [c.id, c]));
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0 }
 function rng(seed) { let x = seed >>> 0; return () => { x += 0x6D2B79F5; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 function shuffle(a, r) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a }
 // Same option order as the students' phones: seeded by the session code and the decision.
-function order(c) { return shuffle(c.options.map((t, i) => ({ t, i })), rng(hash(c.id + '-' + (hash(S.code) >>> 0)))) }
+function order(c) { if (c.format === 'poll') return c.options.map((t, i) => ({ t, i }));   // a poll asked twice keeps one order, as on the phones
+  return shuffle(c.options.map((t, i) => ({ t, i })), rng(hash(c.id + '-' + (hash(S.code) >>> 0)))) }
 let fullLoaded = !BANK.public;
 async function loadFull() { if (fullLoaded || !S) return; try { const d = await api('/api/instructor/bank?code=' + S.code); d.challenges.forEach(x => { if (BY[x.id]) Object.assign(BY[x.id], x) }); fullLoaded = true; render() } catch { } }
 let etag = '';
 const cid = (() => { let v = sessionStorage.getItem('thv:inst'); if (!v) { v = 'inst' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('thv:inst', v) } return v })();
+try { const m = /^#launch=([A-Za-z0-9_-]+)$/.exec(location.hash); if (m) { const d = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (d && d.code && d.secret) sessionStorage.setItem('thv:session', JSON.stringify(d)); history.replaceState(null, '', location.pathname) } } catch { }   // start_cambridge.py hands over the session it created, then the key leaves the address bar
 let S = JSON.parse(sessionStorage.getItem('thv:session') || 'null'); // {code, secret, title}
 let state = null, filter = { q: '', track: 'All', format: 'All' }, timer = null, plan = JSON.parse(sessionStorage.getItem('thv:plan') || '[]');
 
@@ -28,13 +30,28 @@ async function api(path, body, method) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'Request failed (' + r.status + ')'); return d;
 }
 function toast(m) { const t = qs('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3000) }
-function joinURL() { return location.origin + '/?room=' + S.code }
+const PRESETS = Object.fromEntries((BANK.presets || []).map(p => [p.id, { ...p, ids: p.ids.filter(id => BY[id]) }]));
+function joinPath() { const ed = state && state.edition; return '/?room=' + S.code + (ed ? '&edition=' + encodeURIComponent(ed) : '') }
+function joinURL() { return location.origin + joinPath() }   // a room run from a session sequence opens the class's own edition on the phones
+// The loaded session sequence: the decision now on screen, the next one, and positions in the running order.
+function seq() {
+  const q = state && state.sequence; if (!q || !q.length) return null;
+  const done = new Set(state.revealed || []), cur = q.indexOf(state.challenge);
+  const next = cur >= 0 ? (state.phase === 'open' || state.phase === 'closed' ? null : q[cur + 1] || null) : q.find(id => !done.has(id)) || null;
+  return { q, cur, next, done, title: (PRESETS[state.preset] || {}).title || 'Session sequence' };
+}
+function nextButton() {
+  const s = seq(); if (!s) return '';
+  if (s.next) return `<button class="btn btn-solid" data-open="${esc(s.next)}">Next: ${esc(BY[s.next].title)}</button><span class="seq-pos">${s.q.indexOf(s.next) + 1} of ${s.q.length}</span>`;
+  return s.done.size && state.phase !== 'results' ? `<button class="btn btn-solid" data-act="results">Show the room’s results</button>` : '';
+}
 function qr(text, cell = 6) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c * cell} ${r * cell}h${cell}v${cell}h-${cell}z`; const s = n * cell; return `<svg viewBox="-${cell * 2} -${cell * 2} ${s + cell * 4} ${s + cell * 4}" role="img" aria-label="QR code for the join link" class="qr"><rect x="-${cell * 2}" y="-${cell * 2}" width="${s + cell * 4}" height="${s + cell * 4}" fill="#fff"/><path d="${p}" fill="#14203a"/></svg>` }
 
 function setup() {
   return `<section class="wrap" style="padding-top:48px;padding-bottom:64px"><div class="section-head"><h1 class="console-h">Run a live class.</h1><p>Students join on their phones with a code. You open one decision at a time, watch answers arrive, then reveal the class picture next to the evidence.</p></div>
   <form class="panel" data-form="create" style="padding:24px;max-width:620px;display:grid;gap:14px">
     <label class="kicker" for="title">Session name (shown to students)</label><input id="title" class="field" maxlength="80" placeholder="For example: Leading with AI, week 3">
+    ${Object.keys(PRESETS).length ? `<label class="kicker" for="preset">Session sequence (optional)</label><select id="preset" class="field"><option value="">None, pick decisions as you go</option>${Object.values(PRESETS).map(p => `<option value="${esc(p.id)}">${esc(p.title)}, ${p.ids.length} decisions</option>`).join('')}</select>` : ''}
     <label class="kicker" for="pass">Instructor passcode (only if your server requires one)</label><input id="pass" class="field" type="password" autocomplete="off">
     <button class="btn btn-solid">Create the session</button>
     <p class="kicker" style="margin:0">Data stays on this server, is identified only by participant numbers, and is deleted when you end the session or after 48 hours.</p></form></section>`;
@@ -53,23 +70,27 @@ function picker() {
 
 function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
+  if (s.phase === 'results' && s.scoreboard) return results(s.scoreboard);
+  const sq = seq();
+  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Join on your laptop with the link or the code above. The first decision opens here.</p><p class="scene joined-n"><strong class="num">${state.participants || 0}</strong> joined so far.</p><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
+  const projRv = s.phase === 'revealed' && !!s.aggregate && !!c.answerTitle && document.body.classList.contains('projector');
   const controls = s.phase === 'open' ? `<button class="btn btn-quiet" data-act="close">Stop answers</button><button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
     : s.phase === 'closed' ? `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
-      : `${nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
+      : `${sq ? nextButton() : nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
   return `<div class="panel card">
-    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.' }[s.phase]}</strong> ${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
+    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `Decision ${sq.cur + 1} of ${sq.q.length}. ` : ''}${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
     ${c.format === 'forecast' ? `<blockquote class="claim">${esc(c.forecast.claim)}</blockquote>` : ''}
     ${c.format === 'allocate' && s.phase !== 'revealed' ? `<p class="kicker">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
     ${c.format === 'causal' && c.dag ? `<p class="kicker proj-factors">Factors in play: ${c.dag.nodes.map(n => n.mask && s.phase !== 'revealed' ? '?' : esc(n.label)).join(', ')}</p>` : ''}
-    ${['choice', 'causal', 'multi'].includes(c.format) ? `<ol class="present-opts proj-prelist">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
+    ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
     ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${shuffle(c.options.map((_, i) => i), rng(hash(c.id + (hash(S.code) >>> 0)))).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
     ${c.format === 'delegate' ? `<p class="kicker proj-prelist">Route each task to: ${c.delegate.choices.map(esc).join(', ')}</p><ul class="present-opts proj-prelist">${c.delegate.tasks.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>` : ''}
     <div class="count-row"><b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} participants answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
-    <div class="next-row proj-controls">${controls}</div>
-    ${s.phase === 'revealed' && c.answerTitle ? `<div class="lessons proj-left">${c.format === 'causal' && c.dag && c.dag.edges && c.dag.edges.length ? projDag(c.dag) : ''}<p class="pl-explain">${esc(c.explain)}</p><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div>` : ''}
-    ${s.phase === 'revealed' && s.aggregate ? (c.answerTitle ? reveal(c, s.aggregate) : '<p class="kicker">Loading the evidence…</p>') : ''}</div>`;
+    ${projRv ? '' : `<div class="next-row proj-controls">${controls}</div>`}
+    ${s.phase === 'revealed' && c.answerTitle ? `<div class="lessons proj-left">${c.format === 'causal' && c.dag && c.dag.edges && c.dag.edges.length ? projDag(c.dag) : ''}<p class="pl-explain">${esc(c.explain)}</p><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div>${(src => src ? `<p class="kicker pl-cite">${esc(src.authors)} (${src.year}), ${esc(src.venue)}.</p>` : '')(BANK.sources[c.sources[0]])}</div>` : ''}
+    ${s.phase === 'revealed' && s.aggregate ? (c.answerTitle ? (projRv ? `<div class="rv-col">${reveal(c, s.aggregate)}<div class="next-row proj-controls">${controls}</div></div>` : reveal(c, s.aggregate)) : '<p class="kicker">Loading the evidence…</p>') : ''}</div>`;   // projected, the controls close the evidence column, so Next is in view and costs no height under the explanation (council round 2)
 }
 
 // The revealed causal diagram for the projector: the stored layout on a 700-wide canvas, the asked-about link dashed in amber (review 32, m7)
@@ -85,7 +106,9 @@ function projDag(d) {
 function reveal(c, a) {
   const f = c.format; let chart = '';
   const bars = (labels, vals, ev, suffix = '', show = null, scale = null, chips = null, tag = null) => { const mx = scale || Math.max(1, ...vals); return `<div class="rv-bars">${labels.map((l, i) => `<div class="rv-row"><span>${esc(l)}${tag && ev.includes(i) ? ` <em class="rv-tag">${tag}</em>` : ''}${chips ? `<em class="rv-chip">${esc(chips[i])}</em>` : ''}</span><span class="rv-track${ev.includes(i) ? ' ev-row' : ''}"><i style="width:${(vals[i] || 0) / mx * 100}%" class="${ev.includes(i) ? 'ev' : ''}"></i></span><b class="num">${show ? show[i] : vals[i] == null ? '–' : vals[i] + suffix}</b></div>`).join('')}</div>` };
-  if (a.counts) { const o = order(c); chart = bars(o.map(x => x.t), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), '', o.map(x => `${a.counts[x.i]} of ${a.n}`), Math.max(1, a.n), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked in words and outline even at 0 picks (review 36, M1)
+  if (a.counts && f === 'poll') { const o = order(c), cmp = a.compare, row = (cnt, n) => bars(o.map(x => x.t), o.map(x => cnt[x.i]), [], '', o.map(x => `${cnt[x.i]} of ${n}`), Math.max(1, n));   // the room's own choice: no answer marked
+    chart = cmp ? `<p class="kicker">Before the message</p>${row(cmp.counts, cmp.n)}<p class="kicker">After the message</p>${row(a.counts, a.n)}` : row(a.counts, a.n) }
+  else if (a.counts) { const o = order(c); chart = bars(o.map(x => x.t), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), '', o.map(x => `${a.counts[x.i]} of ${a.n}`), Math.max(1, a.n), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked in words and outline even at 0 picks (review 36, M1)
   // The class's answers as stacked dots on one axis, with the study's value and the hit band marked on it (review 26, Tufte: one scale, the comparison drawn)
   const dotStrip = (a, ev, band, unit, evText) => { const W = 900, L = 24, R = W - 24, base = 180, top = 72, sx = v => L + (Math.min(a.hi, Math.max(a.lo, v)) - a.lo) / (a.hi - a.lo) * (R - L), m = x => String(x).replace(/^-/, '\u2212') + unit;
     // every answer at its own value (audit 31, M4): stacked dots while they fit the height, bars with counts when a class is too large for dots
@@ -96,48 +119,85 @@ function reveal(c, a) {
     const b0 = band != null ? Math.max(a.lo, ev - band) : null, b1 = band != null ? Math.min(a.hi, ev + band) : null;
     const bandRect = band != null ? `<rect x="${sx(b0)}" y="${top - 8}" width="${sx(b1) - sx(b0)}" height="${base - top + 8}" class="ds-band"/>` : '';
     const ex = sx(ev), anc = ex > R - 200 ? 'end' : ex < L + 200 ? 'start' : 'middle';
-    return `<svg class="dot-strip" viewBox="0 0 ${W} 235" role="img" aria-label="${esc(`Class answers, ${a.n} in all, median ${m(a.median)}; ${evText}${band != null ? `, hit band ${m(+b0.toFixed(1))} to ${m(+b1.toFixed(1))}` : ''}`)}">${bandRect}${marks}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><line x1="${ex}" y1="${top - 8}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="32" text-anchor="${anc}" class="ds-evl">${esc(evText)}</text>${a.median != null ? `<line x1="${sx(a.median)}" y1="${base}" x2="${sx(a.median)}" y2="${base + 12}" class="ds-med"/><text x="${sx(a.median)}" y="${base + 40}" text-anchor="${sx(a.median) < L + 110 ? 'start' : sx(a.median) > R - 110 ? 'end' : 'middle'}" class="ds-medl">class median ${esc(m(a.median))}</text>` : ''}${a.median == null || sx(a.median) - L > 150 ? `<text x="${L}" y="${base + 40}" class="ds-tick">${esc(m(a.lo))}</text>` : ''}${a.median == null || R - sx(a.median) > 150 ? `<text x="${R}" y="${base + 40}" text-anchor="end" class="ds-tick">${esc(m(a.hi))}</text>` : ''}</svg>` };
+    return `<svg class="dot-strip" viewBox="0 0 ${W} 235" role="img" aria-label="${esc(`Class answers, ${a.n} in all, median ${m(a.median)}; ${evText}${band != null ? `, answers from ${m(+b0.toFixed(1))} to ${m(+b1.toFixed(1))} count as a match` : ''}`)}">${bandRect}${marks}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><line x1="${ex}" y1="${top - 8}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="32" text-anchor="${anc}" class="ds-evl">${esc(evText)}</text>${a.median != null ? `<line x1="${sx(a.median)}" y1="${base}" x2="${sx(a.median)}" y2="${base + 12}" class="ds-med"/><text x="${sx(a.median)}" y="${base + 40}" text-anchor="${sx(a.median) < L + 110 ? 'start' : sx(a.median) > R - 110 ? 'end' : 'middle'}" class="ds-medl">class median ${esc(m(a.median))}</text>` : ''}${a.median == null || sx(a.median) - L > 150 ? `<text x="${L}" y="${base + 40}" class="ds-tick">${esc(m(a.lo))}</text>` : ''}${a.median == null || R - sx(a.median) > 150 ? `<text x="${R}" y="${base + 40}" text-anchor="end" class="ds-tick">${esc(m(a.hi))}</text>` : ''}</svg>` };
   if (a.hist && f === 'estimate') { const e = c.estimate, u = e.unit ?? '%'; chart = dotStrip(a, e.target, e.tolerance ?? null, u, `Study ${String(e.target).replace(/^-/, '\u2212')}${u}`) }
   else if (a.hist && f === 'forecast') { const pts = a.points || [], cnt = fn => pts.filter(([v]) => fn(v)).reduce((x, [, k]) => x + k, 0), t = !!c.forecast.truth, rows = [['Said true', cnt(v => v > 50)], ['Said false', cnt(v => v < 50)]], mid = cnt(v => v === 50); if (mid) rows.push(['Said 50, unsure', mid]);
-    chart = bars(rows.map(r => r[0]), rows.map(r => r[1]), [t ? 0 : 1], '', rows.map(r => `${r[1]} of ${a.n}`), Math.max(1, a.n), null, 'the study found this') }   // a claim is true or false: two bars, the right side marked, no median of probabilities (review 45, m-I5)
+    chart = bars(rows.map(r => r[0]), rows.map(r => r[1]), [t ? 0 : 1], '', rows.map(r => `${r[1]} of ${a.n}`), Math.max(1, a.n), null, '(the study’s answer)') }   // a claim is true or false: two bars, the right side marked, no median of probabilities (review 45, m-I5)
   else if (a.hist) { const ev = f === 'estimate' ? c.estimate.target : c.forecast.truth ? 100 : 0, w = (a.hi - a.lo) / a.hist.length; const u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%'; const eb = Math.min(a.hist.length - 1, Math.floor((ev - a.lo) / w)), used = a.hist.map((h, i) => h || i === eb ? i : -1).filter(i => i >= 0), b0 = Math.min(...used), b1 = Math.max(...used), H = a.hist.slice(b0, b1 + 1);   // only the span of bins between the lowest and highest answer (and the evidence), so three answers are not ten rows (review 39, I-5)
     chart = bars(H.map((_, k) => `${Math.round(a.lo + (b0 + k) * w)} to ${Math.round(a.lo + (b0 + k + 1) * w) - (w >= 2 && b0 + k < a.hist.length - 1 ? 1 : 0)}${u}`), H,   /* bins do not share an end: 0 to 9, 10 to 19, and the last one to 100 (review 40) */ [eb - b0], '', null, Math.max(1, a.n), null, f === 'estimate' ? `the study, ${c.estimate.target}${u}` : c.forecast.truth ? 'the claim is true' : 'the claim is false') + `<p class="kicker">Class median ${a.median}${u}.</p>` }   // the unit on every bin and the evidence named on its own row (review 38, m7)
   if (a.meanPosition) { const tieOf = i => (c.rankTies || []).find(t => t.includes(i)), place = k => { const g = tieOf(c.rankAnswer[k]); return g ? Math.min(...g.map(x => c.rankAnswer.indexOf(x))) : k };   // tied options share the higher place, "1=" (review 29, m8)
-    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? '–' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol><p class="kicker">1 is the study’s top place${(c.rankTies || []).length ? '; = marks places it did not separate' : ''}.</p>`;
-    chart = '<p class="rp-cap" aria-hidden="true">Room’s average rank</p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
+    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? '–' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}${firstLine(c, a.meanPosition)}`;
+    chart = '<p class="rp-cap" aria-hidden="true"><span>Study’s order, 1 is first</span><span>Room’s average rank, 1 is first</span></p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
   if (a.meanShare) { const o = order(c), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; chart = bars(o.map(x => x.t), o.map(x => a.meanShare[x.i]), o.map((x, k) => best.includes(x.i) ? k : -1).filter(k => k >= 0), ' pts', null, 100, null, 'worked best') + `<p class="kicker">Average share of the budget. Reported effects: ${c.options.map((o, i) => { const v = String(c.allocate.valueLabels ? c.allocate.valueLabels[i] : c.allocate.values[i]); return esc(o) + (/^baseline$/i.test(v) ? ' (baseline)' : ' ' + esc(v.replace('(n.s.)', ', not significant').replace(' ,', ','))) }).join('; ')}.</p>` }
   if (a.taskCounts) { const right = c.delegate.tasks.map((t, i) => [t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)), tot = a.taskCounts.map(r => Object.values(r).reduce((x, y) => x + (y || 0), 0)), n = Math.max(1, ...tot);
     chart = '<p class="kicker rp-cap" style="text-align:left">In the room: routed as the evidence suggests</p>' + bars(c.delegate.tasks.map(t => t.text), right, [], '', right.map((r, i) => `${r} of ${tot[i]}`), n, c.delegate.tasks.map(t => 'Evidence: ' + [t.answer, ...(t.also || [])].map(j => c.delegate.choices[j]).join(' or '))) }   // the bars' measure is stated (review 38, m8)
   const s = BANK.sources[c.sources[0]];
-  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div><div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? '–' : String(a.meanScore).replace(/^-/, '\u2212')}</b></div>${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
+  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div>${f === 'poll' ? (a.compare ? `<div><span class="kicker">Changed their answer</span><b class="num">${a.compare.moved}<small class="rv-unit"> of ${a.compare.both} who answered both</small></b></div>` : '<div><span class="kicker">Class poll</span><b class="num">No key<small class="rv-unit">, not scored</small></b></div>') : `<div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? '–' : String(a.meanScore).replace(/^-/, '\u2212')}<small class="rv-unit"> out of 100</small></b></div>`}${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
     <p class="reveal-body">${esc(c.explain)}</p>
-    <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
+    <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker rv-cite">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
+}
+
+// The room's first place against the study's, in one sentence (council round 2): the room's first is the lowest average rank
+function firstLine(c, mp) {
+  const ok = (mp || []).map((p, i) => [p, i]).filter(([p]) => p != null); if (!ok.length) return '';
+  const lo = Math.min(...ok.map(([p]) => p)), room = ok.filter(([p]) => Math.abs(p - lo) < 1e-9).map(([, i]) => c.options[i]);
+  const g = (c.rankTies || []).find(t => t.includes(c.rankAnswer[0])) || [c.rankAnswer[0]], study = g.map(i => c.options[i]);
+  const list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
+  return `<p class="rp-first">The room put <strong>${esc(list(room))}</strong> first. The study found <strong>${esc(list(study))}</strong> first.</p>`;
+}
+
+// The closing picture: the room against the evidence, over every revealed decision (computed on the server from stored answers).
+function results(sb) {
+  const D = Object.fromEntries(sb.decisions.map(d => [d.id, d]));
+  const line = parts => parts.map(([b, t], i) => { const prev = parts[i - 1]; if (!b && prev && prev[0] && /[.?!]$/.test(prev[1]) && t.startsWith('.')) t = t.slice(1); return b ? `<strong>${esc(t)}</strong>` : esc(t) }).join('');
+  const misses = sb.misses.slice(0, 3).map(id => D[id]), worst = D[sb.biggestMiss];
+  const pc = v => v == null ? '–' : v + '%', sign = v => v == null ? '–' : String(v).replace(/^-/, '\u2212');
+  const rows = sb.decisions.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+  const who = p => esc(p.name || 'Participant ' + p.number);
+  const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3><ol class="sb-misses">${misses.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d.miss.parts)}</p></li>`).join('')}</ol>`
+    : `<h3 class="sb-h3">No decision drew a majority to the same wrong answer</h3>`;
+  const low = worst && !misses.includes(worst) ? `<p class="sb-low"><strong>Lowest match: ${esc(worst.title)}, ${pc(worst.share)} of the room.</strong> The study found: ${esc(worst.evidence)}${/[.?!]$/.test(worst.evidence) ? '' : '.'}</p>` : '';
+  return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
+    <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
+    <div class="sb-grid"><div class="sb-main">${lead}${low}</div>
+    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><div class="sb-sum"><div><span class="kicker">Room average score</span><b class="num">${sign(sb.meanScore)}<small class="rv-unit"> out of 100</small></b></div>
+      <div><span class="kicker">Top three by average score, out of 100</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
 }
 
 let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
-    <div class="join-banner panel"><div class="join-text"><span class="kicker">Students join at</span><strong class="join-url">${esc(location.host)}</strong><span class="kicker">with code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
-    <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
+    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url"><span>${esc(location.host)}</span><wbr><span>${esc(joinPath())}</span></strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
+    <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
+function sequencePanel() {
+  const sq = seq(), canResults = state && (state.revealed || []).length && !live() && state.phase !== 'results';
+  if (!sq && !Object.keys(PRESETS).length && !canResults) return '';
+  const body = sq ? `<p style="margin:0 0 10px"><strong>${esc(sq.title)}</strong>, ${sq.q.filter(id => sq.done.has(id)).length} of ${sq.q.length} revealed.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${canResults ? '<button class="btn btn-quiet" data-act="results">Show the room’s results</button>' : ''}<button class="btn btn-quiet" data-act="preset-clear">Unload the sequence</button></div>`
+    : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${Object.keys(PRESETS).length ? `<label class="sr-only" for="preset-pick">Session sequence</label><select id="preset-pick" class="seg">${Object.values(PRESETS).map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select><button class="btn btn-quiet" data-act="preset-load">Load sequence</button>` : ''}${canResults ? '<button class="btn btn-quiet" data-act="results">Show the room’s results</button>' : ''}</div>`;
+  return `<div class="panel" style="padding:18px">${sq ? '' : '<h2 style="font-size:18px;margin:0 0 10px">Session sequence</h2>'}${body}</div>`;
+}
 function render() { qs('#view').innerHTML = S ? (state ? console_() : '<p class="wrap" style="padding:40px 0">Connecting…</p>') : setup(); fitProjector(); tieEnds(qs('#view')); connNote() }
 let pollMisses = 0;
 function fitProjector() {   // the projected page always fits its screen, at 1280x720 as at 1440x900 (review 38, I-3)
   const b = document.body; b.style.zoom = '';
   if (!b.classList.contains('projector')) return;
-  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
-  b.classList.remove('proj-tight'); let z = 1; if (bottom() <= innerHeight + 1) return;
+  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card, .play-grid>.sb-card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
+  b.classList.remove('proj-tight', 'cite-left'); let z = 1;
+  const L = qs('.play-grid>.card>.proj-left'), R = qs('.play-grid>.card>.rv-col');   // the source line goes to whichever column of the reveal is shorter (council round 2)
+  if (L && R && L.getBoundingClientRect().bottom < R.getBoundingClientRect().bottom) b.classList.add('cite-left');
+  const sum = qs('.sb-card .sb-sum'), sm = qs('.sb-main'), sl = qs('.sb-list');   // the room's totals and the controls close whichever results column ends higher
+  if (sum && sm && sl) { const ctl = sum.nextElementSibling, low = () => Math.max(sm.getBoundingClientRect().bottom, sl.getBoundingClientRect().bottom);
+    sl.append(sum, ctl); const inList = low(); sm.append(sum, ctl); if (low() > inList) sl.append(sum, ctl) }
+  if (bottom() <= innerHeight + 1) return;
   b.classList.add('proj-tight'); if (bottom() <= innerHeight + 1) return;   // a short screen drops the secondary lines first, so the rest keeps its size (review 56, m-5)
-  // Review 44, m-2: one proportional step left the page at 0.77 with 120 px of empty screen below it, because the cards' heights do not scale in step with the zoom. Refine until the content ends just inside the screen.
-  for (let k = 0; k < 6; k++) {
-    b.style.zoom = z.toFixed(3); const e = bottom();
-    if (e > innerHeight) z = Math.max(.6, z * (innerHeight - 4) / e);
-    else if (e < innerHeight * .94 && z < 1) z = Math.min(1, z * (innerHeight - 4) / e);
-    else break;
-  }
-  b.style.zoom = z.toFixed(3); if (bottom() > innerHeight + 1) b.style.zoom = Math.max(.6, z * (innerHeight - 4) / bottom()).toFixed(3);
+  // Review 44, m-2: the cards' heights do not scale in step with the zoom (text rewraps), so proportional steps stopped short and left up to 80 px
+  // of empty screen at a smaller type size. Search for the largest zoom whose content still ends inside the screen (council round 2).
+  let lo = .6, hi = 1;
+  for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; b.style.zoom = mid.toFixed(3); if (bottom() <= innerHeight + 1) lo = mid; else hi = mid }
+  z = lo; b.style.zoom = z.toFixed(3); if (bottom() > innerHeight + 1) b.style.zoom = Math.max(.6, z * (innerHeight - 4) / bottom()).toFixed(3);
 }
 function connNote() {   // the console says when its own polls fail (review 38, m9)
   let n = qs('#conn-note');
@@ -161,22 +221,34 @@ async function control(action, challenge) { try { state = await api(`/api/rooms/
 
 document.addEventListener('submit', async e => {
   if (e.target.dataset.form !== 'create') return; e.preventDefault();
-  try { const d = await api('/api/rooms', { title: qs('#title').value, passcode: qs('#pass').value }); S = d; sessionStorage.setItem('thv:session', JSON.stringify(d)); render(); poll() } catch (err) { toast(err.message) }
+  try { const d = await api('/api/rooms', { title: qs('#title').value, passcode: qs('#pass').value, preset: qs('#preset') ? qs('#preset').value : '' }); S = d; sessionStorage.setItem('thv:session', JSON.stringify(d)); render(); poll() } catch (err) { toast(err.message) }
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open) { showPicker = false; await control('open', b.dataset.open); return }
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
-  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); document.querySelectorAll('[data-act=projector]').forEach(x => x.textContent = on ? 'Exit projector view' : 'Projector view'); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } fitProjector(); return }
+  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } render(); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } return }   // re-rendered: the projected reveal places its controls in the evidence column
+  if (a === 'results') { showPicker = false; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
+  if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
+  if (a === 'preset-clear') { await control('preset', ''); return }
   if (a === 'picker') { showPicker = true; rerender(); qs('#f-q')?.focus(); return }
   if (a === 'joining') { await control(state && state.joining === false ? 'unlockjoin' : 'lockjoin'); toast(state && state.joining === false ? 'Joining closed. Students already in can keep answering.' : 'Joining is open again.'); return }
   if (a === 'copy') { try { await navigator.clipboard.writeText(joinURL()); toast('Join link copied.') } catch { toast(joinURL()) } return }
   if (a === 'csv') { try { const r = await fetch(`/api/rooms/${S.code}/export.csv`, { headers: { 'X-Instructor-Key': S.secret, 'X-Client-Id': cid } }); if (!r.ok) throw Error('Export failed'); const blob = await r.blob(); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `human-variable-${S.code}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000) } catch (err) { toast(err.message) } return }
-  if (a === 'end') { if (!confirm('End the session for everyone and delete all answers? Download the CSV first if you need it.')) return; await control('end'); sessionStorage.removeItem('thv:session'); S = null; state = null; clearTimeout(timer); render(); toast('Session ended. All answers deleted.'); return }
+  if (a === 'end') { if (!confirm('End the session for everyone and delete all answers? Download the CSV first if you need it.')) return; await control('end'); sessionStorage.removeItem('thv:session'); sessionStorage.removeItem('thv:projector'); document.body.classList.remove('projector'); S = null; state = null; clearTimeout(timer); render(); toast('Session ended. All answers deleted.'); return }
+});
+// Space, Enter or a clicker's Page Down performs the one primary action on the stage: Reveal, then Next, then the room's results (council round 2).
+// A focused button, field or list keeps its own keys, and a held key does not repeat the action.
+let busy = false;
+document.addEventListener('keydown', async e => {
+  if (!S || !state || busy || e.repeat || e.altKey || e.ctrlKey || e.metaKey || ![' ', 'Enter', 'PageDown'].includes(e.key)) return;
+  const t = e.target; if (t && t.closest && t.closest('button, a, input, select, textarea, summary, [contenteditable]')) return;
+  const b = qs('.play-grid .proj-controls .btn-solid'); if (!b) return;
+  e.preventDefault(); busy = true; try { b.click(); await new Promise(r => setTimeout(r, 600)) } finally { busy = false }
 });
 document.addEventListener('input', e => { if (e.target.id === 'f-q') { filter.q = e.target.value; const tmp = document.createElement('div'); tmp.innerHTML = picker(); qs('#pick-list')?.replaceWith(tmp.querySelector('#pick-list')) } });
 document.addEventListener('change', e => { if (e.target.id === 'f-track') { filter.track = e.target.value; render() } if (e.target.id === 'f-format') { filter.format = e.target.value; render() } });
 if (!location.protocol.startsWith('http')) { qs('#view').innerHTML = '<section class="wrap" style="padding:48px 0"><h1 class="q">The live classroom needs the server.</h1><p class="scene">Run <code>python start_classroom.py</code> in the project folder and open http://localhost:8502/classroom, or use your hosted address.</p></section>' }
-else { render(); if (S) poll() }
+else { try { if (S && sessionStorage.getItem('thv:projector') === S.code) document.body.classList.add('projector') } catch { } render(); if (S) poll() }   // a refresh keeps the projected view, so the console never lands on the big screen (council round 2)
 })();

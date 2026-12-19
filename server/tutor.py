@@ -131,7 +131,7 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
     qt = set(tokens(question)); topic = qt - GENERIC
     out = lambda a, cc: {'answer': a, 'citations': [{'id': s, 'label': cite_label(s)} for s in cc['sources']], 'mode': 'curated'}
     locked = {'answer': 'That study opens after your instructor reveals it in class.', 'citations': [], 'mode': 'locked'}
-    off = {'answer': 'That is outside what this lab covers. Ask about this study: how it was run, how big the effect was, or how to test it in your organization.', 'citations': [], 'mode': 'curated'}
+    off = {'answer': 'That is outside what this lab covers. Ask about this study: how it was run, how big the effect was, or how to test it in your organisation.', 'citations': [], 'mode': 'curated'}
     # a question that names a study by an author's surname goes to that study
     if c and re.search(r"\bcan (i|we) (trust|rely on|count on|use)\b.*\b(our|my|a|the|this) (\w+ )?(vendor|supplier|tool|provider|system|model)s?\b|\bshould (my|our|we|i)\b (?!(believe|buy|take|worry|care|be (worried|concerned|afraid))\b)\w+|\bdoes (this|that|it) mean (that )?(we|i|my|our|managers?|companies|firms|organi[sz]ations?|doctors|clinicians|hospitals|teams?|employers|leaders)\b.{0,40}\bshould\b(?! (hold|generali[sz]e|apply|work|be trusted))", ql) and not re.search(r"\b(is|would|be) (this|it|that)( be)? (really |even |actually )?(ethic\w*|fair|moral\w*|right|wrong|ok|okay|allowed|legal)\b|\bit'?s (really )?(fair|ok|okay|allowed|legal)\b|\bare we allowed\b|\bthe right thing\b|\bunethical\b|\b(ethic\w*|unfair\w*|immoral\w*|legal(?!\s+(team|department|counsel|staff|work))(ity)?)\b|\b(fire[ds]?|lay(ing)? off|cut (jobs|staff|headcount)|replace (our |my )?(staff|workers|people|writers|agents|analysts|reps))\b|\bhire (fewer|less)\b|\bfewer (staff|people|workers|agents|employees|consultants|writers|hires|humans|jobs|reps|analysts)\b", ql):   # a recommendation question goes to the manager's action; ethics and staffing questions do not
         return out(f"{c['implication']} Why: {c['explain']} What the study covers: {c['boundary']}", c)
@@ -150,7 +150,7 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
         if re.search(r"\b(ethic\w*|unethical|moral\w*|fair to|unfair\w*|allowed|legal(?!\s+(team|department|counsel|staff|work))\w*)\b|\bis (it|this|that) (really )?(fair|right|wrong|ok|okay)\b", ql):
             fe = [f for f in fol if re.search(r"\b(ethic\w*|unethical|moral\w*|fair|unfair\w*|allowed|legal\w*)\b", f['q'], re.I) and jac(f) >= 0.3]   # the item's own ethics follow-up (audit 30)
             if fe: return out(fe[0]['a'], c)
-            return out(f"The study measures what happened, not what is right; that call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)   # an ethics question never gets a follow-up that happens to share its words (review 25, M2)
+            return out(f"The study measures what happened, not what is right. That call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)   # an ethics question never gets a follow-up that happens to share its words (review 25, M2)
         openq = is_open(ql)
         fol = [f for f in fol if not openq or not re.match(r'(Yes|No)\b', f['a'])]
         yn = lambda f: strip_yn(f['a'])   # only the stored question, word for word, keeps its Yes or No (review 41, m1)
@@ -232,17 +232,17 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
                 whyq = True; continue
             if name == 'setting':   # where, which firm or platform: the scene says what it says, the paper says the rest (review 53)
                 return out(f"From the summary: {c.get('scene', '')} {c['boundary']} The paper gives the full setting. The paper: {_papers(c)}.", c)
-            if name == 'funding': return out(f"The lab's summary does not record who funded the study; the paper's acknowledgements do. The paper: {_papers(c)}.", c)
+            if name == 'funding': return out(f"The lab's summary does not record who funded the study. The paper's acknowledgements do. The paper: {_papers(c)}.", c)
             if name == 'raters':   # who judged the outcome: a follow-up that says so, else the scope line
                 fr = [f for f in c.get('follow', []) if re.search(r'\b(rat(ed|ers?)|evaluat\w*|judg\w*|coders?|graded)\b', f['q'], re.I)]
                 rw = re.search(r'\b(rat(ed|ers?|ings?)|evaluat\w*|judg\w*|coders?|graded|review(ed|ers?))\b', c['boundary'] + ' ' + st.get('design', ''), re.I)   # no rater line in the summary: say so (review 38, I-8)
                 rs = next((x for x in re.sub(r'([.!?])\s+(?=[A-Z0-9])', r'\1\n', c.get('scene', '')).split('\n') if re.search(r'\b(rat(ed|ers?|ings?)|evaluat\w*|judg\w*|coders?|graded|review(ed|ers?))\b', x, re.I)), None)   # the scene names the graders (review 41)
                 if not fr and rs: return out(f"From the study’s setup: {rs.strip()}", c)
-                return out(strip_yn(fr[0]['a']) if fr else ('' if rw else 'The lab’s summary does not record who rated the outcome; the paper’s methods section does. ') + f"What the study covers: {c['boundary']}" + (f" Design: {st['design']}." if st.get('design') else ''), c)
+                return out(strip_yn(fr[0]['a']) if fr else ('' if rw else 'The lab’s summary does not record who rated the outcome. The paper’s methods section does. ') + f"What the study covers: {c['boundary']}" + (f" Design: {st['design']}." if st.get('design') else ''), c)
             if name == 'scope': return out(f"What the study covers: {c['boundary']}" + (f" Sample: {st['n']}." if st.get('n') else ''), c)
             if name == 'prereg':
                 ps = [x for x in _sents(c) if re.search(r'pre-?regist', x, re.I)]
-                return out(f"From this study’s summary: {ps[0].rstrip('.')}." if ps else f"The lab's summary does not record whether the study was preregistered; the paper states it. The paper: {_papers(c)}.", c)
+                return out(f"From this study’s summary: {ps[0].rstrip('.')}." if ps else f"The lab's summary does not record whether the study was preregistered. The paper states it. The paper: {_papers(c)}.", c)
             if name == 'replicated':
                 ps = [x for x in _sents(c) if re.search(r'replicat', x, re.I) and len(x.split()) >= 5]
                 return out(f"From this study’s summary: {ps[0].rstrip('.')}." if ps else f"The lab's summary does not record whether the study has been replicated. What it covers: {c['boundary']} The paper: {_papers(c)}.", c)
@@ -271,7 +271,7 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
                 fy = [f for f in c.get('follow', []) if re.search(r'\b(last|long|persist\w*|fade\w*)\b', f['q'], re.I)]   # "how long did it last?" still gets the item's own "Did it last?" answer, without its Yes or No (review 37)
                 if not fl and fy: return out(strip_yn(fy[0]['a']), c)
                 return out(strip_yn(fl[0]['a']) if fl else ('' if re.search(r'\b(\d+|one|two|three|four|five|six|nine|ten|twelve)[- ](days?|weeks?|months?|years?)\b|\b\d+ (days?|weeks?|months?|years?)\b', st.get('design', '') + ' ' + st.get('n', '') + ' ' + c['boundary'], re.I) else 'The lab’s summary does not record how long the effect lasted. ') + f"Design: {st.get('design', 'see the paper')}." + (f" Sample: {st['n']}." if st.get('n') else '') + f" What the study covers: {c['boundary']}", c)
-            if name == 'ethics': return out(f"The study measures what happened, not what is right; that call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)
+            if name == 'ethics': return out(f"The study measures what happened, not what is right. That call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)
             if name == 'subgroup':
                 fh = [f for f in fol if re.search(R['subgroupFollow'], f['q'], re.I)]
                 if fh: return out(fh[0]['a'], c)

@@ -75,7 +75,10 @@
     return { score: right / tasks.length, correct: right === tasks.length, detail: { right, total: tasks.length } };
   }
 
-  const scorers = { choice, causal: choice, multi, estimate, forecast, rank, allocate, delegate };
+  // A class poll (the room's own choice) has no answer key: it never scores, never counts as right and never enters calibration.
+  function poll() { return { score: 0, correct: false, unscored: true, detail: {} } }
+
+  const scorers = { choice, causal: choice, poll, multi, estimate, forecast, rank, allocate, delegate };
 
   function score(c, response) {
     const fn = scorers[c.format];
@@ -86,7 +89,7 @@
   // Is a response complete enough to lock?
   function ready(c, r) {
     switch (c.format) {
-      case 'choice': case 'causal': return Number.isInteger(r) && r >= 0 && r < c.options.length;
+      case 'choice': case 'causal': case 'poll': return Number.isInteger(r) && r >= 0 && r < c.options.length;
       case 'multi': return Array.isArray(r) && r.length === (c.multiAnswers ? c.multiAnswers.length : c.pick || 2);
       case 'estimate': return typeof r === 'number' && isFinite(r);
       case 'forecast': return typeof r === 'number' && r >= 0 && r <= 100;
@@ -126,6 +129,7 @@
 
   // A forecast converts to a calibration record about the claim; other formats about the answer.
   function toCalibrationRecord(c, rec) {
+    if ((c && c.format === 'poll') || rec.format === 'poll') return null;   // no answer key, so no calibration event
     // A forecast is folded to the side the player leaned to: 10% on a false claim is a 90% call that was right.
     if ((c && c.format === 'forecast') || rec.format === 'forecast') {
       const p = Number(rec.response), truth = rec.outcome ?? (c.forecast.truth ? 1 : 0);

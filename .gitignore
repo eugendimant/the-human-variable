@@ -8,3 +8,6 @@ server/data/
 *.sqlite3-wal
 *.sqlite3-shm
 node_modules/
+
+# cloudflared downloaded by start_cambridge.py
+.cloudflared/
