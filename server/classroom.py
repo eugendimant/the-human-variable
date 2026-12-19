@@ -5,7 +5,7 @@ State that every participant polls is cached in memory and versioned, so 50 phon
 every two seconds cost a dictionary lookup, not a database query.
 """
 from __future__ import annotations
-import csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, statistics, threading, time
+import csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, statistics, threading, time, unicodedata
 from pathlib import Path
 from . import scoring
 
@@ -13,6 +13,26 @@ ROOT = Path(__file__).resolve().parents[1]
 BANK = json.loads((ROOT / 'src' / 'bank.json').read_text(encoding='utf-8'))
 LIVE_SOURCES = {k for k, s in BANK['sources'].items() if s.get('verification', {}).get('status') != 'quarantined'}
 CHALLENGES = {c['id']: c for c in BANK['challenges'] if all(s in LIVE_SOURCES for s in c['sources'])}
+# Session sequences: an ordered list of decisions an instructor loads in the console (bank key `presets`).
+# They live beside the curated paths, not among them, so the home page, path counts and path gates are unchanged.
+PRESETS = {p['id']: p | {'ids': [i for i in p['ids'] if i in CHALLENGES]} for p in BANK.get('presets', [])}
+NAME_MAX = 16
+
+def clean_name(raw) -> str:
+    """A display name for the room's results: untrusted text, so no control, format (bidi) or private-use characters,
+    at most one combining mark per letter, single spaces, and at most NAME_MAX characters. Escaped again wherever it is shown."""
+    if not isinstance(raw, str): return ''
+    out, prev_mark = [], False
+    for ch in unicodedata.normalize('NFC', raw[:200]):
+        cat = unicodedata.category(ch)
+        if cat[0] == 'C': ch, cat = ' ', 'Zs'   # Cc, Cf (bidi overrides, zero-width), Co, Cs, Cn
+        if cat[0] == 'Z': ch = ' '
+        if cat == 'Mn':
+            if prev_mark: continue
+            prev_mark = True
+        else: prev_mark = False
+        out.append(ch)
+    return re.sub(r'\s+', ' ', ''.join(out)).strip()[:NAME_MAX].strip()
 
 RETENTION_HOURS = float(os.environ.get('THV_RETENTION_HOURS', '48'))
 MAX_PARTICIPANTS = int(os.environ.get('THV_MAX_PARTICIPANTS', '120'))
@@ -48,6 +68,55 @@ def answer_text(c, a):
     except (IndexError, KeyError, TypeError): pass
     return ''
 
+def _num(v, unit='%') -> str: return f"{v:g}".replace('-', '\u2212') + unit
+
+def popular(c: dict, answers: list) -> dict:
+    """The room's most common answer to one decision, and, when more than half the room gave the same answer and the
+    evidence says otherwise, a consensus miss written as text parts (plain, bold) for the results screen."""
+    f, o, n = c['format'], c.get('options') or [], len(answers)
+    out = {'evidence': c.get('answerTitle', ''), 'popular': None, 'miss': None}
+    if not n: return out
+    def tally(keys):
+        counts = {}
+        for k in keys:
+            if k is not None: counts[k] = counts.get(k, 0) + 1
+        if not counts: return None, 0
+        k = max(counts, key=lambda x: (counts[x], -list(counts).index(x)))
+        return k, counts[k]
+    pct = lambda k: round(100 * k / n)
+    if f in ('choice', 'causal', 'multi'):
+        key = (lambda a: a) if f != 'multi' else (lambda a: tuple(sorted(a)))
+        k, m = tally(key(a) for a in answers)
+        text = o[k] if f != 'multi' else ' + '.join(o[i] for i in k)
+        right = (k == c['answer']) if f != 'multi' else set(k) == set(c['multiAnswers'])
+        out['popular'] = {'label': 'Most chose', 'text': text, 'pct': pct(m)}
+        bold = lambda idx: [x for j, i in enumerate(idx) for x in ([[0, ' and ']] if j else []) + [[1, o[i]]]]   # each option on its own, joined in plain words
+        if not right and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}
+    elif f == 'forecast':
+        k, m = tally(('true' if a > 50 else 'false' if a < 50 else None) for a in answers)
+        if k:
+            truth = 'true' if c['forecast']['truth'] else 'false'
+            out['popular'] = {'label': 'Most said', 'text': k, 'pct': pct(m)}
+            if k != truth and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}
+    elif f == 'estimate':
+        e = c['estimate']; u = e.get('unit', '%'); lo, hi = e['target'] - e['tolerance'], e['target'] + e['tolerance']
+        out['popular'] = {'label': 'Room median', 'text': _num(statistics.median(answers), u), 'pct': None}
+        k, m = tally(('below ' + _num(lo, u)) if a < lo else ('above ' + _num(hi, u)) if a > hi else None for a in answers)
+        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room estimated '], [1, k], [0, '. The study found '], [1, _num(e['target'], u)], [0, '.']]}
+    elif f == 'rank':
+        top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
+        k, m = tally(a[0] for a in answers if a)
+        if k is not None:
+            out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
+            if k not in top and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}
+    elif f == 'allocate':
+        v = c['allocate']['values']; best = c['allocate'].get('best') or [v.index(max(v))]
+        k, m = tally((a.index(max(a)) if a.count(max(a)) == 1 else None) for a in answers)
+        if k is not None:
+            out['popular'] = {'label': 'Most put the most points on', 'text': o[k], 'pct': pct(m)}
+            if k not in best and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}
+    return out
+
 class Store:
     def __init__(self, path: str | Path):
         self.path = str(path); self._local = threading.local(); self.lock = threading.Lock()
@@ -64,6 +133,8 @@ class Store:
         if 'revealed' not in cols: db.execute("ALTER TABLE sessions ADD COLUMN revealed TEXT NOT NULL DEFAULT '[]'")
         if 'joining' not in cols: db.execute("ALTER TABLE sessions ADD COLUMN joining INTEGER NOT NULL DEFAULT 1")
         if 'beat' not in cols: db.execute("ALTER TABLE sessions ADD COLUMN beat REAL NOT NULL DEFAULT 0")  # last instructor activity
+        if 'preset' not in cols: db.execute("ALTER TABLE sessions ADD COLUMN preset TEXT NOT NULL DEFAULT ''")   # the loaded session sequence, if any
+        if 'name' not in {r[1] for r in db.execute('PRAGMA table_info(participants)')}: db.execute("ALTER TABLE participants ADD COLUMN name TEXT NOT NULL DEFAULT ''")   # optional display name, deleted with the session
         db.commit()
 
     def db(self) -> sqlite3.Connection:
@@ -75,18 +146,19 @@ class Store:
         return c
 
     # ---- instructor ----
-    def create(self, title: str = '') -> dict:
+    def create(self, title: str = '', preset: str = '') -> dict:
         self.purge()
         title = str(title or '')[:80]
+        preset = preset if isinstance(preset, str) and preset in PRESETS else ''
         secret = secrets.token_urlsafe(24); now = time.time()
         with self.lock:
             db = self.db()
             for _ in range(20):
                 code = ''.join(secrets.choice(CODE_ALPHABET) for _ in range(5))
                 try:
-                    db.execute('INSERT INTO sessions(code, secret_hash, title, created, touched, beat) VALUES(?,?,?,?,?,?)', (code, _h(secret), title, now, now, now)); db.commit()
+                    db.execute('INSERT INTO sessions(code, secret_hash, title, created, touched, beat, preset) VALUES(?,?,?,?,?,?,?)', (code, _h(secret), title, now, now, now, preset)); db.commit()
                     self.cache.pop(code, None)
-                    return {'code': code, 'secret': secret, 'title': title}
+                    return {'code': code, 'secret': secret, 'title': title, 'preset': preset}
                 except sqlite3.IntegrityError:
                     continue
         raise ClassroomError('Could not allocate a session code')
@@ -122,6 +194,13 @@ class Store:
             sql, args = 'UPDATE sessions SET joining=?', [0 if action == 'lockjoin' else 1]
         elif action == 'lobby':
             sql, args = 'UPDATE sessions SET phase=?', ['lobby']
+        elif action == 'preset':   # load a session sequence, or clear it with an empty id
+            if challenge not in ('', None) and (not isinstance(challenge, str) or challenge not in PRESETS): raise ClassroomError('Unknown sequence')
+            sql, args = 'UPDATE sessions SET preset=?', [challenge or '']
+        elif action == 'results':   # the room's results across every revealed decision, for the projector
+            if phase in ('open', 'closed'): raise Conflict('Reveal the open decision first')
+            if not json.loads(self.db().execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]): raise Conflict('Reveal at least one decision first')
+            sql, args = 'UPDATE sessions SET phase=?', ['results']
         elif action == 'end':
             self.delete(code, secret); return {'ended': True}
         else:
@@ -139,8 +218,8 @@ class Store:
             db.commit(); self.cache.pop(code, None)
 
     # ---- participants ----
-    def join(self, code: str) -> dict:
-        code = str(code or '').strip().upper()[:8]
+    def join(self, code: str, name='') -> dict:
+        code = str(code or '').strip().upper()[:8]; name = clean_name(name)
         self._row(code)
         with self.lock:
             db = self.db()
@@ -148,10 +227,21 @@ class Store:
             if n >= MAX_PARTICIPANTS: raise Conflict('This session is full')
             if not db.execute('SELECT joining FROM sessions WHERE code=?', (code,)).fetchone()[0]: raise Conflict('The instructor has closed joining for this session.')
             token = secrets.token_urlsafe(18)
-            db.execute('INSERT INTO participants VALUES(?,?,?,?)', (code, _h(token), n + 1, time.time()))
+            db.execute('INSERT INTO participants(code, token_hash, num, joined, name) VALUES(?,?,?,?,?)', (code, _h(token), n + 1, time.time(), name))
             db.execute('UPDATE sessions SET touched=? WHERE code=?', (time.time(), code)); db.commit()
             self.cache.pop(code, None)
-        return {'code': code, 'token': token, 'number': n + 1}
+            edition = PRESETS.get(db.execute('SELECT preset FROM sessions WHERE code=?', (code,)).fetchone()[0] or '', {}).get('edition', '')
+        return {'code': code, 'token': token, 'number': n + 1, 'name': name, 'edition': edition}
+
+    def set_name(self, code: str, token: str, name) -> dict:
+        """A participant sets or clears the name shown on the room's results."""
+        self._row(code); self._participant(code, token)
+        if not isinstance(name, str): raise ClassroomError('Send the name as text')
+        name = clean_name(name)
+        with self.lock:
+            db = self.db(); db.execute('UPDATE participants SET name=? WHERE code=? AND token_hash=?', (name, code, _h(str(token or '')))); db.commit()
+            self.cache.pop(code, None)
+        return {'name': name}
 
     def _participant(self, code: str, token: str) -> int:
         r = self.db().execute('SELECT num FROM participants WHERE code=? AND token_hash=?', (code, _h(str(token or '')))).fetchone()
@@ -192,13 +282,44 @@ class Store:
             r = self._row(code); db = self.db()
             n_part = db.execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]
             n_resp = db.execute('SELECT COUNT(*) FROM responses WHERE code=? AND challenge=?', (code, r[3])).fetchone()[0] if r[3] else 0
-            joining = db.execute('SELECT joining FROM sessions WHERE code=?', (code,)).fetchone()[0]
-            hit = {'_t': time.time(), 'code': r[0], 'title': r[2], 'challenge': r[3], 'phase': r[4], 'version': r[5], 'participants': n_part, 'responses': n_resp, 'joining': bool(joining)}
+            joining, preset, revealed = db.execute('SELECT joining, preset, revealed FROM sessions WHERE code=?', (code,)).fetchone()
+            hit = {'_t': time.time(), 'code': r[0], 'title': r[2], 'challenge': r[3], 'phase': r[4], 'version': r[5], 'participants': n_part, 'responses': n_resp, 'joining': bool(joining), '_revealed': json.loads(revealed)}
+            if preset in PRESETS: hit.update({'preset': preset, 'sequence': PRESETS[preset]['ids'], 'edition': PRESETS[preset].get('edition', '')})
             if r[4] == 'revealed' and r[3]: hit['aggregate'] = self.aggregate(code, r[3])
+            if r[4] == 'results': hit['_scoreboard'] = self.scoreboard(code)
             self.cache[code] = hit
         out = {k: v for k, v in hit.items() if not k.startswith('_')}
         if not admin and out['phase'] != 'revealed': out.pop('aggregate', None)
+        if admin: out['revealed'] = hit['_revealed']   # the console's sequence counts what is done
+        if admin and '_scoreboard' in hit: out['scoreboard'] = hit['_scoreboard']   # names and totals go to the console (and its projector view) only
         return out
+
+    def scoreboard(self, code: str) -> dict:
+        """The room against the evidence, over every decision this session has revealed, from the stored responses.
+        A participant who skipped decisions is scored over the decisions they answered; the count is reported."""
+        db = self.db()
+        revealed = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES]
+        names = dict(db.execute('SELECT num, name FROM participants WHERE code=?', (code,)).fetchall())
+        rows = [(num, cid, json.loads(a), sc, ok) for num, cid, a, sc, ok in db.execute('SELECT num, challenge, answer, score, correct FROM responses WHERE code=?', (code,)).fetchall() if cid in revealed]
+        decisions, people, all_scores = [], {}, []
+        for cid in revealed:
+            c = CHALLENGES[cid]; rs = [r for r in rows if r[1] == cid]; n = len(rs)
+            d = {'id': cid, 'title': c['title'], 'format': c['format'], 'n': n,
+                 'share': round(100 * sum(r[4] for r in rs) / n) if n else None,
+                 'meanScore': round(100 * sum(r[3] for r in rs) / n) if n else None}
+            d.update(popular(c, [r[2] for r in rs]))
+            decisions.append(d)
+        for num, cid, a, sc, ok in rows:
+            p = people.setdefault(num, {'number': num, 'name': names.get(num, ''), 'total': 0.0, 'answered': 0, 'matched': 0})
+            p['total'] += sc; p['answered'] += 1; p['matched'] += ok; all_scores.append(sc)
+        ranked = sorted(people.values(), key=lambda p: (-p['total'], -p['answered'], p['number']))
+        top = [p | {'total': round(100 * p['total'])} for p in ranked[:3]]
+        answered = [d for d in decisions if d['n']]
+        worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
+        misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])
+        return {'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
+                'meanScore': round(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
+                'top': top, 'misses': [d['id'] for d in misses], 'biggestMiss': worst['id'] if worst else None}
 
     def aggregate(self, code: str, cid: str) -> dict:
         c = CHALLENGES[cid]; f = c['format']

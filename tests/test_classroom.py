@@ -110,3 +110,102 @@ def test_student_join_does_not_revive_the_lock(tmp_path):
     assert s.class_lock()[0] is False
     s.state(a['code'], admin=True); s._lock = None
     assert s.class_lock()[0] is True
+
+
+# ---- Cambridge build: session sequence, display names, the room's results ----
+
+def test_preset_sequence_exists_and_is_ordered():
+    p = cl.PRESETS['cambridge-emba-2027']
+    assert p['title'] == 'Rules, messages and incentives' and p.get('edition') == 'cambridge'
+    want = ['civic-wallet-rank', 'civic-wallet-experts', 'dimant-proximity-estimate', 'misperceived-norms-support', 'dimant-polarizednorms-choice',
+            'biz05', 'bz08', 'dimant-deviant-choice', 'dimant-deterrence-choice']
+    assert p['ids'] == want   # every id is a live decision, in the owner's order
+    assert [x['id'] for x in BANK['presets'] if x['id'] == p['id']] and all(i in cl.CHALLENGES for i in BANK['presets'][0]['ids'])
+
+def test_preset_reveals_never_state_a_later_answer():
+    """The path gate's leak rule, applied to every session sequence: nothing revealed earlier states a later decision's key number."""
+    import re
+    nums = lambda t: set(re.findall(r'\d+(?:\.\d+)?%|\d+\.\d+|\d{2,}(?:,\d{3})*', t))
+    bad = []
+    for p in cl.PRESETS.values():
+        for j, cj in enumerate(p['ids']):
+            c = cl.CHALLENGES[cj]; key = nums(c['answerTitle']) | ({f"{c['estimate']['target']:g}"} if c['format'] == 'estimate' else set())
+            for ci in p['ids'][:j]:
+                e = cl.CHALLENGES[ci]; text = ' '.join([e['explain'], e['implication'], e['answerTitle']] + [f['a'] for f in e['follow']])
+                hit = {k for k in key if re.search(r'(?<![\d.])' + re.escape(k) + r'(?![\d])', text)}
+                if hit: bad.append((p['id'], ci, cj, hit))
+    assert not bad, bad
+
+def test_sequence_is_loaded_and_reported(store):
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+    st = store.state(code, admin=True)
+    assert st['preset'] == 'cambridge-emba-2027' and st['sequence'] == cl.PRESETS['cambridge-emba-2027']['ids'] and st['edition'] == 'cambridge' and st['revealed'] == []
+    assert 'revealed' not in store.state(code)   # the console's bookkeeping stays on the console
+    assert store.create('y', 'no-such-preset')['preset'] == ''
+    code2, key2 = (lambda d: (d['code'], d['secret']))(store.create('z'))
+    store.control(code2, key2, 'preset', 'cambridge-emba-2027'); assert store.state(code2, admin=True)['preset'] == 'cambridge-emba-2027'
+    store.control(code2, key2, 'preset', ''); assert 'preset' not in store.state(code2, admin=True)
+    with pytest.raises(cl.ClassroomError): store.control(code2, key2, 'preset', 'nope')
+    with pytest.raises(cl.ClassroomError): store.control(code2, key2, 'preset', {'x': 1})
+    assert store.join(code)['edition'] == 'cambridge' and store.join(code2)['edition'] == ''
+
+def test_display_names_are_cleaned_and_limited(store):
+    code = store.create()['code']
+    cases = {'Helena': 'Helena', '  J.   Okafor  ': 'J. Okafor', 'A\u202eB\u200bC\x00D\x07': 'A B C D', 'x' * 40: 'x' * 16,
+             '<img src=x onerror=1>': '<img src=x onerr', 'Z\u0337\u0322\u0321a': 'Z\u0337a', '\n\t': '', 'Zoë': 'Zoë'}
+    for raw, want in cases.items():
+        assert store.join(code, raw)['name'] == want, (raw, store.join(code, raw)['name'])
+    assert store.join(code, 12345)['name'] == '' and store.join(code, ['a'])['name'] == ''
+    p = store.join(code); assert store.set_name(code, p['token'], '  Ana  ')['name'] == 'Ana'
+    with pytest.raises(cl.Forbidden): store.set_name(code, 'not-a-token', 'Mallory')
+    with pytest.raises(cl.ClassroomError): store.set_name(code, p['token'], {'a': 1})
+    assert store.set_name(code, p['token'], '')['name'] == ''
+
+def test_room_results_over_revealed_decisions_with_skips(store):
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+    a, b, c3 = store.join(code, 'Ana'), store.join(code), store.join(code, 'Cy')
+    with pytest.raises(cl.Conflict): store.control(code, key, 'results')   # nothing revealed yet
+    ch = cl.CHALLENGES['dimant-deviant-choice']; wrong = next(i for i in range(len(ch['options'])) if i != ch['answer'])
+    store.control(code, key, 'open', ch['id'])
+    store.submit(code, a['token'], ch['answer']); store.submit(code, b['token'], wrong); store.submit(code, c3['token'], wrong)
+    with pytest.raises(cl.Conflict): store.control(code, key, 'results')   # an open decision is revealed first
+    store.control(code, key, 'reveal')
+    fc = cl.CHALLENGES['bz08']; store.control(code, key, 'open', fc['id'])   # Cy skips this one
+    store.submit(code, a['token'], 90 if fc['forecast']['truth'] else 10); store.submit(code, b['token'], 90 if fc['forecast']['truth'] else 10)
+    store.control(code, key, 'reveal')
+    est = cl.CHALLENGES['misperceived-norms-support']; store.control(code, key, 'open', est['id'])   # opened, never revealed: not counted
+    store.submit(code, a['token'], est['estimate']['min']); store.control(code, key, 'close')
+    with pytest.raises(cl.Conflict): store.control(code, key, 'results')
+    store.control(code, key, 'reveal')
+    st = store.control(code, key, 'results'); sb = st['scoreboard']
+    assert st['phase'] == 'results' and sb['n_decisions'] == 3 and sb['participants'] == 3
+    D = {d['id']: d for d in sb['decisions']}
+    assert D[ch['id']]['share'] == 33 and D[ch['id']]['n'] == 3 and D[fc['id']]['n'] == 2 and D[est['id']]['n'] == 1
+    m = D[ch['id']]['miss']; assert m and m['pct'] == 67
+    text = ''.join(t for _, t in m['parts']); assert text.startswith('67% of this room chose ' + ch['options'][wrong]) and ('The study found ' + ch['options'][ch['answer']]) in text
+    assert D[fc['id']]['miss'] is None and D[fc['id']]['share'] == 100
+    assert sb['misses'][0] in (ch['id'], est['id']) and sb['biggestMiss'] == est['id'] and D[est['id']]['evidence'] == est['answerTitle']
+    top = {p['number']: p for p in sb['top']}
+    assert top[a['number']]['name'] == 'Ana' and top[a['number']]['answered'] == 3 and top[c3['number']]['answered'] == 1
+    assert sb['top'][0]['number'] == a['number']
+    from server import scoring
+    all_s = [1.0, 0.0, 0.0, scoring.score(fc, 90 if fc['forecast']['truth'] else 10)['score'] * 2, scoring.score(est, est['estimate']['min'])['score']]
+    assert sb['meanScore'] == round(100 * sum(all_s) / 6)
+    assert 'scoreboard' not in store.state(code) and 'scoreboard' in store.state(code, admin=True)   # names and totals reach the console only
+    store.control(code, key, 'end')
+    assert not store.db().execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]   # names go with the session
+
+def test_consensus_miss_for_each_format_in_the_sequence():
+    """A miss line is written only when more than half the room gave the same answer and the evidence says otherwise."""
+    rank = cl.CHALLENGES['civic-wallet-rank']; wrong_first = [i for i in range(3) if i != rank['rankAnswer'][0]][0]
+    r = cl.popular(rank, [[wrong_first] + [i for i in range(3) if i != wrong_first]] * 3 + [rank['rankAnswer']])
+    assert r['miss'] and 'first. The study ranked ' in ''.join(t for _, t in r['miss']['parts'])
+    fc = cl.CHALLENGES['civic-wallet-experts']; bad = 10 if fc['forecast']['truth'] else 90
+    assert cl.popular(fc, [bad, bad, 50])['miss']['pct'] == 67 and cl.popular(fc, [bad, 100 - bad])['miss'] is None   # half is not most
+    e = cl.CHALLENGES['dimant-proximity-estimate']['estimate']
+    r = cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['max']] * 3)
+    assert r['miss'] and ''.join(t for _, t in r['miss']['parts']).endswith(f"The study found {e['target']:g}%.") and r['popular']['label'] == 'Room median'
+    assert cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['target']] * 3)['miss'] is None
+    multi = cl.CHALLENGES['biz05']; wrong = [i for i in range(len(multi['options'])) if i not in multi['multiAnswers']][:1] + multi['multiAnswers'][:1]
+    r = cl.popular(multi, [wrong, wrong[::-1], multi['multiAnswers']])
+    assert r['miss'] and r['miss']['pct'] == 67 and cl.popular(multi, [])['popular'] is None

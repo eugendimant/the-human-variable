@@ -312,3 +312,27 @@ def test_served_page_does_not_join_a_dimant_paper_to_its_decision():
     assert dimant and all('url' not in bank['sources'][sid] and 'doi' not in bank['sources'][sid] for sid in dimant)
     assert len(bank['bandPapers']) >= 15 and all(set(r) == {'title', 'url', 'year'} for r in bank['bandPapers'])
     assert 'bandTitles' not in bank
+
+
+def test_sequence_names_and_room_results_over_http(base):
+    """Cambridge build: a room created from a session sequence, names at join and later, results for the console only."""
+    s, room, _ = req(base, '/api/rooms', {'title': 'EMBA', 'preset': 'cambridge-emba-2027'}, client='inst-seq'); assert s == 201 and room['preset'] == 'cambridge-emba-2027'
+    code, key = room['code'], room['secret']
+    j = req(base, f'/api/rooms/{code}/join', {'name': 'Helena\u202e<b>'}, client='seq1')[1]
+    assert j['name'] == 'Helena <b>' and j['edition'] == 'cambridge'
+    k = req(base, f'/api/rooms/{code}/join', {}, client='seq2')[1]
+    assert req(base, f'/api/rooms/{code}/name', {'token': k['token'], 'name': 'J. Okafor'}, client='seq2')[1]['name'] == 'J. Okafor'
+    assert req(base, f'/api/rooms/{code}/name', {'token': 'forged', 'name': 'X'}, client='seq3')[0] == 403
+    assert req(base, f'/api/rooms/{code}/name', {'token': k['token'], 'name': {'a': 1}}, client='seq2')[0] == 400
+    st = req(base, f'/api/rooms/{code}')[1]; assert st['sequence'][0] == 'civic-wallet-rank' and 'revealed' not in st
+    c = cl.CHALLENGES['civic-wallet-rank']
+    assert req(base, f'/api/rooms/{code}/control', {'action': 'results'}, key=key, client='inst-seq')[0] == 409
+    req(base, f'/api/rooms/{code}/control', {'action': 'open', 'challenge': c['id']}, key=key, client='inst-seq')
+    req(base, f'/api/rooms/{code}/responses', {'token': j['token'], 'answer': c['rankAnswer']}, client='seq1')
+    req(base, f'/api/rooms/{code}/control', {'action': 'reveal'}, key=key, client='inst-seq')
+    s, st, _ = req(base, f'/api/rooms/{code}/control', {'action': 'results'}, key=key, client='inst-seq'); assert s == 200 and st['phase'] == 'results'
+    pub = req(base, f'/api/rooms/{code}', client='seq1')[1]
+    assert pub['phase'] == 'results' and 'scoreboard' not in pub and 'Helena' not in json.dumps(pub)   # names never reach the phones
+    adm = req(base, f'/api/rooms/{code}', key=key, client='inst-seq')[1]
+    assert adm['scoreboard']['top'][0]['name'] == 'Helena <b>' and adm['scoreboard']['decisions'][0]['share'] == 100
+    req(base, f'/api/rooms/{code}/control', {'action': 'end'}, key=key, client='inst-seq')

@@ -53,6 +53,10 @@ function srcStatus(s) { const v = s.verification || {}; return v.status === 'ver
 
 // ---------- state ----------
 const PARAM = new URLSearchParams(location.search);
+// A class edition (?edition=cambridge, or a live room run from a session sequence) shows only that session: its join screen and the live class.
+let EDITION = null;
+function setEdition(name) { const p = (BANK.presets || []).find(x => name && x.edition === name); if (!p) return; EDITION = p; document.body.classList.add('edition') }
+setEdition(PARAM.get('edition'));
 const REC_KEY = 'thv:v2:records', NOTE_KEY = 'thv:v1:notes';
 let records = store.get(REC_KEY, null);
 if (!Array.isArray(records)) { // migrate v1 records (binary correct + confidence) once
@@ -199,6 +203,7 @@ function heroTry() {
 
 
 function home() {
+  if (EDITION) return editionHome();
   const nSrc = Object.values(SOURCE).filter(isLive).length;
   const dimant = Object.values(SOURCE).filter(s => isLive(s) && /Dimant/.test(s.authors_full || s.authors));
   const paths = (BANK.paths || []).map(p => ({ ...p, items: p.ids.filter(id => ALL.some(c => c.id === id)) })).filter(p => p.items.length);
@@ -215,6 +220,14 @@ function home() {
   </section>
   ${dimant.length ? `<section class="section wrap dimant-band"><div class="dimant"><div><h2>Research by Eugen Dimant</h2><p class="dimant-stat">${ALL.filter(c => c.sources.some(id => dimant.some(d => d.id === id))).length} decisions in the game draw on ${dimant.length} of his published papers, in Management Science, PNAS Nexus, Scientific Reports and other journals.</p><button class="btn btn-line" data-path="dimant-lab">Play this path</button></div>
     <div>${(rows => `<ul class="paper-list">${rows.slice(0, 3).join('')}</ul>${rows.length > 3 ? `<details class="paper-more"><summary>Show all ${rows.length} papers</summary><ul class="paper-list">${rows.slice(3).join('')}</ul></details>` : ''}`)(((BANK.bandPapers && BANK.bandPapers.length) ? BANK.bandPapers : dimant.slice().sort((a, b) => b.year - a.year)).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(s.title || '')}</strong><small>${s.authors ? `${esc(s.authors)} (${s.year}), ${esc(s.venue)}` : esc(s.year)}</small></a></li>`))}</div></div></section>` : ''}`;
+}
+function editionHome() {   // the class's own front page: the session's title, what it covers, and the way in
+  const p = EDITION, n = p.ids.filter(id => ALL.some(c => c.id === id)).length;
+  return `<section class="section wrap ed-home" aria-labelledby="ed-h"><h1 id="ed-h">${esc(p.title)}</h1><p class="hero-lede">${esc(p.blurb)}</p>
+    <form data-form="join" class="ed-join"><label for="join-code">Session code, from the screen at the front</label><input id="join-code" class="ed-field ed-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPM">
+    <label for="join-name">Your name on the room’s results, optional</label><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Leave blank to appear as a number">
+    <button class="btn btn-solid btn-lg">Join the live class</button></form>
+    <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}${n} decisions, each from a published study. You predict, the room’s answers appear next to the evidence, and the session closes with the room’s results. The instructor sees participant numbers, and a name only if you add one.</p></section>`;
 }
 function customRound() {
   const counts = Object.fromEntries(TRACKS.map(t => [t, ALL.filter(c => c.track === t).length]));
@@ -392,7 +405,7 @@ function sampleLine(c) {   // the sample on the question screen; never a number 
 }
 function play() {
   const c = card();
-  if (st.room && (!c || st.room.challenge !== c.id || st.room.phase === 'lobby')) return roomWait();
+  if (st.room && (!c || st.room.challenge !== c.id || st.room.phase === 'lobby' || st.room.phase === 'results')) return roomWait();
   if (!c) { st.view = 'home'; return home() }
   if (st.room && ((st.phase === 'reveal' && st.room.phase !== 'revealed') || (st.phase === 'predict' && st.room.phase === 'closed' && !st.pending))) return roomLocked(c);   // a phone that has not answered when answers stop has no live controls (review 53, m-3)
   if (st.room && st.room.phase === 'revealed' && !st.session.some(r => r.id === c.id && r.room === st.room.code) && c.answerTitle) { st.phase = 'reveal' }
@@ -425,7 +438,7 @@ function play() {
       <div class="rev-meta">${studyCard(c)}${rec.missed || shortFig(c) ? '' : themeStrip(c, rec)}</div>
       <div class="deep"><div class="tabs" role="tablist" aria-label="Go deeper">${tabs.map(([k, l]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" aria-controls="tabpanel" data-tab="${k}" tabindex="${tab === k ? 0 : -1}">${l}</button>`).join('')}</div><div class="tabpanel" id="tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${panel}</div></div>
     </article>
-    <div class="actionbar"><div class="actionbar-in"><span class="kicker">${st.room ? `Live class ${esc(st.room.code)}. Your instructor opens the next decision.` : `${st.session.filter(r => r.correct).length} of ${st.session.length} matched the study, average score ${st.session.length ? mn(pct(st.session.reduce((a, r) => a + r.score, 0) / st.session.length)) : 0}`}</span>${st.room ? '' : `<button class="btn btn-solid btn-lg" data-act="next" id="next-btn">${nextLabel}</button>`}</div></div></section>`;
+    ${st.room ? `<p class="room-next" role="status">Live class ${esc(st.room.code)}. Your instructor opens the next decision.</p>` : `<div class="actionbar"><div class="actionbar-in"><span class="kicker">${st.session.filter(r => r.correct).length} of ${st.session.length} matched the study, average score ${st.session.length ? mn(pct(st.session.reduce((a, r) => a + r.score, 0) / st.session.length)) : 0}</span><button class="btn btn-solid btn-lg" data-act="next" id="next-btn">${nextLabel}</button></div></div>`}</section>`;   // a live class has no button in the bar, so its line sits in the page and never covers the class picture (Cambridge build, item 3)
 }
 // ----- tutor -----
 let TUTOR_REMOTE = null; // the server endpoint, when the page is served
@@ -684,7 +697,13 @@ function exportCSV() { const head = ['decision_id', 'title', 'area', 'format', '
 
 // ----- live class (room mode) -----
 function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) h['Content-Type'] = 'application/json'; return h }
-async function roomJoin(code) {
+async function roomName(name) {   // set or clear the name on the room's results; the server cleans it (length, control characters)
+  const R = st.room; if (!R) return;
+  try { const r = await fetch(`/api/rooms/${R.code}/name`, { method: 'POST', headers: roomHeaders(true), body: JSON.stringify({ token: R.token, name: String(name || '').slice(0, 64) }) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'The name was not saved.');
+    R.name = d.name; sessionStorage.setItem('thv:room:' + R.code + ':name', d.name); render(); notice(d.name ? `Saved. The room’s results show you as ${d.name}.` : 'Saved. The room’s results show your participant number.') }
+  catch (e) { notice(e.message || 'The name was not saved. Try again.') }
+}
+async function roomJoin(code, name = '') {
   code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 8);
   if (code.length < 4) { notice('Enter the code shown on the instructor screen.'); return }
   if (!location.protocol.startsWith('http')) { notice('Live classes need the hosted version of the lab. Ask your instructor for the link.'); return }
@@ -693,14 +712,15 @@ async function roomJoin(code) {
     if (!tok) {
       let r, d;
       for (let i = 0; i < 6; i++) {   // a whole class joining at once: wait and retry when the server asks
-        r = await fetch(`/api/rooms/${code}/join`, { method: 'POST', headers: roomHeaders(true), body: '{}' }); d = await r.json();
+        r = await fetch(`/api/rooms/${code}/join`, { method: 'POST', headers: roomHeaders(true), body: JSON.stringify({ name: String(name || '').slice(0, 64) }) }); d = await r.json();
         if (r.status !== 429) break; await new Promise(res => setTimeout(res, 1500 + Math.random() * 2000));
       }
-      if (!r.ok) throw Error(d.error || 'Could not join'); tok = d.token; sessionStorage.setItem('thv:room:' + code, tok); sessionStorage.setItem('thv:room:' + code + ':n', d.number);
+      if (!r.ok) throw Error(d.error || 'Could not join'); tok = d.token; sessionStorage.setItem('thv:room:' + code, tok); sessionStorage.setItem('thv:room:' + code + ':n', d.number); sessionStorage.setItem('thv:room:' + code + ':name', d.name || ''); setEdition(d.edition);
     }
     st.seed = hash(code) >>> 0;
-    st.room = { code, token: tok, number: sessionStorage.getItem('thv:room:' + code + ':n'), phase: 'lobby', challenge: null, etag: '', agg: null, misses: 0 };
+    st.room = { code, token: tok, number: sessionStorage.getItem('thv:room:' + code + ':n'), name: sessionStorage.getItem('thv:room:' + code + ':name') || '', phase: 'lobby', challenge: null, etag: '', agg: null, misses: 0 };
     st.view = 'play'; st.deck = []; closeModal(); render(true); roomPoll();
+    if (name && String(name).trim() && !st.room.name) roomName(name);   // rejoining from this tab with a name typed: set it on the stored participant
   } catch (e) { modal(`<h2>You are not in the class yet</h2><p>${esc(e.message)}</p><p>Ask your instructor to reopen joining or check the code, then open the class link again.</p><button class="btn btn-solid" data-close="1">Close</button>`, 'Could not join the class') }   // stays until closed, unlike a toast
 }
 async function roomPoll() {
@@ -712,6 +732,7 @@ async function roomPoll() {
     const d = await r.json(); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = 'Live class ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
+      if (d.edition && !EDITION) setEdition(d.edition);
       R.etag = d.etag; R.phase = d.phase; R.agg = d.aggregate || null; R.participants = d.participants; R.responses = d.responses; R.title = d.title;
       if (d.evidence && BY_ID[d.evidence.id]) Object.assign(BY_ID[d.evidence.id], d.evidence);
       if (changed && d.challenge && BY_ID[d.challenge]) { R.challenge = d.challenge; st.view = 'play'; st.deck = [BY_ID[d.challenge]]; st.i = 0; st.pending = null; resetCard(); render(true) }
@@ -728,6 +749,10 @@ async function roomPoll() {
     else if (f && !R.resending && R.phase === 'open' && Date.now() >= f.next && f.tries < 10) { R.resending = true; roomSubmit(f.c, f.rec, true).finally(() => { if (st.room) st.room.resending = false }) }
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
+}
+function roomMine() {   // the participant's own total in this class, from the answers this page recorded
+  const R = st.room, mine = st.session.filter(r => r.room === R.code), tot = mine.reduce((a, r) => a + pct(r.score), 0);
+  return `<p class="scene">${mine.length ? `On this device you answered ${mine.length} ${mine.length === 1 ? 'decision' : 'decisions'} in this class, for a total score of ${mn(tot)}, and ${mine.filter(r => r.correct).length} matched the evidence.` : 'No answer from this device reached a revealed decision in this class.'}</p>`;
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? '–'} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }
@@ -756,8 +781,9 @@ function roomFocus() { const h = qs('.room-wait h1'); if (h && (document.activeE
 function roomWait() {
   const R = st.room;
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
-    <h1 class="q" tabindex="-1">${R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Live class ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}.</p>
-    <p class="scene">Keep this page open. Your answers count toward the class picture, not toward a grade, and the instructor sees only participant numbers.</p>
+    <h1 class="q" tabindex="-1">${R.phase === 'results' ? 'The room’s results are on the screen at the front.' : R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Live class ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>
+    ${R.phase === 'results' ? roomMine() : `<p class="scene">Keep this page open. Your answers count toward the class picture, not toward a grade. The instructor sees participant numbers, and a name only if you add one.</p>
+    <form data-form="room-name" class="room-name"><label for="room-name-in">Your name on the room’s results, optional</label><span class="tutor-line"><input id="room-name-in" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Leave blank to appear as a number"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
     <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the live class</button></div></section>`;
 }
 function roomLocked(c) {
@@ -780,7 +806,7 @@ function classPanel(c, a) {
   return `<section class="panel gap" aria-labelledby="class-h"><h2 id="class-h">The room, ${a.n} ${a.n === 1 ? 'answer' : 'answers'}</h2><p class="gap-caption" style="margin:0 0 8px">Average score ${a.meanScore === null || a.meanScore === undefined ? '–' : mn(a.meanScore)}. ${a.shareCorrect ?? 0}% matched the evidence${a.meanConfidence !== null ? `, at ${a.meanConfidence}% average confidence` : ''}.</p>${body}</section>`;
 }
 function joinModal() {
-  modal(`<h2>Join the live class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p>No name or account needed. The instructor sees answers by participant number only.</p>`, 'Join a live class');
+  modal(`<h2>Join the live class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name on the room’s results, optional</label></p><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Leave blank to appear as a number"><p>No account needed. The instructor sees answers by participant number, and a name only if you add one.</p>`, 'Join a live class');
   setTimeout(() => qs('#join-code')?.focus(), 20);
 }
 
@@ -934,7 +960,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'atlas-track') { st.atlasTrack = e.target.value; render(); qs('#atlas-track').focus() }
   if (e.target.id === 'atlas-format') { st.atlasFormat = e.target.value; render(); qs('#atlas-format').focus() }
 });
-document.addEventListener('submit', e => { if (e.target.dataset.form === 'tutor') { e.preventDefault(); ask(qs('#tutor-in').value) } if (e.target.dataset.form === 'join') { e.preventDefault(); roomJoin(qs('#join-code').value) } });
+document.addEventListener('submit', e => { if (e.target.dataset.form === 'tutor') { e.preventDefault(); ask(qs('#tutor-in').value) } if (e.target.dataset.form === 'join') { e.preventDefault(); roomJoin(qs('#join-code').value, qs('#join-name')?.value || '') } if (e.target.dataset.form === 'room-name') { e.preventDefault(); roomName(qs('#room-name-in').value) } });
 document.addEventListener('keydown', e => {
   if (qs('#overlay').innerHTML) {
     if (e.key === 'Escape') { closeModal(); return }

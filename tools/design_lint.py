@@ -24,7 +24,7 @@ def states(every=False):
     yield 'reveal-theme-strip', URL, 'theme-strip'   # a wide reveal with other calls on the same principle   # review 26: the library changes once principles open
 
 def live(errors):
-    """Console (setup, lobby, open, revealed), projector (open, revealed) and a phone, on a real server."""
+    """Console (setup, lobby, sequence, open, revealed, results), projector (waiting, open, revealed, results), the class edition's front page and a phone, on a real server."""
     import threading
     sys.path.insert(0, str(ROOT)); from server import app, classroom as cl
     import tempfile; app.STORE = cl.Store(Path(tempfile.mkdtemp()) / 'lint.sqlite3'); app.LIMIT = app.Limiter()
@@ -39,6 +39,10 @@ def live(errors):
             inst = b.new_page(viewport={'width': 1440, 'height': 900}); inst.on('pageerror', lambda e: errors.append(('console', str(e))))
             inst.goto(base + '/classroom'); grab(inst, 'console-setup', 1440)
             inst.fill('#title', 'Lint class'); inst.click('text=Create the session'); code = inst.text_content('.join-code').strip(); grab(inst, 'console-lobby', 1440)
+            inst.click('[data-act=preset-load]'); inst.wait_for_selector('.seq-pos'); grab(inst, 'console-lobby-sequence', 1440)   # Cambridge build: a session sequence loaded
+            inst.locator('[data-act=projector]:visible').first.click(); grab(inst, 'projector-waiting-sequence', 1440); inst.locator('[data-act=projector]:visible').first.click()
+            for w_, h_ in ((1440, 900), (390, 844)):   # the class edition's own front page
+                ed = b.new_page(viewport={'width': w_, 'height': h_}); ed.on('pageerror', lambda e: errors.append(('edition', str(e)))); ed.goto(base + '/?edition=cambridge'); ed.wait_for_selector('.ed-home'); grab(ed, 'edition-home', w_); ed.close()
             ph = b.new_page(viewport={'width': 390, 'height': 844}); ph.goto(base + '/?room=' + code); ph.wait_for_selector('.room-wait'); grab(ph, 'phone-wait', 390)
             import urllib.request, random
             def post(path, d, cid):
@@ -60,6 +64,11 @@ def live(errors):
                 inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-open-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
                 inst.click('text=Reveal to the room'); inst.wait_for_selector('.rv'); grab(inst, f'console-revealed-{f}', 1440)
                 inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-revealed-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
+            for i, (cid_, tk) in enumerate(toks[:3]): post(f'/api/rooms/{code}/name', {'token': tk, 'name': ['Helena', 'J. Okafor', 'Participant with a long name'][i]}, cid_)
+            inst.locator('[data-act=results]:visible').first.click(); inst.wait_for_selector('.sb-card'); grab(inst, 'console-results', 1440)   # the room's results
+            inst.locator('[data-act=projector]:visible').first.click(); grab(inst, 'projector-results', 1440)
+            inst.set_viewport_size({'width': 1280, 'height': 720}); grab(inst, 'projector-results', 1280)
+            ph.wait_for_selector('text=The room’s results are on the screen', timeout=10000); grab(ph, 'phone-results', 390)
             b.close()
     finally:
         srv.shutdown()

@@ -9887,5 +9887,25 @@
    ]
   ],
   "glossaryThe": "algorithm aversion|(the )?endowment effects?|loss aversion|choice overload|overconfidence|calibration|calibrated|anchoring|anchor(s|ing effect)?|defaults?|default effects?|inertia|status quo bias|sunk[- ]costs?( fallacy)?|planning fallacy|pluralistic ignorance|(social |descriptive |injunctive )?norms?|out[- ]?group hate|in[- ]?group love|in[- ]?group favou?ritism|polari[sz]ation|motivated (beliefs?|reasoning)|confirmation bias|framing( effects?)?|nudges?|present bias|deterrence|spill ?overs?|homophily|echo chambers?|wisdom of (the )?crowds?|conformity|social proof|reciprocity|base rates?|placebo|human[- ]in[- ]the[- ]loop|hallucinations?|(large language models?|llms?)|a/?b tests?|split tests?|jagged frontier|megastud(y|ies)|naive diversification|proxy( variables?)?|attrition|crowding out|intention[- ]to[- ]treat|itt|opt[- ]out( defaults?)?|opt[- ]in( defaults?)?|algorithm appreciation|celerity|willingness to (pay|accept)|heterogeneity|heterogeneous effects?|selection bias|external validity|generali[sz]ability"
- }
+ },
+ "presets": [
+  {
+   "id": "cambridge-emba-2027",
+   "title": "Rules, messages and incentives",
+   "blurb": "Lost wallets, open dashboards, energy reports and late fines: when a rule, a message or an incentive changes what people do, and when it backfires.",
+   "edition": "cambridge",
+   "audience": "Executive MBA, Cambridge Judge Business School",
+   "ids": [
+    "civic-wallet-rank",
+    "civic-wallet-experts",
+    "dimant-proximity-estimate",
+    "misperceived-norms-support",
+    "dimant-polarizednorms-choice",
+    "biz05",
+    "bz08",
+    "dimant-deviant-choice",
+    "dimant-deterrence-choice"
+   ]
+  }
+ ]
 }

@@ -356,7 +356,7 @@ def test_moved_study_card_sits_under_the_figure(browser):
 
 def _room(browser, tmp_path, name):
     from server import app, classroom as cl
-    app.STORE = cl.Store(tmp_path / (name + '.sqlite3'))
+    app.STORE = cl.Store(tmp_path / (name + '.sqlite3')); app.LIMIT = app.Limiter()   # each room starts with fresh rate buckets: one process creates more than ten sessions an hour across this file
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     inst = page(browser); inst.goto(base + '/classroom'); inst.fill('#title', name); inst.click('text=Create the session')
@@ -755,3 +755,128 @@ def test_start_playing_gives_a_new_mix_each_time_and_prefers_decisions_not_yet_p
     pg.click('[data-act="go-start"]'); pg.wait_for_selector('#q-h'); again = pg.evaluate("THV.st.deck.map(c => c.id)")
     assert not set(again) & set(first), (first, again)
     assert len({c for c in pg.evaluate("THV.st.deck.map(c => c.track)")}) >= 3
+
+
+# ---- Cambridge build: footer on the live reveal, projector fit in every live state, the class edition ----
+
+COVERED_JS = """(sel => { const out = [], el = document.querySelector(sel); if (!el) return ['missing ' + sel];
+  const fixed = [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0 && !e.matches('.toast:not(.show), .ver, .skip'));
+  const probe = () => { for (const t of [el, ...document.querySelectorAll('#view *')].filter(e => e.children.length === 0 && (e.textContent || '').trim())) {
+      const r = t.getBoundingClientRect(); if (r.bottom <= 0 || r.top >= innerHeight || !r.height) continue;
+      for (const f of fixed) { const b = f.getBoundingClientRect(); if (!f.contains(t) && r.bottom > b.top + 1 && r.top < b.bottom - 1 && r.right > b.left && r.left < b.right) return (t.textContent || '').trim().slice(0, 40) } } return null };
+  el.scrollIntoView({ block: 'end' }); let hit = probe(); if (hit) out.push('class panel: ' + hit);
+  scrollTo(0, document.documentElement.scrollHeight); hit = probe(); if (hit) out.push('page end: ' + hit);
+  return out })"""
+
+def test_live_reveal_has_no_content_under_a_fixed_bar(browser, tmp_path):
+    """Owner report 2026-12-19: on the laptop reveal in a live class, the fixed bar covered the class-picture heading.
+    The live-class status line now sits in the page; nothing is under a fixed element at five screen sizes."""
+    srv, inst, ctx, ph, ch, _ = _room(browser, tmp_path, 'footer')
+    try:
+        c = next(x for x in LIVE if x['id'] == 'dimant-deviant-choice')
+        inst.fill('#f-q', c['title'][:18]); inst.wait_for_timeout(300); inst.click(f'#pick-list [data-open="{c["id"]}"]')
+        ph.set_viewport_size({'width': 1440, 'height': 900}); ph.wait_for_selector('#lock-btn', timeout=10000); _lock(ph); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        assert _count(inst, '1'); inst.click('text=Reveal to the room'); ph.wait_for_selector('#class-h', timeout=10000)
+        bad = {}
+        for w, h in ((1440, 900), (1280, 720), (1366, 768), (1906, 907), (390, 844)):
+            ph.set_viewport_size({'width': w, 'height': h}); ph.wait_for_timeout(300)
+            r = ph.evaluate(COVERED_JS, '#class-h')
+            if r: bad[f'{w}x{h}'] = r
+        assert not bad, bad
+        assert ph.locator('.actionbar').count() == 0 and 'Your instructor opens the next decision' in ph.text_content('.room-next')
+        ctx.close()
+    finally:
+        srv.shutdown()
+
+PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parseFloat(document.body.style.zoom || 1);
+  const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' };
+  if (document.documentElement.scrollHeight > H + 1) out.push('scrolls ' + document.documentElement.scrollHeight);
+  if (document.documentElement.scrollWidth > W + 1) out.push('sideways');
+  const leaves = [...document.querySelectorAll('#view *')].filter(e => vis(e) && !e.children.length && (e.textContent || '').trim() && !e.closest('svg, .proj-controls, .sr-only'));
+  for (const e of leaves) { const r = e.getBoundingClientRect();
+    if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') out.push('cut: ' + e.textContent.trim().slice(0, 30));
+    if (r.bottom > H + 1 || r.right > W + 1 || r.left < -1) out.push('off screen: ' + e.textContent.trim().slice(0, 30)) }
+  for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) { const a = leaves[i].getBoundingClientRect(), b = leaves[j].getBoundingClientRect();
+    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push('overlap: ' + leaves[i].textContent.trim().slice(0, 20) + ' | ' + leaves[j].textContent.trim().slice(0, 20)) }
+  const code = document.querySelector('.join-code'), qr = document.querySelector('svg.qr');
+  return { bad: out, code: code && vis(code) ? parseFloat(getComputedStyle(code).fontSize) * z : null, qr: qr && vis(qr) ? qr.getBoundingClientRect().width : null } })()"""
+
+def test_projector_fits_every_live_state(browser, tmp_path):
+    """Cambridge build, item 4: at 1280x720 and 1906x907 the projected waiting, open, answers-arriving, reveal and results screens
+    fit without cut, overlapping or off-screen text, and the join code and QR stay legible while people join."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'proj.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'Cambridge Judge EMBA'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
+        code = inst.text_content('.join-code').strip()
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 900}); phs = []
+        for i in range(3):
+            ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); phs.append(ph)
+        inst.evaluate("document.querySelector('[data-act=projector]').click()")
+        bad = {}
+        def look(state, joining):
+            for w, h in ((1280, 720), (1906, 907)):
+                inst.set_viewport_size({'width': w, 'height': h}); inst.wait_for_timeout(500)
+                r = inst.evaluate(PROJ_JS); key = f'{state}@{w}x{h}'
+                if r['bad']: bad[key] = r['bad'][:4]
+                if joining and ((r['code'] or 0) < 40 or (r['qr'] or 0) < 96): bad[key + ' join'] = (r['code'], r['qr'])
+        look('waiting', True)
+        for cid in ('civic-wallet-rank', 'dimant-deterrence-choice'):   # the rank plate and the longest options in the sequence
+            inst.evaluate(f"document.querySelector('[data-open=\"{cid}\"]').click()"); inst.wait_for_timeout(600)
+            look('open-' + cid, True)
+            c = next(x for x in LIVE if x['id'] == cid)
+            for ph in phs[:2]:
+                ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, c); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+            assert _count(inst, '2'); look('arriving-' + cid, True)
+            inst.evaluate("document.querySelector('.proj-controls [data-act=reveal]').click()"); inst.wait_for_selector('.rv'); look('reveal-' + cid, False)
+        inst.evaluate("document.querySelector('.proj-controls [data-act=results]') ? document.querySelector('.proj-controls [data-act=results]').click() : document.querySelector('[data-act=results]').click()")
+        inst.wait_for_selector('.sb-card'); look('results', False)
+        assert inst.text_content('.sb-title').strip() == 'This room against the evidence'
+        assert not bad, bad
+        assert not inst.errors, inst.errors
+        ctx.close()
+    finally:
+        srv.shutdown()
+
+def test_console_runs_the_sequence_in_order(browser, tmp_path):
+    """Cambridge build, item 1: the console's Next button opens the sequence in its stored order and states the position;
+    after the last reveal it offers the room's results. The free picker stays."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'seq.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        inst = page(browser); inst.goto(base + '/classroom'); inst.fill('#title', 'x'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
+        inst.wait_for_selector('.seq-pos'); seq = cl.PRESETS['cambridge-emba-2027']['ids']
+        for k, cid in enumerate(seq, 1):
+            b = inst.locator('.stage [data-open], .card [data-open]').first
+            assert b.get_attribute('data-open') == cid and b.text_content().strip() == 'Next: ' + cl.CHALLENGES[cid]['title'] and inst.text_content('.seq-pos').strip() == f'{k} of {len(seq)}'
+            b.click(); inst.wait_for_selector('text=Answers are open.')
+            assert f'Decision {k} of {len(seq)}.' in inst.text_content('.stage-meta') and inst.locator('[data-act=picker]').count() == 1
+            inst.click('text=Reveal to the room'); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)   # an instructor's pace, inside the console's write budget
+        assert inst.locator('.card [data-open]').count() == 0 and inst.locator('.card [data-act=results]').count() == 1
+        inst.click('.card [data-act=results]'); inst.wait_for_selector('.sb-card')
+        assert inst.locator('#pick-list [data-open]').count() > len(seq)   # the free picker is still there
+        assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()
+
+def test_class_edition_shows_only_the_session(browser, tmp_path):
+    """Cambridge build: /?edition=cambridge shows the session's title, a join form with an optional name, and no other menus;
+    the general game keeps its menus."""
+    srv, inst, ctx, ph, ch, _ = _room(browser, tmp_path, 'edition')
+    try:
+        base = inst.url.rsplit('/classroom', 1)[0]; code = inst.text_content('.join-code').strip()
+        ed = page(browser); ed.goto(base + '/?edition=cambridge'); ed.wait_for_selector('.ed-home')
+        assert ed.text_content('h1').strip() == 'Rules, messages and incentives'
+        assert not ed.is_visible('#nav') and not ed.is_visible('.menu-btn') and not ed.is_visible('.foot a[href="classroom.html"]')
+        assert ed.locator('.path, [data-nav=almanac]:visible, [data-act=go-start]').count() == 0
+        ed.fill('#join-code', code); ed.fill('#join-name', '  Helena\u202e  '); ed.click('text=Join the live class')
+        ed.wait_for_selector('.room-wait'); assert 'shown as Helena' in ed.text_content('.room-id')
+        gen = page(browser); gen.goto(base + '/'); assert gen.is_visible('#nav') and gen.locator('.path').count() >= 8
+        assert not ed.errors and not gen.errors, (ed.errors, gen.errors)
+        ctx.close()
+    finally:
+        srv.shutdown()

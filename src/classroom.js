@@ -28,13 +28,27 @@ async function api(path, body, method) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'Request failed (' + r.status + ')'); return d;
 }
 function toast(m) { const t = qs('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3000) }
-function joinURL() { return location.origin + '/?room=' + S.code }
+const PRESETS = Object.fromEntries((BANK.presets || []).map(p => [p.id, { ...p, ids: p.ids.filter(id => BY[id]) }]));
+function joinURL() { const ed = state && state.edition; return location.origin + '/?room=' + S.code + (ed ? '&edition=' + encodeURIComponent(ed) : '') }   // a room run from a session sequence opens the class's own edition on the phones
+// The loaded session sequence: the decision now on screen, the next one, and positions in the running order.
+function seq() {
+  const q = state && state.sequence; if (!q || !q.length) return null;
+  const done = new Set(state.revealed || []), cur = q.indexOf(state.challenge);
+  const next = cur >= 0 ? (state.phase === 'open' || state.phase === 'closed' ? null : q[cur + 1] || null) : q.find(id => !done.has(id)) || null;
+  return { q, cur, next, done, title: (PRESETS[state.preset] || {}).title || 'Session sequence' };
+}
+function nextButton() {
+  const s = seq(); if (!s) return '';
+  if (s.next) return `<button class="btn btn-solid" data-open="${esc(s.next)}">Next: ${esc(BY[s.next].title)}</button><span class="seq-pos">${s.q.indexOf(s.next) + 1} of ${s.q.length}</span>`;
+  return s.done.size && state.phase !== 'results' ? `<button class="btn btn-solid" data-act="results">Show the room’s results</button>` : '';
+}
 function qr(text, cell = 6) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c * cell} ${r * cell}h${cell}v${cell}h-${cell}z`; const s = n * cell; return `<svg viewBox="-${cell * 2} -${cell * 2} ${s + cell * 4} ${s + cell * 4}" role="img" aria-label="QR code for the join link" class="qr"><rect x="-${cell * 2}" y="-${cell * 2}" width="${s + cell * 4}" height="${s + cell * 4}" fill="#fff"/><path d="${p}" fill="#14203a"/></svg>` }
 
 function setup() {
   return `<section class="wrap" style="padding-top:48px;padding-bottom:64px"><div class="section-head"><h1 class="console-h">Run a live class.</h1><p>Students join on their phones with a code. You open one decision at a time, watch answers arrive, then reveal the class picture next to the evidence.</p></div>
   <form class="panel" data-form="create" style="padding:24px;max-width:620px;display:grid;gap:14px">
     <label class="kicker" for="title">Session name (shown to students)</label><input id="title" class="field" maxlength="80" placeholder="For example: Leading with AI, week 3">
+    ${Object.keys(PRESETS).length ? `<label class="kicker" for="preset">Session sequence (optional)</label><select id="preset" class="field"><option value="">None, pick decisions as you go</option>${Object.values(PRESETS).map(p => `<option value="${esc(p.id)}">${esc(p.title)}, ${p.ids.length} decisions</option>`).join('')}</select>` : ''}
     <label class="kicker" for="pass">Instructor passcode (only if your server requires one)</label><input id="pass" class="field" type="password" autocomplete="off">
     <button class="btn btn-solid">Create the session</button>
     <p class="kicker" style="margin:0">Data stays on this server, is identified only by participant numbers, and is deleted when you end the session or after 48 hours.</p></form></section>`;
@@ -53,13 +67,16 @@ function picker() {
 
 function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
+  if (s.phase === 'results' && s.scoreboard) return results(s.scoreboard);
+  const sq = seq();
+  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Join on your laptop with the code above. The first decision opens here.</p><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
   const controls = s.phase === 'open' ? `<button class="btn btn-quiet" data-act="close">Stop answers</button><button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
     : s.phase === 'closed' ? `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
-      : `${nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
+      : `${sq ? nextButton() : nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
   return `<div class="panel card">
-    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.' }[s.phase]}</strong> ${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
+    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `Decision ${sq.cur + 1} of ${sq.q.length}. ` : ''}${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
     ${c.format === 'forecast' ? `<blockquote class="claim">${esc(c.forecast.claim)}</blockquote>` : ''}
     ${c.format === 'allocate' && s.phase !== 'revealed' ? `<p class="kicker">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
     ${c.format === 'causal' && c.dag ? `<p class="kicker proj-factors">Factors in play: ${c.dag.nodes.map(n => n.mask && s.phase !== 'revealed' ? '?' : esc(n.label)).join(', ')}</p>` : ''}
@@ -114,20 +131,46 @@ function reveal(c, a) {
     <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
 }
 
+// The closing picture: the room against the evidence, over every revealed decision (computed on the server from stored answers).
+function results(sb) {
+  const D = Object.fromEntries(sb.decisions.map(d => [d.id, d]));
+  const line = parts => parts.map(([b, t], i) => { const prev = parts[i - 1]; if (!b && prev && prev[0] && /[.?!]$/.test(prev[1]) && t.startsWith('.')) t = t.slice(1); return b ? `<strong>${esc(t)}</strong>` : esc(t) }).join('');
+  const misses = sb.misses.slice(0, 3).map(id => D[id]), worst = D[sb.biggestMiss];
+  const pc = v => v == null ? '–' : v + '%', sign = v => v == null ? '–' : String(v).replace(/^-/, '\u2212');
+  const rows = sb.decisions.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+  const who = p => esc(p.name || 'Participant ' + p.number);
+  const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3><ol class="sb-misses">${misses.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d.miss.parts)}</p></li>`).join('')}</ol>`
+    : `<h3 class="sb-h3">No decision drew a majority to the same wrong answer</h3>`;
+  const low = worst && !misses.includes(worst) ? `<p class="sb-low"><strong>Lowest match: ${esc(worst.title)}, ${pc(worst.share)} of the room.</strong> The study found: ${esc(worst.evidence)}${/[.?!]$/.test(worst.evidence) ? '' : '.'}</p>` : '';
+  return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
+    <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, up to 100 points each.</p>
+    <div class="sb-grid"><div class="sb-main">${lead}${low}
+      <div class="sb-sum"><div><span class="kicker">Room average score</span><b class="num">${sign(sb.meanScore)}</b></div>
+      <div><span class="kicker">Top three by total score</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.total)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>
+    <div class="sb-list"><h3 class="sb-h3">Share of the room matching the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}${d.popular ? `<small>${esc(d.popular.label)}${d.popular.pct != null ? ':' : ''} ${esc(d.popular.text)}${d.popular.pct != null ? ` (${d.popular.pct}%)` : ''}</small>` : ''}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p></div></div></div>`;   // the controls sit under the room's totals; the join banner leaves the projected results, so the way out sits there too
+}
+
 let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
     <div class="join-banner panel"><div class="join-text"><span class="kicker">Students join at</span><strong class="join-url">${esc(location.host)}</strong><span class="kicker">with code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
-    <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
+    <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
+function sequencePanel() {
+  const sq = seq(), canResults = state && (state.revealed || []).length && !live() && state.phase !== 'results';
+  if (!sq && !Object.keys(PRESETS).length && !canResults) return '';
+  const body = sq ? `<p style="margin:0 0 10px"><strong>${esc(sq.title)}</strong>, ${sq.q.filter(id => sq.done.has(id)).length} of ${sq.q.length} revealed.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${canResults ? '<button class="btn btn-quiet" data-act="results">Show the room’s results</button>' : ''}<button class="btn btn-quiet" data-act="preset-clear">Unload the sequence</button></div>`
+    : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${Object.keys(PRESETS).length ? `<label class="sr-only" for="preset-pick">Session sequence</label><select id="preset-pick" class="seg">${Object.values(PRESETS).map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select><button class="btn btn-quiet" data-act="preset-load">Load sequence</button>` : ''}${canResults ? '<button class="btn btn-quiet" data-act="results">Show the room’s results</button>' : ''}</div>`;
+  return `<div class="panel" style="padding:18px">${sq ? '' : '<h2 style="font-size:18px;margin:0 0 10px">Session sequence</h2>'}${body}</div>`;
+}
 function render() { qs('#view').innerHTML = S ? (state ? console_() : '<p class="wrap" style="padding:40px 0">Connecting…</p>') : setup(); fitProjector(); tieEnds(qs('#view')); connNote() }
 let pollMisses = 0;
 function fitProjector() {   // the projected page always fits its screen, at 1280x720 as at 1440x900 (review 38, I-3)
   const b = document.body; b.style.zoom = '';
   if (!b.classList.contains('projector')) return;
-  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
+  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card, .play-grid>.sb-card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
   b.classList.remove('proj-tight'); let z = 1; if (bottom() <= innerHeight + 1) return;
   b.classList.add('proj-tight'); if (bottom() <= innerHeight + 1) return;   // a short screen drops the secondary lines first, so the rest keeps its size (review 56, m-5)
   // Review 44, m-2: one proportional step left the page at 0.77 with 120 px of empty screen below it, because the cards' heights do not scale in step with the zoom. Refine until the content ends just inside the screen.
@@ -161,7 +204,7 @@ async function control(action, challenge) { try { state = await api(`/api/rooms/
 
 document.addEventListener('submit', async e => {
   if (e.target.dataset.form !== 'create') return; e.preventDefault();
-  try { const d = await api('/api/rooms', { title: qs('#title').value, passcode: qs('#pass').value }); S = d; sessionStorage.setItem('thv:session', JSON.stringify(d)); render(); poll() } catch (err) { toast(err.message) }
+  try { const d = await api('/api/rooms', { title: qs('#title').value, passcode: qs('#pass').value, preset: qs('#preset') ? qs('#preset').value : '' }); S = d; sessionStorage.setItem('thv:session', JSON.stringify(d)); render(); poll() } catch (err) { toast(err.message) }
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -169,6 +212,9 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
   if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); document.querySelectorAll('[data-act=projector]').forEach(x => x.textContent = on ? 'Exit projector view' : 'Projector view'); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } fitProjector(); return }
+  if (a === 'results') { showPicker = false; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
+  if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
+  if (a === 'preset-clear') { await control('preset', ''); return }
   if (a === 'picker') { showPicker = true; rerender(); qs('#f-q')?.focus(); return }
   if (a === 'joining') { await control(state && state.joining === false ? 'unlockjoin' : 'lockjoin'); toast(state && state.joining === false ? 'Joining closed. Students already in can keep answering.' : 'Joining is open again.'); return }
   if (a === 'copy') { try { await navigator.clipboard.writeText(joinURL()); toast('Join link copied.') } catch { toast(joinURL()) } return }
