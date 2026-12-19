@@ -1,0 +1,93 @@
+"""start_cambridge.py: the one-click launcher for the Cambridge class (server + free Cloudflare quick tunnel).
+The real tunnel needs Cloudflare's network; here a stub cloudflared prints the same lines and the browser
+routes the public https address to the local server, so the hand-off and the join banner are tested end to end."""
+import base64, json, re, subprocess, sys, threading, time, urllib.error, urllib.request
+from pathlib import Path
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import start_cambridge as L
+
+PUBLIC = 'https://brave-lemon-quiet-river.trycloudflare.com'
+BANNER = ['2026-12-19T14:34:37Z INF Requesting new quick Tunnel on trycloudflare.com...',
+          '2026-12-19T14:34:37Z INF Post "https://api.trycloudflare.com/tunnel"',
+          '2026-12-19T14:34:38Z INF +--------------------------------------------------------------------------------------------+',
+          '2026-12-19T14:34:38Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |',
+          f'2026-12-19T14:34:38Z INF |  {PUBLIC}                                         |']
+
+
+def test_tunnel_url_is_read_from_cloudflared_output():
+    assert L.tunnel_url(iter(BANNER)) == PUBLIC
+
+
+def test_no_tunnel_url_stops_with_a_plain_message():
+    with pytest.raises(SystemExit) as e: L.tunnel_url(iter(['failed to request quick Tunnel: no such host']))
+    assert 'did not give a public link' in str(e.value) and 'no such host' in str(e.value)
+
+
+def test_console_link_carries_the_session_in_the_fragment_only():
+    s = {'code': 'AB2CD', 'secret': 'k' * 32, 'title': 'Cambridge Judge EMBA', 'preset': L.PRESET}
+    link = L.console_link(PUBLIC, s)
+    assert link.startswith(PUBLIC + '/classroom#launch=') and '?' not in link
+    blob = link.split('#launch=')[1]
+    assert json.loads(base64.urlsafe_b64decode(blob + '=' * (-len(blob) % 4))) == s
+
+
+def test_windows_downloads_the_official_exe(monkeypatch):
+    monkeypatch.setattr(L.platform, 'system', lambda: 'Windows')
+    assert L.RELEASE + L.asset_name() == 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+
+
+def test_passcode_is_not_in_the_repository():
+    src = (ROOT / 'start_cambridge.py').read_text()
+    assert 'secrets.token_urlsafe' in src and 'THV_INSTRUCTOR_PASSCODE=passcode' in src
+    assert '.cloudflared/' in (ROOT / '.gitignore').read_text()
+
+
+def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_path, monkeypatch):
+    pw = pytest.importorskip('playwright.sync_api')
+    stub = tmp_path / 'cloudflared_stub.py'
+    stub.write_text('import sys, time\n' + ''.join(f'print({line!r}, flush=True)\n' for line in BANNER) + 'time.sleep(600)\n')
+    monkeypatch.setenv('THV_DATA_DIR', str(tmp_path))
+    port, opened, procs = {}, [], []
+    real_free, real_ok, real_popen = L.free_port, L.get_ok, subprocess.Popen
+
+    def popen(cmd, *a, **k):
+        if cmd[0] == 'STUB': cmd = [sys.executable, str(stub)] + cmd[1:]
+        p = real_popen(cmd, *a, **k); procs.append(p); return p
+    monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8600)))
+    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB')
+    monkeypatch.setattr(L.subprocess, 'Popen', popen)
+    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
+    monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    threading.Thread(target=L.main, daemon=True).start()
+    try:
+        for _ in range(60):
+            if opened: break
+            time.sleep(0.5)
+        assert opened and opened[0].startswith(PUBLIC + '/classroom#launch=')
+        assert procs[1].args[-3:] == ['--no-autoupdate', '--url', f'http://127.0.0.1:{port["p"]}'] and procs[1].args[-4] == 'tunnel'
+        local = f'http://127.0.0.1:{port["p"]}'
+        with pw.sync_playwright() as p:
+            try: b = p.chromium.launch()
+            except Exception as e: pytest.skip(f'Chromium unavailable: {e}')
+            ctx = b.new_context(viewport={'width': 1280, 'height': 720})
+            ctx.route(PUBLIC + '/**', lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace(PUBLIC, local))))
+            pg = ctx.new_page(); pg.goto(opened[0]); pg.wait_for_selector('.join-url')
+            assert pg.url == PUBLIC + '/classroom'   # the instructor key leaves the address bar
+            code = pg.inner_text('.join-code').strip()
+            assert pg.inner_text('.join-url').replace('\n', '') == f'{PUBLIC[8:]}/?room={code}&edition=cambridge'
+            pg.click('[data-act=projector]:not(.proj-exit)')
+            h, q = pg.eval_on_selector('.join-url', 'e => [...e.querySelectorAll(":scope > span")].map(s => [...s.getClientRects()].map(r => Math.round(r.top)))')
+            assert len(h) == 1 and len(q) == 1, (h, q)   # neither the host nor /?room=... is broken inside (at most one break, before /?room)
+            st = ctx.new_page(); st.goto(f'{PUBLIC}/?room={code}&edition=cambridge')
+            st.wait_for_selector('text=You are in')
+            pg.reload(); pg.wait_for_selector('.join-code')
+            assert pg.inner_text('.join-code').strip() == code
+            b.close()
+        req = urllib.request.Request(local + '/api/rooms', method='POST', headers={'Content-Type': 'application/json'}, data=b'{"title":"x"}')
+        with pytest.raises(urllib.error.HTTPError) as e: urllib.request.urlopen(req)
+        assert e.value.code == 403   # the launch passcode guards new sessions
+    finally:
+        for p in procs: p.terminate()

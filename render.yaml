@@ -1,10 +1,8 @@
 # Render blueprint. A persistent disk keeps classroom data across restarts (requires a paid instance).
-# One always-on instance in Frankfurt for the Cambridge Judge live class (12 February 2027); steps in docs/HOSTING_CAMBRIDGE.md.
 services:
   - type: web
-    name: thv-cambridge
+    name: human-variable
     runtime: docker
-    region: frankfurt
     plan: starter
     healthCheckPath: /api/health
     envVars:

@@ -177,3 +177,4 @@ body.projector:has(.sb-card) .join-banner{display:none}   /* everyone has joined
 body.projector:has(.sb-card) .play-grid{margin-top:0!important}
 /* projector reveal: the instructor's controls (hidden until pointed at) sit below the lesson, so they leave no gap under the question */
 body.projector .play-grid>.card>.rv-col{grid-column:2;grid-row:1/span 30}body.projector .rv-col>.proj-controls{margin-top:14px}
+@media (min-width:900px){.join-url>span{white-space:nowrap}}   /* a long tunnel address breaks before /?room, never inside the host or after the ? */
