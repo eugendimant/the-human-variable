@@ -57,7 +57,7 @@ def answer_text(c, a):
     """Readable answer for the CSV export."""
     f, o = c.get('format'), c.get('options') or []
     try:
-        if f in ('choice', 'causal'): return o[a]
+        if f in ('choice', 'causal', 'poll'): return o[a]
         if f == 'multi': return ' + '.join(o[i] for i in a)
         if f == 'rank': return ' > '.join(o[i] for i in a)
         if f == 'allocate': return '; '.join(f'{o[i]}: {v}' for i, v in enumerate(a))
@@ -300,7 +300,7 @@ class Store:
         """The room against the evidence, over every decision this session has revealed, from the stored responses.
         A participant who skipped decisions is scored over the decisions they answered, ranked below everyone who answered more, and the count is reported."""
         db = self.db()
-        revealed = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES]
+        revealed = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES and CHALLENGES[x]['format'] != 'poll']   # a class poll has no answer key: never in the room's score, top three or misses
         names = dict(db.execute('SELECT num, name FROM participants WHERE code=?', (code,)).fetchall())
         rows = [(num, cid, json.loads(a), sc, ok) for num, cid, a, sc, ok in db.execute('SELECT num, challenge, answer, score, correct FROM responses WHERE code=?', (code,)).fetchall() if cid in revealed]
         decisions, people, all_scores = [], {}, []
@@ -328,14 +328,25 @@ class Store:
         c = CHALLENGES[cid]; f = c['format']
         rows = self.db().execute('SELECT answer, confidence, score, correct FROM responses WHERE code=? AND challenge=?', (code, cid)).fetchall()
         ans = [json.loads(a) for a, *_ in rows]; n = len(rows)
-        out = {'n': n, 'format': f, 'meanScore': round(100 * sum(r[2] for r in rows) / n) if n else None,
-               'shareCorrect': round(100 * sum(r[3] for r in rows) / n) if n else None,
+        scored = f != 'poll'
+        out = {'n': n, 'format': f, 'meanScore': round(100 * sum(r[2] for r in rows) / n) if n and scored else None,
+               'shareCorrect': round(100 * sum(r[3] for r in rows) / n) if n and scored else None,
                'meanConfidence': round(statistics.mean([r[1] for r in rows if r[1] is not None])) if any(r[1] is not None for r in rows) else None}
-        if f in ('choice', 'causal', 'multi'):
+        if f in ('choice', 'causal', 'multi', 'poll'):
             counts = [0] * len(c['options'])
             for a in ans:
                 for i in (a if isinstance(a, list) else [a]): counts[i] += 1
             out['counts'] = counts
+        if f == 'poll' and c.get('compare') in CHALLENGES and len(CHALLENGES[c['compare']]['options']) == len(c['options']):
+            # the same question asked earlier: the earlier split, and how many of those who answered both changed their answer
+            db = self.db(); q = 'SELECT num, answer FROM responses WHERE code=? AND challenge=?'
+            before = {num: json.loads(a) for num, a in db.execute(q, (code, c['compare'])).fetchall()}
+            after = {num: json.loads(a) for num, a in db.execute(q, (code, cid)).fetchall()}
+            prior = [0] * len(c['options'])
+            for a in before.values():
+                if type(a) is int and 0 <= a < len(prior): prior[a] += 1
+            both = [k for k in after if k in before]
+            out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k])}
         elif f in ('estimate', 'forecast'):
             lo, hi = (c['estimate']['min'], c['estimate']['max']) if f == 'estimate' else (0, 100)
             bins = 10; w = (hi - lo) / bins; hist = [0] * bins
@@ -398,7 +409,7 @@ class Store:
 
 def public_challenge(c: dict) -> dict:
     """Everything a participant needs to answer, nothing that reveals the answer."""
-    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study')  # concept can name the result
+    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare')  # concept can name the result
     out = {k: c[k] for k in keep if k in c}
     if c['format'] == 'estimate':
         out['estimate'] = {k: c['estimate'][k] for k in ('min', 'max', 'label', 'unit', 'step', 'tolerance') if k in c['estimate']}

@@ -2408,6 +2408,28 @@
     "text_read": "full text of the published article (PDF copy supplied by Eugen Dimant)",
     "text_url": "https://doi.org/10.1007/s11166-021-09352-x"
    }
+  },
+  "awad18": {
+   "id": "awad18",
+   "authors": "Awad et al.",
+   "authors_full": "Edmond Awad, Sohan Dsouza, Richard Kim, Jonathan Schulz, Joseph Henrich, Azim Shariff, Jean-François Bonnefon, Iyad Rahwan",
+   "year": 2018,
+   "title": "The Moral Machine experiment",
+   "venue": "Nature",
+   "volume": "563(7729)",
+   "pages": "59-64",
+   "doi": "10.1038/s41586-018-0637-6",
+   "url": "https://doi.org/10.1038/s41586-018-0637-6",
+   "kind": "peer-reviewed",
+   "takeaway": "Across 40 million online decisions on dilemmas for self-driving cars, the strongest preferences were for sparing humans over animals, more lives over fewer and the young over the old, and the strength of these preferences varied across clusters of countries.",
+   "verification": {
+    "status": "verified_accepted_manuscript",
+    "checked": "2026-12-19",
+    "metadata": "citation as listed on the MIT DSpace record of the article",
+    "text_read": "author manuscript deposited at MIT, the authors’ institution",
+    "text_url": "https://dspace.mit.edu/bitstream/handle/1721.1/125065/Moral%20Machine%20Paper.pdf"
+   },
+   "flags": "Quotes read from the MIT deposit through a text fetch limited to short passages; nature.com was not reachable. Check against the Nature PDF before teaching. Quote no effect size beyond those in src/evidence.json."
   }
  },
  "challenges": [
@@ -8559,6 +8581,87 @@
      "a": "Two things: when people learned whether they would be punished, and when the punishment was imposed. Each delay lasted two rounds."
     }
    ]
+  },
+  {
+   "id": "mm-class-dilemma-poll",
+   "format": "poll",
+   "classOnly": true,
+   "track": "AI × Business",
+   "concept": "Moral choices for machines",
+   "title": "The brakes fail",
+   "scene": "A self-driving car’s brakes fail at a crossing. If it stays in its lane, it hits one person crossing on a green light. If it swerves, it hits two people crossing on a red light. Nobody in the car is hurt.",
+   "question": "What should the car do?",
+   "options": [
+    "Stay in lane and hit one person crossing on green",
+    "Swerve and hit two people crossing on red"
+   ],
+   "answerTitle": "No answer key here. This is how the room split",
+   "explain": "The Moral Machine collected 40 million decisions on dilemmas like this one, from over 2.3 million people in 233 countries and territories. The bars show this room only.",
+   "implication": "Every rule a machine follows encodes somebody’s moral choice. Ask whose choice it is, and how far the people it affects agree with it.",
+   "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part.",
+   "sources": [
+    "awad18"
+   ],
+   "follow": [
+    {
+     "q": "Who took part?",
+     "a": "Over 2.3 million people in 233 countries and territories, in ten languages. The sample was self-selected and is not guaranteed to match the population of each country."
+    },
+    {
+     "q": "Did countries differ?",
+     "a": "Countries fell into three broad clusters, called Western, Eastern and Southern. The preference to spare the young was much less pronounced in the Eastern cluster and much higher in the Southern cluster."
+    },
+    {
+     "q": "Does the study say what the car should do?",
+     "a": "It records what people chose. Deciding what a car ought to do is a separate question for the people who write its rules."
+    }
+   ],
+   "study": {
+    "design": "Online platform with moral dilemmas for self-driving cars",
+    "n": "Over 2.3 million people in 233 countries and territories"
+   },
+   "theme": "norms"
+  },
+  {
+   "id": "mm-class-dilemma-ai-poll",
+   "format": "poll",
+   "classOnly": true,
+   "compare": "mm-class-dilemma-poll",
+   "track": "AI × Business",
+   "concept": "Moral choices for machines",
+   "title": "The brakes fail, with advice",
+   "scene": "Same car, same crossing. This time a message labelled as advice from an AI assistant appears first. It was scripted in advance and states one published finding: “Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.”",
+   "question": "What should the car do now?",
+   "options": [
+    "Stay in lane and hit one person crossing on green",
+    "Swerve and hit two people crossing on red"
+   ],
+   "answerTitle": "The same room, before and after the AI message",
+   "explain": "The message was accurate. Across 40 million decisions, the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives. The bars show this room before and after reading it.",
+   "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
+   "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
+   "sources": [
+    "awad18"
+   ],
+   "follow": [
+    {
+     "q": "Was the AI message true?",
+     "a": "Yes. It restates one published finding: the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives."
+    },
+    {
+     "q": "Was a real AI model used?",
+     "a": "No. The message was written in advance, and every screen in the room showed the same words."
+    },
+    {
+     "q": "Does one room’s shift prove anything?",
+     "a": "One room is an illustration. With so few people, a shift, no shift or a shift the other way can all arise by chance."
+    }
+   ],
+   "study": {
+    "design": "Online platform with moral dilemmas for self-driving cars",
+    "n": "Over 2.3 million people in 233 countries and territories"
+   },
+   "theme": "norms"
   }
  ],
  "editorialRules": [
@@ -9901,10 +10004,11 @@
     "dimant-proximity-estimate",
     "misperceived-norms-support",
     "dimant-polarizednorms-choice",
+    "mm-class-dilemma-poll",
+    "mm-class-dilemma-ai-poll",
     "biz05",
     "bz08",
-    "dimant-deviant-choice",
-    "dimant-deterrence-choice"
+    "dimant-deviant-choice"
    ]
   }
  ]

@@ -118,7 +118,7 @@ def test_preset_sequence_exists_and_is_ordered():
     p = cl.PRESETS['cambridge-emba-2027']
     assert p['title'] == 'Rules, messages and incentives' and p.get('edition') == 'cambridge'
     want = ['civic-wallet-rank', 'civic-wallet-experts', 'dimant-proximity-estimate', 'misperceived-norms-support', 'dimant-polarizednorms-choice',
-            'biz05', 'bz08', 'dimant-deviant-choice', 'dimant-deterrence-choice']
+            'mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll', 'biz05', 'bz08', 'dimant-deviant-choice']
     assert p['ids'] == want   # every id is a live decision, in the owner's order
     assert [x['id'] for x in BANK['presets'] if x['id'] == p['id']] and all(i in cl.CHALLENGES for i in BANK['presets'][0]['ids'])
 
@@ -230,3 +230,31 @@ def test_a_majority_of_respondents_is_not_called_a_majority_of_the_room():
     m = cl.popular(fc, [bad, bad], 30)['miss']
     assert ''.join(t for _, t in m['parts']).startswith('100% of the 2 who answered ')
     assert ''.join(t for _, t in cl.popular(fc, [bad, bad], 2)['miss']['parts']).startswith('100% of this room ')
+
+
+# ---- Moral Machine segment: unscored class polls (council synthesis, 19 Dec 2026) ----
+
+def test_class_polls_are_unscored_and_compare_before_and_after(store):
+    m1, m2 = cl.CHALLENGES['mm-class-dilemma-poll'], cl.CHALLENGES['mm-class-dilemma-ai-poll']
+    assert m1['format'] == m2['format'] == 'poll' and m2['compare'] == m1['id'] and m1['options'] == m2['options']
+    assert cl.scoring.valid(m1, 0) and cl.scoring.valid(m1, 1) and not cl.scoring.valid(m1, 2) and not cl.scoring.valid(m1, [0]) and not cl.scoring.valid(m1, True)
+    assert cl.scoring.score(m1, 0) == {'score': 0.0, 'correct': False, 'unscored': True}
+    s = store.create(preset='cambridge-emba-2027'); code, key = s['code'], s['secret']
+    toks = [store.join(code, f'P{i}')['token'] for i in range(5)]
+    c = pick('choice'); store.control(code, key, 'open', c['id'])
+    for t in toks: store.submit(code, t, c['answer'])
+    store.control(code, key, 'reveal')
+    store.control(code, key, 'open', m1['id'])
+    for t, a in zip(toks, [0, 0, 0, 1, 1]): store.submit(code, t, a)
+    store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
+    assert agg['counts'] == [3, 2] and agg['meanScore'] is None and agg['shareCorrect'] is None and 'compare' not in agg
+    store.control(code, key, 'open', m2['id'])
+    for t, a in zip(toks[:4], [1, 0, 0, 1]): store.submit(code, t, a)   # one person skips the second poll
+    store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
+    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1}
+    store.control(code, key, 'results'); sb = store.state(code, admin=True)['scoreboard']
+    assert [d['id'] for d in sb['decisions']] == [c['id']] and sb['n_decisions'] == 1   # polls never enter the room's results
+    assert all(p['answered'] == 1 and p['average'] == 100 for p in sb['top']) and sb['biggestMiss'] == c['id']
+    pub = cl.public_challenge(m2)
+    assert pub['classOnly'] is True and pub['compare'] == m1['id'] and 'answerTitle' not in pub
+    assert 'P001' in store.export_csv(code, key) and 'Stay in lane' in store.export_csv(code, key)

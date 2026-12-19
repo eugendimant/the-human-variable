@@ -7,7 +7,7 @@ pw = pytest.importorskip('playwright.sync_api')
 ROOT = Path(__file__).resolve().parents[1]
 BANK = json.loads((ROOT / 'src/bank.json').read_text())
 BY = {c['id']: c for c in BANK['challenges']}
-LIVE = [c for c in BANK['challenges'] if all(BANK['sources'][s]['verification']['status'] != 'quarantined' for s in c['sources'])]
+LIVE = [c for c in BANK['challenges'] if not c.get('classOnly') and all(BANK['sources'][s]['verification']['status'] != 'quarantined' for s in c['sources'])]
 URL = (ROOT / 'index.html').as_uri()
 AXE = (ROOT / 'tests/vendor/axe.min.js')
 
@@ -301,9 +301,9 @@ def test_page_tutor_agrees_with_server_on_every_probe(browser):
     pg = page(browser); pg.goto(URL); pg.wait_for_timeout(300)
     page_ans = pg.evaluate("ps => ps.map(([q, id]) => THV.curated(q, THV.ALL.find(c => c.id === id)).text)", pairs)
     pairs += [(q, c['id']) for c in _T.CHALLENGES.values() if not c.get('retired') for q in W['every_decision']]   # review 26: every decision, full text
-    page_ans = page_ans + pg.evaluate("ps => ps.map(([q, id]) => THV.curated(q, THV.ALL.find(c => c.id === id)).text)", pairs[len(page_ans):])
+    page_ans = page_ans + pg.evaluate("ps => ps.map(([q, id]) => THV.curated(q, THV.BY_ID[id]).text)", pairs[len(page_ans):])   # BY_ID: class polls are not in the library but have a tutor in a live class
     bad = [(q, cid, a[:60], _T.curated(q, cid)['answer'][:60]) for (q, cid), a in zip(pairs, page_ans) if a.split() != _T.curated(q, cid)['answer'].split()]
-    sug = pg.evaluate("ps => ps.map(([q, id]) => THV.curated(q, THV.ALL.find(c => c.id === id)).suggest || null)", pairs[:400])   # audit 34: the suggestion buttons, in the same order
+    sug = pg.evaluate("ps => ps.map(([q, id]) => THV.curated(q, THV.BY_ID[id]).suggest || null)", pairs[:400])   # audit 34: the suggestion buttons, in the same order
     bad += [(q, cid, 'suggest', s) for (q, cid), s in zip(pairs[:400], sug) if s != _T.curated(q, cid).get('suggest')]
     assert not bad, (len(bad), bad[:8]); pg.close()
 
@@ -810,7 +810,7 @@ PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parse
     minText: main.length ? Math.min(...main.map(e => parseFloat(getComputedStyle(e).fontSize) * z)) : null, controls: ctl.length ? Math.min(...ctl.map(e => +getComputedStyle(e).opacity)) : null } })()"""
 
 def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
-    """Round 2 review M5: while answers are open and after the reveal, the text of each of the nine decisions reads at 20 px or
+    """Round 2 review M5: while answers are open and after the reveal, the text of each decision in the sequence reads at 20 px or
     more at 1280x720 after the fit zoom, with nothing cut or overlapping."""
     from server import app, classroom as cl
     app.STORE = cl.Store(tmp_path / 'open.sqlite3'); app.LIMIT = app.Limiter()
@@ -827,7 +827,7 @@ def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
             if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['open ' + cid] = (r['minText'], r['bad'][:3])
             for k, t in enumerate(toks):   # a spread of answers, so every bar and label of the reveal is drawn
                 n = len(c.get('options') or [])
-                a = {'choice': lambda: k % n, 'multi': lambda: [k % n, (k + 1) % n], 'forecast': lambda: [20, 45, 70, 95][k], 'rank': lambda: [(i + k) % n for i in range(n)],
+                a = {'choice': lambda: k % n, 'poll': lambda: k % 2 if cid.endswith('ai-poll') else int(k > 2), 'multi': lambda: [k % n, (k + 1) % n], 'forecast': lambda: [20, 45, 70, 95][k], 'rank': lambda: [(i + k) % n for i in range(n)],
                      'estimate': lambda: c['estimate']['min'] + (c['estimate']['max'] - c['estimate']['min']) * k // 4}[c['format']]()
                 app.STORE.submit(code, t, a, 70)
             app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)
@@ -948,5 +948,48 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and 'ranked first' in ph.text_content('.hb-scale')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[1]]['question'])
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
+    finally:
+        srv.shutdown()
+
+
+def test_class_polls_on_phones_and_projector(browser, tmp_path):
+    """Moral Machine segment: a class poll shows the room's split with no answer key, the second poll shows both splits and how many
+    changed their answer, on the phone and on the projector at 1280x720; the phone shows no verdict or score, the poll stays out of the
+    personal record, and the room's results leave polls out."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'poll.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = app.STORE.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); phs = []
+        for i in range(3):
+            ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); phs.append(ph)
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+        bad = {}
+        for cid, keys in (('mm-class-dilemma-poll', '112'), ('mm-class-dilemma-ai-poll', '122')):
+            app.STORE.control(code, key, 'open', cid)
+            for ph, k in zip(phs, keys):
+                ph.wait_for_selector('#lock-btn', timeout=10000); ph.keyboard.press(k); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)
+            r = inst.evaluate(PROJ_JS); txt = inst.text_content('.rv')
+            if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['projector ' + cid] = (r['minText'], r['bad'][:3])
+            assert 'the study’s answer' not in txt and 'Matched the evidence' not in txt and 'Average score' not in txt, txt
+            ph = phs[0]; ph.wait_for_selector('#r-h', timeout=10000); ph.wait_for_timeout(300); pt = ph.text_content('.reveal')
+            assert 'Your answer: Stay in lane' in pt and 'Not scored' in pt and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
+            assert 'no answer key' in pt, pt
+            if cid.endswith('ai-poll'):
+                assert 'Changed their answer' in txt and 'Before the message' in txt and 'After the message' in txt, txt
+                assert '1 of the 3 who answered both changed their answer' in pt, pt
+            if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
+            ph.add_script_tag(path=str(AXE))
+            res = ph.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa']}).then(r=>r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id))")
+            if res: bad['axe ' + cid] = res
+        stored = phs[0].evaluate("JSON.parse(localStorage.getItem('thv:v2:records') || '[]').map(r => r.id)")
+        assert not [i for i in stored if 'class-dilemma' in i], stored   # never in the personal record or calibration
+        assert not bad, bad
+        assert not inst.errors and not [e for ph in phs for e in getattr(ph, 'errors', [])], inst.errors
+        ctx.close()
     finally:
         srv.shutdown()

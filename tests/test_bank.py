@@ -5,7 +5,7 @@ from conftest import BANK, ROOT
 
 C = BANK['challenges']; S = BANK['sources']
 LIVE = [c for c in C if all(S[s]['verification']['status'] != 'quarantined' for s in c['sources'])]
-FORMATS = {'choice', 'causal', 'multi', 'estimate', 'forecast', 'rank', 'allocate', 'delegate'}
+FORMATS = {'choice', 'causal', 'multi', 'estimate', 'forecast', 'rank', 'allocate', 'delegate', 'poll'}
 TRACKS = {'AI × Business', 'Business', 'Culture & Society', 'Judgment'}
 # Phrases that read as generated filler. Extend when a new one is found (gate, not a style note).
 BANNED = re.compile(r"\b(delve|crucial|landscape|game[- ]changer|in today's|it is important to note|it's important to note|unlock|leverage|harness|navigate the|tapestry|revolutioni[sz]e|seamless(ly)?|cutting[- ]edge|robust insights?)\b|—", re.I)
@@ -25,7 +25,8 @@ def test_schema(c):
     assert c['track'] in TRACKS and c['format'] in FORMATS
     assert len(c['follow']) >= 3 and all(f['q'].strip() and f['a'].strip() for f in c['follow'])
     f = c['format']
-    if f in ('choice', 'causal', 'multi', 'rank', 'allocate'): assert len(c['options']) >= 2
+    if f in ('choice', 'causal', 'multi', 'rank', 'allocate', 'poll'): assert len(c['options']) >= 2
+    if f == 'poll': assert c.get('classOnly') is True and 'answer' not in c and c.get('compare', c['id']) in {x['id'] for x in C}   # a class poll has no key and runs only in a live class
     if f in ('choice', 'causal'): assert isinstance(c['answer'], int) and 0 <= c['answer'] < len(c['options'])
     if f == 'causal' and 'dag' in c:
         ids = {n['id'] for n in c['dag']['nodes']}; assert all(a in ids and b in ids for a, b, *_ in c['dag']['edges'])

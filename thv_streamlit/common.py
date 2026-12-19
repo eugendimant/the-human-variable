@@ -5,7 +5,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / 'VERSION').read_text().strip()
 FORMAT_NAME = {'choice': 'Pick one', 'causal': 'Find the cause', 'multi': 'Pick two', 'estimate': 'Estimate', 'forecast': 'Forecast',
-               'rank': 'Rank', 'allocate': 'Allocate', 'delegate': 'Delegate'}
+               'rank': 'Rank', 'allocate': 'Allocate', 'delegate': 'Delegate', 'poll': 'Class poll'}
 
 def secret(name: str, default: str = '') -> str:
     try:

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests')); from test_browser import answer, BANK
 JS = (ROOT / 'tools/design_lint.js').read_text()
-URL = (ROOT / 'index.html').as_uri(); LIVE = [c for c in BANK['challenges'] if not c.get('retired') and all(BANK['sources'][s]['verification']['status'] != 'quarantined' for s in c['sources'])]   # quarantined items are not played
+URL = (ROOT / 'index.html').as_uri(); LIVE = [c for c in BANK['challenges'] if not c.get('retired') and not c.get('classOnly') and all(BANK['sources'][s]['verification']['status'] != 'quarantined' for s in c['sources'])]   # quarantined items are not played
 ONE = {}
 for c in LIVE: ONE.setdefault(c['format'], c['id'])
 

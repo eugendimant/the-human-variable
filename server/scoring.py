@@ -6,6 +6,7 @@ def _clamp(x, a, b): return min(b, max(a, x))
 
 def score(c: dict, r) -> dict:
     f = c['format']
+    if f == 'poll': return {'score': 0.0, 'correct': False, 'unscored': True}   # a class poll has no answer key and never counts
     if f in ('choice', 'causal'):
         ok = r == c['answer']; return {'score': 1.0 if ok else 0.0, 'correct': ok}
     if f == 'multi':
@@ -42,7 +43,7 @@ def score(c: dict, r) -> dict:
 def valid(c: dict, r) -> bool:
     """Server-side shape check for a submitted response."""
     f = c['format']; isint = lambda x: type(x) is int
-    if f in ('choice', 'causal'): return isint(r) and 0 <= r < len(c['options'])
+    if f in ('choice', 'causal', 'poll'): return isint(r) and 0 <= r < len(c['options'])
     if f == 'multi': return isinstance(r, list) and len(r) == len(c['multiAnswers']) and all(isint(x) and 0 <= x < len(c['options']) for x in r) and len(set(r)) == len(r)
     if f == 'estimate':
         e = c['estimate']; s = e.get('step', 1)
