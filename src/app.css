@@ -844,3 +844,6 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .room-name label{font-weight:650;font-size:var(--t6);color:var(--ink-2)}
 /* a live class's reveal ends with its status line in the page, not in a fixed bar over the content */
 .room-next{margin:28px 0 0;padding-top:14px;border-top:1px solid var(--rule);color:var(--ink-2);font-size:var(--t6);font-weight:650}
+/* how a decision is scored, under the score in a live class (council round 2) */
+.score-how{margin:-8px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:60ch}
+.rp-first{margin:12px 0 0;font-size:16px;line-height:1.4}

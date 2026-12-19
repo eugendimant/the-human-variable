@@ -29,7 +29,8 @@ async function api(path, body, method) {
 }
 function toast(m) { const t = qs('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3000) }
 const PRESETS = Object.fromEntries((BANK.presets || []).map(p => [p.id, { ...p, ids: p.ids.filter(id => BY[id]) }]));
-function joinURL() { const ed = state && state.edition; return location.origin + '/?room=' + S.code + (ed ? '&edition=' + encodeURIComponent(ed) : '') }   // a room run from a session sequence opens the class's own edition on the phones
+function joinPath() { const ed = state && state.edition; return '/?room=' + S.code + (ed ? '&edition=' + encodeURIComponent(ed) : '') }
+function joinURL() { return location.origin + joinPath() }   // a room run from a session sequence opens the class's own edition on the phones
 // The loaded session sequence: the decision now on screen, the next one, and positions in the running order.
 function seq() {
   const q = state && state.sequence; if (!q || !q.length) return null;
@@ -69,9 +70,10 @@ function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
   if (s.phase === 'results' && s.scoreboard) return results(s.scoreboard);
   const sq = seq();
-  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Join on your laptop with the code above. The first decision opens here.</p><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
+  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Join on your laptop with the link or the code above. The first decision opens here.</p><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
+  const projRv = s.phase === 'revealed' && !!s.aggregate && !!c.answerTitle && document.body.classList.contains('projector');
   const controls = s.phase === 'open' ? `<button class="btn btn-quiet" data-act="close">Stop answers</button><button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
     : s.phase === 'closed' ? `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
       : `${sq ? nextButton() : nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
@@ -84,9 +86,9 @@ function stage() {
     ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${shuffle(c.options.map((_, i) => i), rng(hash(c.id + (hash(S.code) >>> 0)))).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
     ${c.format === 'delegate' ? `<p class="kicker proj-prelist">Route each task to: ${c.delegate.choices.map(esc).join(', ')}</p><ul class="present-opts proj-prelist">${c.delegate.tasks.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>` : ''}
     <div class="count-row"><b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} participants answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
-    <div class="next-row proj-controls">${controls}</div>
-    ${s.phase === 'revealed' && c.answerTitle ? `<div class="lessons proj-left">${c.format === 'causal' && c.dag && c.dag.edges && c.dag.edges.length ? projDag(c.dag) : ''}<p class="pl-explain">${esc(c.explain)}</p><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div>` : ''}
-    ${s.phase === 'revealed' && s.aggregate ? (c.answerTitle ? reveal(c, s.aggregate) : '<p class="kicker">Loading the evidence…</p>') : ''}</div>`;
+    ${projRv ? '' : `<div class="next-row proj-controls">${controls}</div>`}
+    ${s.phase === 'revealed' && c.answerTitle ? `<div class="lessons proj-left">${c.format === 'causal' && c.dag && c.dag.edges && c.dag.edges.length ? projDag(c.dag) : ''}<p class="pl-explain">${esc(c.explain)}</p><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div>${(src => src ? `<p class="kicker pl-cite">${esc(src.authors)} (${src.year}), ${esc(src.venue)}.</p>` : '')(BANK.sources[c.sources[0]])}</div>` : ''}
+    ${s.phase === 'revealed' && s.aggregate ? (c.answerTitle ? (projRv ? `<div class="rv-col">${reveal(c, s.aggregate)}<div class="next-row proj-controls">${controls}</div></div>` : reveal(c, s.aggregate)) : '<p class="kicker">Loading the evidence…</p>') : ''}</div>`;   // projected, the controls close the evidence column, so Next is in view and costs no height under the explanation (council round 2)
 }
 
 // The revealed causal diagram for the projector: the stored layout on a 700-wide canvas, the asked-about link dashed in amber (review 32, m7)
@@ -113,22 +115,31 @@ function reveal(c, a) {
     const b0 = band != null ? Math.max(a.lo, ev - band) : null, b1 = band != null ? Math.min(a.hi, ev + band) : null;
     const bandRect = band != null ? `<rect x="${sx(b0)}" y="${top - 8}" width="${sx(b1) - sx(b0)}" height="${base - top + 8}" class="ds-band"/>` : '';
     const ex = sx(ev), anc = ex > R - 200 ? 'end' : ex < L + 200 ? 'start' : 'middle';
-    return `<svg class="dot-strip" viewBox="0 0 ${W} 235" role="img" aria-label="${esc(`Class answers, ${a.n} in all, median ${m(a.median)}; ${evText}${band != null ? `, hit band ${m(+b0.toFixed(1))} to ${m(+b1.toFixed(1))}` : ''}`)}">${bandRect}${marks}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><line x1="${ex}" y1="${top - 8}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="32" text-anchor="${anc}" class="ds-evl">${esc(evText)}</text>${a.median != null ? `<line x1="${sx(a.median)}" y1="${base}" x2="${sx(a.median)}" y2="${base + 12}" class="ds-med"/><text x="${sx(a.median)}" y="${base + 40}" text-anchor="${sx(a.median) < L + 110 ? 'start' : sx(a.median) > R - 110 ? 'end' : 'middle'}" class="ds-medl">class median ${esc(m(a.median))}</text>` : ''}${a.median == null || sx(a.median) - L > 150 ? `<text x="${L}" y="${base + 40}" class="ds-tick">${esc(m(a.lo))}</text>` : ''}${a.median == null || R - sx(a.median) > 150 ? `<text x="${R}" y="${base + 40}" text-anchor="end" class="ds-tick">${esc(m(a.hi))}</text>` : ''}</svg>` };
+    return `<svg class="dot-strip" viewBox="0 0 ${W} 235" role="img" aria-label="${esc(`Class answers, ${a.n} in all, median ${m(a.median)}; ${evText}${band != null ? `, answers from ${m(+b0.toFixed(1))} to ${m(+b1.toFixed(1))} count as a match` : ''}`)}">${bandRect}${marks}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><line x1="${ex}" y1="${top - 8}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="32" text-anchor="${anc}" class="ds-evl">${esc(evText)}</text>${a.median != null ? `<line x1="${sx(a.median)}" y1="${base}" x2="${sx(a.median)}" y2="${base + 12}" class="ds-med"/><text x="${sx(a.median)}" y="${base + 40}" text-anchor="${sx(a.median) < L + 110 ? 'start' : sx(a.median) > R - 110 ? 'end' : 'middle'}" class="ds-medl">class median ${esc(m(a.median))}</text>` : ''}${a.median == null || sx(a.median) - L > 150 ? `<text x="${L}" y="${base + 40}" class="ds-tick">${esc(m(a.lo))}</text>` : ''}${a.median == null || R - sx(a.median) > 150 ? `<text x="${R}" y="${base + 40}" text-anchor="end" class="ds-tick">${esc(m(a.hi))}</text>` : ''}</svg>` };
   if (a.hist && f === 'estimate') { const e = c.estimate, u = e.unit ?? '%'; chart = dotStrip(a, e.target, e.tolerance ?? null, u, `Study ${String(e.target).replace(/^-/, '\u2212')}${u}`) }
   else if (a.hist && f === 'forecast') { const pts = a.points || [], cnt = fn => pts.filter(([v]) => fn(v)).reduce((x, [, k]) => x + k, 0), t = !!c.forecast.truth, rows = [['Said true', cnt(v => v > 50)], ['Said false', cnt(v => v < 50)]], mid = cnt(v => v === 50); if (mid) rows.push(['Said 50, unsure', mid]);
     chart = bars(rows.map(r => r[0]), rows.map(r => r[1]), [t ? 0 : 1], '', rows.map(r => `${r[1]} of ${a.n}`), Math.max(1, a.n), null, 'the study found this') }   // a claim is true or false: two bars, the right side marked, no median of probabilities (review 45, m-I5)
   else if (a.hist) { const ev = f === 'estimate' ? c.estimate.target : c.forecast.truth ? 100 : 0, w = (a.hi - a.lo) / a.hist.length; const u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%'; const eb = Math.min(a.hist.length - 1, Math.floor((ev - a.lo) / w)), used = a.hist.map((h, i) => h || i === eb ? i : -1).filter(i => i >= 0), b0 = Math.min(...used), b1 = Math.max(...used), H = a.hist.slice(b0, b1 + 1);   // only the span of bins between the lowest and highest answer (and the evidence), so three answers are not ten rows (review 39, I-5)
     chart = bars(H.map((_, k) => `${Math.round(a.lo + (b0 + k) * w)} to ${Math.round(a.lo + (b0 + k + 1) * w) - (w >= 2 && b0 + k < a.hist.length - 1 ? 1 : 0)}${u}`), H,   /* bins do not share an end: 0 to 9, 10 to 19, and the last one to 100 (review 40) */ [eb - b0], '', null, Math.max(1, a.n), null, f === 'estimate' ? `the study, ${c.estimate.target}${u}` : c.forecast.truth ? 'the claim is true' : 'the claim is false') + `<p class="kicker">Class median ${a.median}${u}.</p>` }   // the unit on every bin and the evidence named on its own row (review 38, m7)
   if (a.meanPosition) { const tieOf = i => (c.rankTies || []).find(t => t.includes(i)), place = k => { const g = tieOf(c.rankAnswer[k]); return g ? Math.min(...g.map(x => c.rankAnswer.indexOf(x))) : k };   // tied options share the higher place, "1=" (review 29, m8)
-    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? '–' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol><p class="kicker">1 is the study’s top place${(c.rankTies || []).length ? '; = marks places it did not separate' : ''}.</p>`;
-    chart = '<p class="rp-cap" aria-hidden="true">Room’s average rank</p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
+    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? '–' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}${firstLine(c, a.meanPosition)}`;
+    chart = '<p class="rp-cap" aria-hidden="true"><span>Study’s order, 1 is first</span><span>Room’s average rank</span></p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
   if (a.meanShare) { const o = order(c), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; chart = bars(o.map(x => x.t), o.map(x => a.meanShare[x.i]), o.map((x, k) => best.includes(x.i) ? k : -1).filter(k => k >= 0), ' pts', null, 100, null, 'worked best') + `<p class="kicker">Average share of the budget. Reported effects: ${c.options.map((o, i) => { const v = String(c.allocate.valueLabels ? c.allocate.valueLabels[i] : c.allocate.values[i]); return esc(o) + (/^baseline$/i.test(v) ? ' (baseline)' : ' ' + esc(v.replace('(n.s.)', ', not significant').replace(' ,', ','))) }).join('; ')}.</p>` }
   if (a.taskCounts) { const right = c.delegate.tasks.map((t, i) => [t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)), tot = a.taskCounts.map(r => Object.values(r).reduce((x, y) => x + (y || 0), 0)), n = Math.max(1, ...tot);
     chart = '<p class="kicker rp-cap" style="text-align:left">In the room: routed as the evidence suggests</p>' + bars(c.delegate.tasks.map(t => t.text), right, [], '', right.map((r, i) => `${r} of ${tot[i]}`), n, c.delegate.tasks.map(t => 'Evidence: ' + [t.answer, ...(t.also || [])].map(j => c.delegate.choices[j]).join(' or '))) }   // the bars' measure is stated (review 38, m8)
   const s = BANK.sources[c.sources[0]];
-  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div><div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? '–' : String(a.meanScore).replace(/^-/, '\u2212')}</b></div>${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
+  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div><div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? '–' : String(a.meanScore).replace(/^-/, '\u2212')}<small class="rv-unit">${['forecast', 'allocate'].includes(c.format) ? ' of \u2212100 to 100' : ' out of 100'}</small></b></div>${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
     <p class="reveal-body">${esc(c.explain)}</p>
-    <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
+    <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker rv-cite">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
+}
+
+// The room's first place against the study's, in one sentence (council round 2): the room's first is the lowest average rank
+function firstLine(c, mp) {
+  const ok = (mp || []).map((p, i) => [p, i]).filter(([p]) => p != null); if (!ok.length) return '';
+  const lo = Math.min(...ok.map(([p]) => p)), room = ok.filter(([p]) => Math.abs(p - lo) < 1e-9).map(([, i]) => c.options[i]);
+  const g = (c.rankTies || []).find(t => t.includes(c.rankAnswer[0])) || [c.rankAnswer[0]], study = g.map(i => c.options[i]);
+  const list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
+  return `<p class="rp-first">The room put <strong>${esc(list(room))}</strong> first. The study found <strong>${esc(list(study))}</strong> first.</p>`;
 }
 
 // The closing picture: the room against the evidence, over every revealed decision (computed on the server from stored answers).
@@ -144,17 +155,16 @@ function results(sb) {
   const low = worst && !misses.includes(worst) ? `<p class="sb-low"><strong>Lowest match: ${esc(worst.title)}, ${pc(worst.share)} of the room.</strong> The study found: ${esc(worst.evidence)}${/[.?!]$/.test(worst.evidence) ? '' : '.'}</p>` : '';
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
-    <div class="sb-grid"><div class="sb-main">${lead}${low}
-      <div class="sb-sum"><div><span class="kicker">Room average score</span><b class="num">${sign(sb.meanScore)}</b></div>
-      <div><span class="kicker">Top three by total score</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.total)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>
-    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p></div></div></div>`;   // the controls sit under the room's totals; the join banner leaves the projected results, so the way out sits there too
+    <div class="sb-grid"><div class="sb-main">${lead}${low}</div>
+    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><div class="sb-sum"><div><span class="kicker">Room average score</span><b class="num">${sign(sb.meanScore)}</b></div>
+      <div><span class="kicker">Top three by total score</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.total)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
 }
 
 let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
-    <div class="join-banner panel"><div class="join-text"><span class="kicker">Students join at</span><strong class="join-url">${esc(location.host)}</strong><span class="kicker">with code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
+    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url">${esc(location.host + joinPath())}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
     <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
@@ -171,16 +181,19 @@ function fitProjector() {   // the projected page always fits its screen, at 128
   const b = document.body; b.style.zoom = '';
   if (!b.classList.contains('projector')) return;
   const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card, .play-grid>.sb-card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
-  b.classList.remove('proj-tight'); let z = 1; if (bottom() <= innerHeight + 1) return;
+  b.classList.remove('proj-tight', 'cite-left'); let z = 1;
+  const L = qs('.play-grid>.card>.proj-left'), R = qs('.play-grid>.card>.rv-col');   // the source line goes to whichever column of the reveal is shorter (council round 2)
+  if (L && R && L.getBoundingClientRect().bottom < R.getBoundingClientRect().bottom) b.classList.add('cite-left');
+  const sum = qs('.sb-card .sb-sum'), sm = qs('.sb-main'), sl = qs('.sb-list');   // the room's totals and the controls close whichever results column ends higher
+  if (sum && sm && sl) { const ctl = sum.nextElementSibling, low = () => Math.max(sm.getBoundingClientRect().bottom, sl.getBoundingClientRect().bottom);
+    sl.append(sum, ctl); const inList = low(); sm.append(sum, ctl); if (low() > inList) sl.append(sum, ctl) }
+  if (bottom() <= innerHeight + 1) return;
   b.classList.add('proj-tight'); if (bottom() <= innerHeight + 1) return;   // a short screen drops the secondary lines first, so the rest keeps its size (review 56, m-5)
-  // Review 44, m-2: one proportional step left the page at 0.77 with 120 px of empty screen below it, because the cards' heights do not scale in step with the zoom. Refine until the content ends just inside the screen.
-  for (let k = 0; k < 6; k++) {
-    b.style.zoom = z.toFixed(3); const e = bottom();
-    if (e > innerHeight) z = Math.max(.6, z * (innerHeight - 4) / e);
-    else if (e < innerHeight * .94 && z < 1) z = Math.min(1, z * (innerHeight - 4) / e);
-    else break;
-  }
-  b.style.zoom = z.toFixed(3); if (bottom() > innerHeight + 1) b.style.zoom = Math.max(.6, z * (innerHeight - 4) / bottom()).toFixed(3);
+  // Review 44, m-2: the cards' heights do not scale in step with the zoom (text rewraps), so proportional steps stopped short and left up to 80 px
+  // of empty screen at a smaller type size. Search for the largest zoom whose content still ends inside the screen (council round 2).
+  let lo = .6, hi = 1;
+  for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; b.style.zoom = mid.toFixed(3); if (bottom() <= innerHeight + 1) lo = mid; else hi = mid }
+  z = lo; b.style.zoom = z.toFixed(3); if (bottom() > innerHeight + 1) b.style.zoom = Math.max(.6, z * (innerHeight - 4) / bottom()).toFixed(3);
 }
 function connNote() {   // the console says when its own polls fail (review 38, m9)
   let n = qs('#conn-note');
@@ -211,7 +224,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.open) { showPicker = false; await control('open', b.dataset.open); return }
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
-  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); document.querySelectorAll('[data-act=projector]').forEach(x => x.textContent = on ? 'Exit projector view' : 'Projector view'); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } fitProjector(); return }
+  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } render(); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } return }   // re-rendered: the projected reveal places its controls in the evidence column
   if (a === 'results') { showPicker = false; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
   if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
   if (a === 'preset-clear') { await control('preset', ''); return }
@@ -219,10 +232,19 @@ document.addEventListener('click', async e => {
   if (a === 'joining') { await control(state && state.joining === false ? 'unlockjoin' : 'lockjoin'); toast(state && state.joining === false ? 'Joining closed. Students already in can keep answering.' : 'Joining is open again.'); return }
   if (a === 'copy') { try { await navigator.clipboard.writeText(joinURL()); toast('Join link copied.') } catch { toast(joinURL()) } return }
   if (a === 'csv') { try { const r = await fetch(`/api/rooms/${S.code}/export.csv`, { headers: { 'X-Instructor-Key': S.secret, 'X-Client-Id': cid } }); if (!r.ok) throw Error('Export failed'); const blob = await r.blob(); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `human-variable-${S.code}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000) } catch (err) { toast(err.message) } return }
-  if (a === 'end') { if (!confirm('End the session for everyone and delete all answers? Download the CSV first if you need it.')) return; await control('end'); sessionStorage.removeItem('thv:session'); S = null; state = null; clearTimeout(timer); render(); toast('Session ended. All answers deleted.'); return }
+  if (a === 'end') { if (!confirm('End the session for everyone and delete all answers? Download the CSV first if you need it.')) return; await control('end'); sessionStorage.removeItem('thv:session'); sessionStorage.removeItem('thv:projector'); document.body.classList.remove('projector'); S = null; state = null; clearTimeout(timer); render(); toast('Session ended. All answers deleted.'); return }
+});
+// Space, Enter or a clicker's Page Down performs the one primary action on the stage: Reveal, then Next, then the room's results (council round 2).
+// A focused button, field or list keeps its own keys, and a held key does not repeat the action.
+let busy = false;
+document.addEventListener('keydown', async e => {
+  if (!S || !state || busy || e.repeat || e.altKey || e.ctrlKey || e.metaKey || ![' ', 'Enter', 'PageDown'].includes(e.key)) return;
+  const t = e.target; if (t && t.closest && t.closest('button, a, input, select, textarea, summary, [contenteditable]')) return;
+  const b = qs('.play-grid .proj-controls .btn-solid'); if (!b) return;
+  e.preventDefault(); busy = true; try { b.click(); await new Promise(r => setTimeout(r, 600)) } finally { busy = false }
 });
 document.addEventListener('input', e => { if (e.target.id === 'f-q') { filter.q = e.target.value; const tmp = document.createElement('div'); tmp.innerHTML = picker(); qs('#pick-list')?.replaceWith(tmp.querySelector('#pick-list')) } });
 document.addEventListener('change', e => { if (e.target.id === 'f-track') { filter.track = e.target.value; render() } if (e.target.id === 'f-format') { filter.format = e.target.value; render() } });
 if (!location.protocol.startsWith('http')) { qs('#view').innerHTML = '<section class="wrap" style="padding:48px 0"><h1 class="q">The live classroom needs the server.</h1><p class="scene">Run <code>python start_classroom.py</code> in the project folder and open http://localhost:8502/classroom, or use your hosted address.</p></section>' }
-else { render(); if (S) poll() }
+else { try { if (S && sessionStorage.getItem('thv:projector') === S.code) document.body.classList.add('projector') } catch { } render(); if (S) poll() }   // a refresh keeps the projected view, so the console never lands on the big screen (council round 2)
 })();

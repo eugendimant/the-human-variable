@@ -79,8 +79,11 @@ def test_html_text_overlap_detector():
         pg.set_content('<div style="position:relative;height:40px"><p style="position:absolute;top:0;margin:0">You: -54 skill points</p><p style="position:absolute;top:2px;left:4px;margin:0">AI at work strip</p></div>')
         hit = [h for h in pg.evaluate(design_lint.JS) if h[0] == 'R31']
         pg.set_content('<p>You: 54 skill points</p><p>AI at work strip</p>')
-        clean = [h for h in pg.evaluate(design_lint.JS) if h[0] == 'R31']; b.close()
-    assert hit and not clean, (hit, clean)
+        clean = [h for h in pg.evaluate(design_lint.JS) if h[0] == 'R31']
+        # Cambridge round 2: a bold phrase that wraps, then the sentence's last words on its second line, is not an overlap
+        pg.set_content('<p style="width:320px;font:20px sans-serif">Lowest match: <strong>Writing with an assistant took people much</strong> <span>less time.</span></p>')
+        wrapped = [h for h in pg.evaluate(design_lint.JS) if h[0] == 'R31']; b.close()
+    assert hit and not clean and not wrapped, (hit, clean, wrapped)
 
 
 def test_clipped_svg_mark_detector():

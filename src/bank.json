@@ -5619,10 +5619,10 @@
     "46%",
     "61%"
    ],
-   "answerTitle": "More money, more wallets returned",
+   "answerTitle": "More money, more wallets reported to the owner",
    "explain": "Reporting rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. Across all 40 countries, money raised reporting from 40% to 51%.",
    "implication": "When designing controls, make the owner and the stakes visible; people resist taking more when it would clearly feel like theft.",
-   "boundary": "Wallets handed to counter staff in 355 cities; return was measured by owner emails.",
+   "boundary": "Wallets handed to counter staff in 355 cities; reporting was measured by emails to the owner.",
    "sources": [
     "cohn19"
    ],
@@ -5668,16 +5668,16 @@
    "track": "Judgment",
    "concept": "Forecasting honesty",
    "title": "What the experts expected",
-   "scene": "Researchers asked 279 academic economists and 299 other survey respondents to predict how adding cash to a lost wallet would change US return rates.",
+   "scene": "Researchers asked 279 academic economists and 299 other survey respondents to predict how adding cash to a lost wallet would change how often US wallets were reported to the owner.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "Fewer than half of the surveyed economists predicted that return rates would rise with more money.",
+    "claim": "Fewer than half of the surveyed economists predicted that reporting rates would rise with more money.",
     "truth": true
    },
    "answerTitle": "Fewer than a third of economists foresaw the pattern",
    "explain": "Among 279 economists, 49% predicted a decrease and 29% an increase; among 299 laypeople, 18% predicted an increase.",
-   "implication": "Pilot honesty controls before scaling them; expert intuition about how people respond to temptation got the direction wrong here.",
-   "boundary": "Predictions were for US return rates; actual behavior came from the 40-country field experiment with wallets handed to counter staff.",
+   "implication": "Pilot honesty controls before scaling them. Most economists did not foresee the rise, although their miscalibration was less severe than that of laypeople.",
+   "boundary": "Predictions were for US reporting rates; actual behavior came from the 40-country field experiment with wallets handed to counter staff.",
    "sources": [
     "cohn19"
    ],
@@ -6633,7 +6633,7 @@
     "unit": "%"
    },
    "answerTitle": "Donations fell about 20% with visibility alone",
-   "explain": "With observation alone, participants took 21.9 ECUs more than in the earlier part of the experiment, and donations fell by about 20% against no observation. People copied bad examples but ignored good ones.",
+   "explain": "Against a group that saw no one’s choices, donations fell by about 20%. Against their own choices in the earlier part of the experiment, people who saw peers took 21.9 points more from the charity (points were the game’s money). People copied bad examples but ignored good ones.",
    "implication": "Before publishing peer compliance dashboards, add even a minimal shared-identity cue among peers; without one, bad examples spread faster than good ones.",
    "boundary": "Repeated giving game with Penn students; proximity was a minimal shared-identity cue.",
    "sources": [
@@ -6642,11 +6642,11 @@
    "follow": [
     {
      "q": "Did shared identity help?",
-     "a": "Yes. With a minimal social-proximity cue, extra taking fell to 7.5 ECUs, and seeing peers give raised donations by about 0.20 ECU per ECU given."
+     "a": "Yes. With a minimal social-proximity cue, extra taking fell to 7.5 points, and seeing peers give raised donations by about 0.20 points per point given."
     },
     {
      "q": "How strongly did people copy bad behavior?",
-     "a": "Without proximity, each ECU a peer took cut a participant’s own donation by about 0.24 ECU. Seeing peers give had no significant effect."
+     "a": "Without proximity, each point a peer took cut a participant’s own donation by about 0.24 points. Seeing peers give had no significant effect."
     },
     {
      "q": "Were the groups different at the start?",
@@ -6742,7 +6742,7 @@
    ],
    "answer": 2,
    "answerTitle": "Penalty plus normative message, only when compliance is cheap",
-   "explain": "With 418 Penn participants, Bicchieri, Dimant and Xiao show that weak punishment plus a normative message raised trustees’ returns to 42.7%, against 28.7% at baseline, when stakes were low. At high stakes, punishment plus empirical information cut returns to 22.2% versus 36.5%.",
+   "explain": "With 418 Penn participants, Bicchieri, Dimant and Xiao show that weak punishment plus a normative message raised the share that trustees, the players who had received money, sent back to 42.7%, against 28.7% at baseline, when stakes were low and complying cost them little. At high stakes, where complying cost more, punishment plus information on what most others do cut returns to 22.2% versus 36.5%.",
    "implication": "Where compliance is costly, do not back a modest sanction with “everyone complies”. Where it is cheap, pair the sanction with why the rule is right.",
    "boundary": "Lab trust game combining a weak penalty with norm messages at two levels of compliance cost.",
    "sources": [
@@ -7113,7 +7113,7 @@
    "track": "Culture & Society",
    "concept": "Polarized norms",
    "title": "Pick the middle or a side?",
-   "scene": "A representative US sample played a two-player contribution game after seeing how others behaved: tightly clustered, widely spread, or split into two extreme camps.",
+   "scene": "A representative US sample played a two-player contribution game after seeing how others behaved: tightly clustered, widely spread, or split into two extreme camps. Each player could contribute zero to four, and two was the safe middle option, the one choice with no risk from what the other player did.",
    "question": "After a split, two-camp norm, how did people contribute?",
    "options": [
     "Far more spread out, toward both ends",
@@ -7123,7 +7123,7 @@
    ],
    "answer": 0,
    "answerTitle": "Contributions split toward the extremes",
-   "explain": "With 1,203 US adults, Dimant and colleagues show that a polarized, two-camp norm produced far more dispersed contributions than a tight norm (variance 2.68 against 1.26). Reactions concentrated at the extremes: people contributed a lot or very little. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the risk-free two.",
+   "explain": "With 1,203 US adults, Dimant and colleagues show that a polarized, two-camp norm produced far more spread-out contributions than a tight norm (a spread, measured as variance, of 2.68 against 1.26). Reactions concentrated at the extremes: people contributed a lot or very little. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the safe middle option of two.",
    "implication": "Report the spread of team behavior, not only the average; a split norm pulls people toward one camp or the other.",
    "boundary": "Two-player contribution game with 1,203 US adults, with the distribution of others’ behavior set by design.",
    "sources": [
@@ -7132,7 +7132,7 @@
    "follow": [
     {
      "q": "What do tight, loose and polarized mean?",
-     "a": "Tight means low variance in others’ behavior, loose means high variance, and polarized means u-shaped behavior clustered at two extremes."
+     "a": "Tight means others’ choices sat close together, loose means they were widely spread, and polarized means u-shaped behavior clustered at two extremes."
     },
     {
      "q": "Whose behavior is hardest to predict?",
@@ -7160,7 +7160,7 @@
     ],
     "unit": "",
     "highlight": 1,
-    "note": "Variance of contributions after seeing others’ choices.",
+    "note": "Spread of contributions (variance) after seeing others’ choices.",
     "max": 3
    }
   },

@@ -1,7 +1,7 @@
 /* Instructor console additions */
 .field{height:46px;border:1px solid var(--rule);border-radius:var(--r-ctl);padding:0 12px;background:var(--surface)}
 .join-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 24px}
-.join-text{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.join-text{display:grid;gap:6px;flex:1;min-width:0}.join-line{display:flex;align-items:baseline;gap:14px;min-width:0}.join-line .kicker{flex:none}.join-url{min-width:0}   /* the code on the first line, the full join link on the second (council round 2) */
 .join-url{font-size:clamp(20px,2.4vw,32px);letter-spacing:-.02em}
 .join-code{font-size:clamp(40px,6vw,76px);letter-spacing:.12em;line-height:1;color:#14203a;font-variant-numeric:tabular-nums}
 .qr{width:132px;height:132px;flex:none}
@@ -74,16 +74,14 @@ p,li{text-wrap:pretty}
 .rv-unit{font-size:.45em;font-weight:650;letter-spacing:0;color:var(--ink-2,#3a4660);white-space:nowrap}
 body.projector .proj-exit{opacity:0}   /* hidden on the projected screen until hover or keyboard focus (review 29, m9) */
 body.projector .proj-hide{display:none}   /* instructor chrome stays off the projected screen (review 30, m14) */
-body.projector .proj-controls{opacity:0;transition:opacity .15s}body.projector .proj-controls:hover,body.projector .proj-controls:focus-within{opacity:1}   /* instructor controls stay off the projected screen until pointed at or tabbed to (review 31) */
+/* instructor controls stay in view on the projected screen: a reveal with no visible Next stalled the run (council round 2, reversing review 31) */
 /* projector, after the reveal: the join banner shrinks to one slim line and the result fits a 1440×900 screen (review 31, m8) */
 body.projector:has(.rv) .join-banner{padding:8px 20px}
-body.projector:has(.rv) .join-code{font-size:30px;letter-spacing:.1em}
-body.projector:has(.rv) .qr{width:56px;height:56px;padding:4px}
 body.projector:has(.rv) .stage-h{font-size:clamp(26px,2.4vw,40px)}
 body.projector:has(.rv) .play-grid>.card .scene{font-size:clamp(16px,1.2vw,20px)}
-body.projector:has(.rv) .rv-row,body.projector:has(.rv) .present-opts li,body.projector:has(.rv) .rv-row b{font-size:clamp(16px,1.25vw,21px)}
+body.projector:has(.rv) .rv-row,body.projector:has(.rv) .present-opts li,body.projector:has(.rv) .rv-row b{font-size:clamp(22px,1.7vw,28px)}
 body.projector:has(.rv) .rv-head b{font-size:32px}
-body.projector:has(.rv) .play-grid>.card{padding-top:24px;padding-bottom:24px}
+body.projector:has(.rv) .play-grid>.card{padding:20px 32px;column-gap:36px}
 /* lessons: in the console they close the reveal; on the projector they move under the question */
 .proj-left{display:none}
 body.projector:has(.rv) .proj-left{display:grid;grid-template-columns:1fr;gap:14px;margin-top:22px}
@@ -91,22 +89,23 @@ body.projector:has(.rv) .rv .lessons,body.projector:has(.rv) .count-row,body.pro
 @media (min-width:1400px){body.projector:has(.rv) .rv-head .kicker{white-space:nowrap}}   /* at 1280 the labels wrap instead of running into the next cell (audit 42) */
 .proj-dag{width:100%;height:auto;display:block;margin:0 0 6px}
 .rv .reveal-body{margin-top:22px}   /* the explanation never sits flush against the last answer row (review 32, m7) */
-body.projector:has(.rv) .proj-left .lesson p{font-size:clamp(15px,1.1vw,18px);line-height:1.45}body.projector:has(.rv) .proj-left{gap:10px}
+body.projector:has(.rv) .proj-left .lesson p{line-height:1.4}body.projector:has(.rv) .proj-left{gap:10px}
 /* projector, question open: a slimmer banner (the code and QR stay large enough to join) and tighter option rows, so the question fits 1440×900 (review 34, m2) */
 body.projector .join-banner{padding:10px 22px}
-body.projector .join-code{font-size:clamp(36px,4vw,60px)}
+body.projector .join-code{font-size:clamp(52px,4.2vw,64px)}   /* the code and the QR keep their size in every state, latecomers join after the first reveal (council round 2) */
 body.projector .qr{width:104px;height:104px}
+body.projector .join-url{font-size:clamp(21px,1.75vw,28px);overflow-wrap:anywhere}
 body.projector .present-opts li{padding-top:8px;padding-bottom:8px}
 body.projector .play-grid>.card{padding-top:28px;padding-bottom:28px}
 body.projector .play-grid>.card:not(:has(.rv)) .scene{font-size:clamp(19px,1.7vw,26px)}
 body.projector .play-grid>.card:not(:has(.rv)) .present-opts li{font-size:clamp(21px,1.9vw,30px)}
 .rv-tag{font-style:normal;font-size:.8em;font-weight:750;color:var(--ev-ink,#7d5200);white-space:nowrap}
 .rv-track.ev-row{box-shadow:inset 0 0 0 2px var(--ev)}
-.rp-cap{margin:10px 0 0;text-align:right;font-size:.85em;font-weight:650;color:#56617a}
+.rp-cap{margin:10px 0 0;display:flex;justify-content:space-between;gap:12px;font-size:.85em;font-weight:650;color:#56617a}
 .rank-proj{gap:0;margin-top:4px}.rank-proj li{padding:8px 0}.rp-name small{display:block;font-weight:500;font-size:.8em;color:#56617a}.rp-room b{font-size:1.3em}
 body.projector .rank-proj .rp-badge{width:46px;height:46px;font-size:23px}
 body.projector:has(.rv) .rv>.reveal-body{display:none}
-body.projector:has(.rv) .pl-explain{margin:0 0 4px;font-family:var(--serif,Georgia,serif);font-size:clamp(17px,1.35vw,22px);line-height:1.45;color:#14203a}
+body.projector:has(.rv) .pl-explain{margin:0 0 4px;font-family:var(--serif,Georgia,serif);line-height:1.4;color:#14203a}
 body.projector .rank-proj li{padding:4px 0}body.projector:has(.rv) .wrap{padding-bottom:24px !important}
 .conn-note{position:fixed;left:50%;top:10px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:#14203a;color:#fff;font-size:14px;font-weight:650;z-index:50}
 body.projector:has(.rv) .rv{border-top:0;padding-top:0}body.projector:has(.rv) .proj-left{margin-top:10px}body.projector:has(.rv) .rv-head .kicker{white-space:normal}
@@ -119,8 +118,25 @@ body.projector:has(.rv) .rv-tag{font-size:.95em}body.projector:has(.rv) .play-gr
 body.projector .kicker,body.projector .rv-unit,body.projector .rv-tag{font-size:17px}
 
 /* a short projected screen: secondary lines go, the question, the options and the lesson keep their size (review 56, m-5) */
-body.projector.proj-tight .stage-meta,body.projector.proj-tight .proj-factors,body.projector.proj-tight .join-text .kicker:last-child:not(:nth-child(3)),body.projector.proj-tight .proj-left .lesson:last-child{display:none}
-body.projector:has(.rv) .proj-left .lesson p,body.projector:has(.rv) .proj-left .pl-explain{font-size:clamp(16px,1.25vw,21px)}
+body.projector.proj-tight .stage-meta,body.projector.proj-tight .proj-factors,body.projector.proj-tight .join-line:first-child .kicker:nth-child(3),body.projector.proj-tight .proj-left .lesson:last-of-type{display:none}
+/* projector reveal and results: nothing the room reads is under 20 px at 1280x720 (council round 2) */
+body.projector:has(.rv) .proj-left .lesson p,body.projector:has(.rv) .proj-left .pl-explain{font-size:clamp(22px,1.7vw,28px)}
+body.projector:has(.rv) .kicker,body.projector:has(.rv) .play-grid>.card h3,body.projector:has(.rv) .rv-unit{font-size:22px}
+body.projector:has(.rv) .rv-head b{font-size:30px}body.projector:has(.rv) .qr{padding:3px}
+body.projector:has(.rv) .stage-meta{display:none}
+.rp-first{margin:8px 0 0;font-size:1.05em;line-height:1.35}
+body.projector .rp-first{font-size:23px}body.projector:has(.rv) .rp-name{font-size:23px}body.projector:has(.rv) .rp-name small{font-size:20px}
+body.projector .seq-pos{font-size:20px}
+body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-low,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
+body.projector .sb-h3{font-size:22px}
+body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-sum>div:first-child{display:flex;align-items:baseline;gap:16px}body.projector .sb-sum>div>b{font-size:44px}
+body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
+body.projector .sb-card{position:relative;padding:18px 30px 14px}body.projector .sb-card .proj-exit{position:absolute;top:14px;right:18px}body.projector .sb-card .next-row:not(:has(.btn-solid)){margin:0;padding:0;min-height:0}   /* no Next left: the hidden exit costs no height */
+body.projector .sb-misses{gap:8px}body.projector .sb-misses li{padding-top:6px}body.projector .sb-h3{margin-bottom:6px}body.projector .sb-top{gap:0}body.projector .sb-sum{margin-top:10px;padding-top:8px;gap:4px}   /* a name in a list row, not a heading (lint R01 reads 20 px bold as a heading) */body.projector .sb-rows li{padding:3px 0}
+body.projector:has(.rv) .rv-head{grid-template-columns:repeat(4,auto);justify-content:start;column-gap:44px;margin-bottom:12px}body.projector:has(.rv) .rv-head>div>span{min-height:0;white-space:nowrap}
+body.projector:has(.rv) .rv-row{grid-template-columns:minmax(0,2.6fr) minmax(48px,.6fr) 3.4em}
+.pl-cite{display:none;margin:4px 0 0}body.projector.cite-left:has(.rv) .rv-cite{display:none}body.projector.cite-left:has(.rv) .pl-cite{display:block}   /* projected, the source line sits under the lesson, where the left column has room (council round 2) */
+body.projector:has(.rv) .join-banner{padding:8px 20px}
 
 /* session sequence */
 .seq-pos{align-self:center;color:var(--ink-2,#36425e);font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -160,4 +176,4 @@ body.projector .sb-card{padding:22px 30px 18px}
 body.projector:has(.sb-card) .join-banner{display:none}   /* everyone has joined by the end: the results take the whole screen */
 body.projector:has(.sb-card) .play-grid{margin-top:0!important}
 /* projector reveal: the instructor's controls (hidden until pointed at) sit below the lesson, so they leave no gap under the question */
-body.projector:has(.rv) .play-grid>.card>.proj-controls{grid-row:29}
+body.projector .play-grid>.card>.rv-col{grid-column:2;grid-row:1/span 30}body.projector .rv-col>.proj-controls{margin-top:14px}

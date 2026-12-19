@@ -477,7 +477,7 @@ def test_class_panel_names_the_evidence_row_for_rank_and_allocate(browser, tmp_p
     srv, inst, ctx, ph, _, app = _room(browser, tmp_path, 'tags')
     try:
         from server import classroom as cl
-        for f, word in (('allocate', 'worked best'), ('rank', 'top place')):
+        for f, word in (('allocate', 'worked best'), ('rank', 'study’s first')):   # round 2: the rank row says "the study's first", the word the sentence under it uses
             c = next(x for x in cl.CHALLENGES.values() if x['format'] == f)
             inst.click('[data-act="lobby"]') if inst.locator('[data-act="lobby"]').count() else None
             inst.fill('#f-q', c['title'][:18]); inst.wait_for_timeout(300); inst.click(f'[data-open="{c["id"]}"]')
@@ -796,10 +796,18 @@ PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parse
   for (const e of leaves) { const r = e.getBoundingClientRect();
     if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') out.push('cut: ' + e.textContent.trim().slice(0, 30));
     if (r.bottom > H + 1 || r.right > W + 1 || r.left < -1) out.push('off screen: ' + e.textContent.trim().slice(0, 30)) }
-  for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) { const a = leaves[i].getBoundingClientRect(), b = leaves[j].getBoundingClientRect();
-    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push('overlap: ' + leaves[i].textContent.trim().slice(0, 20) + ' | ' + leaves[j].textContent.trim().slice(0, 20)) }
-  const code = document.querySelector('.join-code'), qr = document.querySelector('svg.qr');
-  return { bad: out, code: code && vis(code) ? parseFloat(getComputedStyle(code).fontSize) * z : null, qr: qr && vis(qr) ? qr.getBoundingClientRect().width : null } })()"""
+  // Overlap is tested line box by line box: an inline phrase that wraps has one bounding box spanning both lines, so two bold phrases
+  // in one wrapped sentence looked overlapping although no glyphs touch (round 2: the full run failed whenever the random room code made
+  // both phones pick the same wrong, long option, which put a two-phrase miss sentence on the results screen).
+  const boxes = leaves.map(e => [...e.getClientRects()].filter(r => r.width > 0 && r.height > 0));
+  const hit = (A, B) => A.some(a => B.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3));
+  for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) if (hit(boxes[i], boxes[j])) out.push('overlap: ' + leaves[i].textContent.trim().slice(0, 20) + ' | ' + leaves[j].textContent.trim().slice(0, 20))
+  const code = document.querySelector('.join-code'), qr = document.querySelector('svg.qr'), url = document.querySelector('.join-url');
+  // the text the room reads on a reveal and on the results, after the fit zoom (council round 2: at least 20 px at 1280x720)
+  const main = [...document.querySelectorAll('.pl-explain, .proj-left .lesson p, .rv-row > span:first-child, .rp-name, .rp-first, .sb-line, .sb-dt, .sb-name, .sb-n, .sb-top strong, .sb-h3')].filter(vis);
+  const ctl = [...document.querySelectorAll('.play-grid .proj-controls')].filter(vis);
+  return { bad: out, code: code && vis(code) ? parseFloat(getComputedStyle(code).fontSize) * z : null, qr: qr && vis(qr) ? qr.getBoundingClientRect().width : null, url: url && vis(url) ? url.textContent : null,
+    minText: main.length ? Math.min(...main.map(e => parseFloat(getComputedStyle(e).fontSize) * z)) : null, controls: ctl.length ? Math.min(...ctl.map(e => +getComputedStyle(e).opacity)) : null } })()"""
 
 def test_projector_fits_every_live_state(browser, tmp_path):
     """Cambridge build, item 4: at 1280x720 and 1906x907 the projected waiting, open, answers-arriving, reveal and results screens
@@ -821,7 +829,9 @@ def test_projector_fits_every_live_state(browser, tmp_path):
                 inst.set_viewport_size({'width': w, 'height': h}); inst.wait_for_timeout(500)
                 r = inst.evaluate(PROJ_JS); key = f'{state}@{w}x{h}'
                 if r['bad']: bad[key] = r['bad'][:4]
-                if joining and ((r['code'] or 0) < 40 or (r['qr'] or 0) < 96): bad[key + ' join'] = (r['code'], r['qr'])
+                if joining and ((r['code'] or 0) < 40 or (r['qr'] or 0) < 96 or f'/?room={code}&edition=cambridge' not in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
+                if r['minText'] is not None and r['minText'] < 19.9: bad[key + ' text'] = r['minText']
+                if r['controls'] is not None and r['controls'] < 1: bad[key + ' controls'] = r['controls']
         look('waiting', True)
         for cid in ('civic-wallet-rank', 'dimant-deterrence-choice'):   # the rank plate and the longest options in the sequence
             inst.evaluate(f"document.querySelector('[data-open=\"{cid}\"]').click()"); inst.wait_for_timeout(600)
@@ -830,7 +840,8 @@ def test_projector_fits_every_live_state(browser, tmp_path):
             for ph in phs[:2]:
                 ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, c); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
             assert _count(inst, '2'); look('arriving-' + cid, True)
-            inst.evaluate("document.querySelector('.proj-controls [data-act=reveal]').click()"); inst.wait_for_selector('.rv'); look('reveal-' + cid, False)
+            inst.evaluate("document.querySelector('.proj-controls [data-act=reveal]').click()"); inst.wait_for_selector('.rv'); look('reveal-' + cid, True)   # latecomers join after a reveal too (council round 2)
+            assert inst.locator('.rv-col .proj-controls .btn-solid').is_visible()   # Next or the results button, in view without hovering
         inst.evaluate("document.querySelector('.proj-controls [data-act=results]') ? document.querySelector('.proj-controls [data-act=results]').click() : document.querySelector('[data-act=results]').click()")
         inst.wait_for_selector('.sb-card'); look('results', False)
         assert inst.text_content('.sb-title').strip() == 'This room against the evidence'
@@ -878,5 +889,35 @@ def test_class_edition_shows_only_the_session(browser, tmp_path):
         gen = page(browser); gen.goto(base + '/'); assert gen.is_visible('#nav') and gen.locator('.path').count() >= 8
         assert not ed.errors and not gen.errors, (ed.errors, gen.errors)
         ctx.close()
+    finally:
+        srv.shutdown()
+
+def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
+    """Council round 2: Space or Enter performs the one primary action (Next, then Reveal, then Next); a refresh keeps the projected
+    view; the laptop states how each decision is scored, out of 100, and the rank reveal names the room's first and the study's first."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'keys.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        ed = page(browser); ed.goto(base + '/?edition=cambridge'); ed.wait_for_selector('.ed-home')
+        assert 'scored out of 100' in ed.text_content('.ed-home')
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'x'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
+        code = inst.text_content('.join-code').strip(); seq = cl.PRESETS['cambridge-emba-2027']['ids']
+        ph = page(browser); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        assert 'scored out of 100' in ph.text_content('.room-wait')
+        inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.join-code')
+        assert inst.evaluate("document.body.classList.contains('projector')") and not inst.is_visible('.side')   # the console never lands on the big screen
+        inst.evaluate('document.activeElement && document.activeElement.blur()')
+        inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[0]]['question'])
+        ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, cl.CHALLENGES[seq[0]]); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.rv')
+        first = inst.text_content('.rp-first'); assert 'The study found US$94.15 in cash first.' in first and first.startswith('The room put ')
+        assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
+        ph.wait_for_selector('#class-h', timeout=10000)
+        assert 'Scored out of 100: the share of pairs you put in the study’s order.' in ph.text_content('.score-how')
+        assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and 'ranked first' in ph.text_content('.hb-scale')
+        inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[1]]['question'])
+        assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
         srv.shutdown()

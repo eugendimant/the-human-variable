@@ -252,7 +252,7 @@ def test_offline_tutor_audit28(q, cid, want):
 
 REVIEW24 = [('should my call center put humans on top of the chatbot or not?', 'axb01', 'skip that layer'),
             ('what was GPT-4 score by itself?', 'axf06', '92%'),
-            ('what is an ECU?', 'dimant-proximity-estimate', 'ECUs'),
+            ('what are points?', 'dimant-proximity-estimate', 'game’s money'),   # round 2 (2026-12-19): the study's ECUs are called points in player text
             ('was this done with real money?', 'ai09', '$'),
             ('human+AI accuracy on the hotel reviews?', 'axb01', '69%')]
 
