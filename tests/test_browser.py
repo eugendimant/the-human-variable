@@ -810,7 +810,7 @@ PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parse
     minText: main.length ? Math.min(...main.map(e => parseFloat(getComputedStyle(e).fontSize) * z)) : null, controls: ctl.length ? Math.min(...ctl.map(e => +getComputedStyle(e).opacity)) : null } })()"""
 
 def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
-    """Round 2 review M5: while answers are open, the scene, claim and options of each of the nine decisions read at 20 px or
+    """Round 2 review M5: while answers are open and after the reveal, the text of each of the nine decisions reads at 20 px or
     more at 1280x720 after the fit zoom, with nothing cut or overlapping."""
     from server import app, classroom as cl
     app.STORE = cl.Store(tmp_path / 'open.sqlite3'); app.LIMIT = app.Limiter()
@@ -820,12 +820,19 @@ def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
         s = app.STORE.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
-        bad = {}
+        bad = {}; toks = [app.STORE.join(code)['token'] for _ in range(4)]
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
-            app.STORE.control(code, key, 'open', cid); inst.reload(); inst.wait_for_selector('.stage-h'); inst.wait_for_timeout(600)
+            c = cl.CHALLENGES[cid]; app.STORE.control(code, key, 'open', cid); inst.reload(); inst.wait_for_selector('.stage-h'); inst.wait_for_timeout(600)
             r = inst.evaluate(PROJ_JS)
-            if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad[cid] = (r['minText'], r['bad'][:3])
-            app.STORE.control(code, key, 'reveal')
+            if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['open ' + cid] = (r['minText'], r['bad'][:3])
+            for k, t in enumerate(toks):   # a spread of answers, so every bar and label of the reveal is drawn
+                n = len(c.get('options') or [])
+                a = {'choice': lambda: k % n, 'multi': lambda: [k % n, (k + 1) % n], 'forecast': lambda: [20, 45, 70, 95][k], 'rank': lambda: [(i + k) % n for i in range(n)],
+                     'estimate': lambda: c['estimate']['min'] + (c['estimate']['max'] - c['estimate']['min']) * k // 4}[c['format']]()
+                app.STORE.submit(code, t, a, 70)
+            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)
+            r = inst.evaluate(PROJ_JS)
+            if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['reveal ' + cid] = (r['minText'], r['bad'][:3])
         assert not bad, bad
         assert not inst.errors, inst.errors
     finally:
