@@ -752,7 +752,7 @@ async function roomPoll() {
 }
 function roomMine() {   // the participant's own total in this class, from the answers this page recorded
   const R = st.room, mine = st.session.filter(r => r.room === R.code), tot = mine.reduce((a, r) => a + pct(r.score), 0);
-  return `<p class="scene">${mine.length ? `On this device you answered ${mine.length} ${mine.length === 1 ? 'decision' : 'decisions'} in this class, for a total score of ${mn(tot)}, and ${mine.filter(r => r.correct).length} matched the evidence.` : 'No answer from this device reached a revealed decision in this class.'}</p>`;
+  return `<p class="scene">${mine.length ? `On this device you answered ${mine.length} ${mine.length === 1 ? 'decision' : 'decisions'} in this class, for a total score of ${mn(tot)}, and ${mine.filter(r => r.correct).length} matched the evidence.` : ''}</p>`;
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? '–'} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }

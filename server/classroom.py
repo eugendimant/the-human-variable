@@ -70,12 +70,13 @@ def answer_text(c, a):
 
 def _num(v, unit='%') -> str: return f"{v:g}".replace('-', '\u2212') + unit
 
-def popular(c: dict, answers: list) -> dict:
+def popular(c: dict, answers: list, joined: int | None = None) -> dict:
     """The room's most common answer to one decision, and, when more than half the room gave the same answer and the
     evidence says otherwise, a consensus miss written as text parts (plain, bold) for the results screen."""
     f, o, n = c['format'], c.get('options') or [], len(answers)
     out = {'evidence': c.get('answerTitle', ''), 'popular': None, 'miss': None}
     if not n: return out
+    room = 'this room' if joined is None or n >= joined else f'the {n} who answered'   # a majority of respondents is not a majority of the room when some skipped
     def tally(keys):
         counts = {}
         for k in keys:
@@ -91,30 +92,30 @@ def popular(c: dict, answers: list) -> dict:
         right = (k == c['answer']) if f != 'multi' else set(k) == set(c['multiAnswers'])
         out['popular'] = {'label': 'Most chose', 'text': text, 'pct': pct(m)}
         bold = lambda idx: [x for j, i in enumerate(idx) for x in ([[0, ' and ']] if j else []) + [[1, o[i]]]]   # each option on its own, joined in plain words
-        if not right and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}
+        if not right and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}
     elif f == 'forecast':
         k, m = tally(('true' if a > 50 else 'false' if a < 50 else None) for a in answers)
         if k:
             truth = 'true' if c['forecast']['truth'] else 'false'
             out['popular'] = {'label': 'Most said', 'text': k, 'pct': pct(m)}
-            if k != truth and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}
+            if k != truth and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}
     elif f == 'estimate':
         e = c['estimate']; u = e.get('unit', '%'); lo, hi = e['target'] - e['tolerance'], e['target'] + e['tolerance']
         out['popular'] = {'label': 'Room median', 'text': _num(statistics.median(answers), u), 'pct': None}
         k, m = tally(('below ' + _num(lo, u)) if a < lo else ('above ' + _num(hi, u)) if a > hi else None for a in answers)
-        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room estimated '], [1, k], [0, '. The study found '], [1, _num(e['target'], u)], [0, '.']]}
+        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, '. The study found '], [1, _num(e['target'], u)], [0, '.']]}
     elif f == 'rank':
         top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
         k, m = tally(a[0] for a in answers if a)
         if k is not None:
             out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
-            if k not in top and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}
+            if k not in top and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}
     elif f == 'allocate':
         v = c['allocate']['values']; best = c['allocate'].get('best') or [v.index(max(v))]
         k, m = tally((a.index(max(a)) if a.count(max(a)) == 1 else None) for a in answers)
         if k is not None:
             out['popular'] = {'label': 'Most put the most points on', 'text': o[k], 'pct': pct(m)}
-            if k not in best and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of this room put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}
+            if k not in best and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}
     return out
 
 class Store:
@@ -307,7 +308,7 @@ class Store:
             d = {'id': cid, 'title': c['title'], 'format': c['format'], 'n': n,
                  'share': round(100 * sum(r[4] for r in rs) / n) if n else None,
                  'meanScore': round(100 * sum(r[3] for r in rs) / n) if n else None}
-            d.update(popular(c, [r[2] for r in rs]))
+            d.update(popular(c, [r[2] for r in rs], len(names)))
             decisions.append(d)
         for num, cid, a, sc, ok in rows:
             p = people.setdefault(num, {'number': num, 'name': names.get(num, ''), 'total': 0.0, 'answered': 0, 'matched': 0})

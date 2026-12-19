@@ -209,3 +209,11 @@ def test_consensus_miss_for_each_format_in_the_sequence():
     multi = cl.CHALLENGES['biz05']; wrong = [i for i in range(len(multi['options'])) if i not in multi['multiAnswers']][:1] + multi['multiAnswers'][:1]
     r = cl.popular(multi, [wrong, wrong[::-1], multi['multiAnswers']])
     assert r['miss'] and r['miss']['pct'] == 67 and cl.popular(multi, [])['popular'] is None
+
+
+def test_a_majority_of_respondents_is_not_called_a_majority_of_the_room():
+    fc = cl.CHALLENGES['civic-wallet-experts'] if cl.CHALLENGES['civic-wallet-experts']['format'] == 'forecast' else next(c for c in cl.CHALLENGES.values() if c['format'] == 'forecast')
+    bad = 0 if fc['forecast']['truth'] else 100
+    m = cl.popular(fc, [bad, bad], 30)['miss']
+    assert ''.join(t for _, t in m['parts']).startswith('100% of the 2 who answered ')
+    assert ''.join(t for _, t in cl.popular(fc, [bad, bad], 2)['miss']['parts']).startswith('100% of this room ')
