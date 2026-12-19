@@ -738,7 +738,7 @@ p,li,dd{text-wrap:pretty}
 .sc-phone{display:none}
 @media (max-width:700px){
   .reveal{display:flex;flex-direction:column}
-  .reveal>.reveal-title{order:1}.reveal>.verdict,.reveal>.case-line{order:2}.reveal>.reveal-body{order:3}.reveal>.action-note{order:4}.reveal>figure.gap{order:5}.reveal>section.gap{order:6}.reveal>.deep{order:7}
+  .reveal>.reveal-title{order:1}.reveal>.verdict,.reveal>.case-line,.reveal>.rank-why,.reveal>.score-how{order:2}.reveal>.reveal-body{order:3}.reveal>.action-note{order:4}.reveal>figure.gap{order:5}.reveal>section.gap{order:6}.reveal>.deep{order:7}
   .reveal>.rev-meta{order:7}.reveal>.deep{order:8}.reveal>.rev-meta .study-card{display:none}
   .sc-phone{display:block;margin-top:14px}.sc-phone .study-card{padding:14px 0 0}
 }
@@ -848,3 +848,5 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .score-how{margin:-8px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:60ch}
 .rp-first{margin:12px 0 0;font-size:16px;line-height:1.4}
 .ed-note+.ed-note{margin-top:12px}   /* two paragraphs on the class edition home, not one block (round 2 review, m1) */
+
+.rank-why{margin:-6px 0 14px;font-size:16px;color:var(--ink-2);line-height:1.45}

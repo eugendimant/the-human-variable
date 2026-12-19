@@ -185,3 +185,5 @@ body.projector .play-grid>.card:not(:has(.rv)) .count-row b{font-size:clamp(80px
 body.projector .play-grid>.card:not(:has(.rv)) .present-opts li{padding-top:5px;padding-bottom:5px}
 body.projector .play-grid>.card:not(:has(.rv)) .scene{margin-bottom:12px}
 body.projector .play-grid>.card:not(:has(.rv)){padding-top:20px;padding-bottom:20px}body.projector .play-grid>.card:not(:has(.rv)) .present-opts{margin-bottom:10px}
+
+.join-url.join-short{font-size:clamp(28px,3.4vw,46px)}body.projector .join-url.join-short{font-size:clamp(30px,3.6vw,50px)}
