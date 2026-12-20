@@ -347,7 +347,7 @@ def test_review26_form_matches_the_question():
     for q in ('Why did parents come later after a fine?', 'what if the fine had been much bigger'):
         assert 'NIS 10' not in t.curated(q, 'bz08')['answer'], q
     assert 'lever for a manager' not in t.curated('So do people hate the other side or not?', 'dimant-hate-choice')['answer'] and 'Expectations' in t.curated('So do people hate the other side or not?', 'dimant-hate-choice')['answer']
-    assert t.curated('what happened in the control centres', 'bz08')['answer'].startswith('In the four nurseries without a fine')
+    assert t.curated('what happened in the control centres', 'bz08')['answer'].startswith('In the four day-care centres without a fine')
     assert not t.curated('did the control group change?', 'bz08')['answer'].startswith('Yes')
     assert t.curated('Was there a control group?', 'bz08')['answer'].startswith('Yes')
     assert 'does not cover' in t.curated('Also, were experts better than laypeople?', 'bz07')['answer'] or t.curated('Also, were experts better than laypeople?', 'bz07')['answer'].startswith('I could not match')
