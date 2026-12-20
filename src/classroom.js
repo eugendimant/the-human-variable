@@ -86,7 +86,7 @@ function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
   if (s.phase === 'results' && s.scoreboard) return results(s.scoreboard);
   const sq = seq();
-  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Open the link on your laptop. If a page asks for a code, type the code above and press Join a class. Start playing opens solo practice. The first decision opens here.</p><div class="count-row joined-n"><b class="num" id="joined-count">${state.participants || 0}</b><span>${state.participants === 1 ? 'person has' : 'people have'} joined</span></div><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
+  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Open the link on your laptop. If a page asks for a code, type the code above and press Join a class. The first decision opens here.</p><div class="count-row joined-n"><b class="num" id="joined-count">${state.participants || 0}</b><span>${state.participants === 1 ? 'person has' : 'people have'} joined</span></div><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
   const projRv = s.phase === 'revealed' && !!s.aggregate && !!c.answerTitle && document.body.classList.contains('projector');
@@ -99,7 +99,7 @@ function stage() {
     ${c.format === 'multi' && s.phase !== 'revealed' ? '<p class="kicker">Choose two.</p>' : ''}
     ${c.format === 'allocate' && s.phase !== 'revealed' ? `<p class="kicker">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
     ${c.format === 'causal' && c.dag ? `<p class="kicker proj-factors">Factors in play: ${c.dag.nodes.map(n => n.mask && s.phase !== 'revealed' ? '?' : esc(n.label)).join(', ')}</p>` : ''}
-    ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
+    ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist${c.permuted ? ' nonum' : ''}">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
     ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${rankList(c).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
     ${c.format === 'delegate' ? `<p class="kicker proj-prelist">Route each task to: ${c.delegate.choices.map(esc).join(', ')}</p><ul class="present-opts proj-prelist">${c.delegate.tasks.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>` : ''}
     <div class="count-row"><b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} ${s.participants === 1 ? 'participant' : 'participants'} answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
@@ -137,9 +137,10 @@ function pairs(o, cmp) {
 function reveal(c, a) {
   const f = c.format; let chart = '';
   const bars = (labels, vals, ev, suffix = '', show = null, scale = null, chips = null, tag = null) => { const mx = scale || Math.max(1, ...vals); return `<div class="rv-bars">${labels.map((l, i) => `<div class="rv-row"><span>${esc(l)}${tag && ev.includes(i) ? ` <em class="rv-tag">${tag}</em>` : ''}${chips ? `<em class="rv-chip">${esc(chips[i])}</em>` : ''}</span><span class="rv-track${ev.includes(i) ? ' ev-row' : ''}"><i style="width:${(vals[i] || 0) / mx * 100}%" class="${ev.includes(i) ? 'ev' : ''}"></i></span><b class="num">${show ? show[i] : vals[i] == null ? 'none yet' : vals[i] + suffix}</b></div>`).join('')}</div>` };
-  if (a.counts && f === 'poll') { const o = order(c), cmp = a.compare, row = (cnt, n) => bars(o.map((x, k) => `${k + 1}. ${x.t}`), o.map(x => cnt[x.i]), [], '', o.map(x => `${cnt[x.i]} of ${n}`), Math.max(1, n));   // the room's own choice: no answer marked
+  const lab = (x, k) => c.permuted ? x.t : `${k + 1}. ${x.t}`;   // options shuffled per player carry different numbers on each laptop, so the projector names them by their words (loop 12)
+  if (a.counts && f === 'poll') { const o = order(c), cmp = a.compare, row = (cnt, n) => bars(o.map((x, k) => lab(x, k)), o.map(x => cnt[x.i]), [], '', o.map(x => `${cnt[x.i]} of ${n}`), Math.max(1, n));   // the room's own choice: no answer marked
     chart = cmp ? (cmp.both ? pairs(o, cmp) : `<p class="kicker">Nobody has answered both polls yet.</p>${row(a.counts, a.n)}`) : row(a.counts, a.n) }
-  else if (a.counts) { const o = order(c); chart = bars(o.map((x, k) => `${k + 1}. ${x.t}`), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), '', o.map(x => `${a.counts[x.i]} of ${a.n}`), Math.max(1, a.n), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked in words and outline even at 0 picks (review 36, M1)
+  else if (a.counts) { const o = order(c); chart = bars(o.map((x, k) => lab(x, k)), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), '', o.map(x => `${a.counts[x.i]} of ${a.n}`), Math.max(1, a.n), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked in words and outline even at 0 picks (review 36, M1)
   // The class's answers as stacked dots on one axis, with the study's value and the hit band marked on it (review 26, Tufte: one scale, the comparison drawn)
   const dotStrip = (a, ev, band, unit, evText, also = null) => { const W = 900, L = 24, R = W - 24, base = 180, top = 72, sx = v => L + (Math.min(a.hi, Math.max(a.lo, v)) - a.lo) / (a.hi - a.lo) * (R - L), m = x => String(x).replace(/^-/, '\u2212') + unit;
     // every answer at its own value (audit 31, M4): stacked dots while they fit the height, bars with counts when a class is too large for dots
@@ -216,10 +217,12 @@ function results(sb) {
   const who = p => esc(p.name || 'Participant ' + p.number);
   const list = (ds, key) => `<ol class="sb-misses">${ds.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d[key].parts)}</p></li>`).join('')}</ol>`;
   // a decision where most of the room gave one wrong answer; else the widest gap between the most common answer and the study; else a plain line
+  const allMatch = sb.decisions.length > 0 && sb.decisions.every(d => d.share != null && d.share > 0);   // the plain line claims a match only where every decision has answers that matched (loop 12)
   const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3>${list(misses, 'miss')}`
     : gaps.length ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">The widest gap between the room’s most common answer and the study:</p>${list(gaps, 'gap')}`
-      : `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">On every decision, the room’s most common answer matched the study.</p>`;
-  const take = '<p class="sb-take"><strong><span class="sb-take-k">Closing line</span> Before you launch a fix, ask what it tells people.</strong></p>';
+      : allMatch ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">On every decision, the room’s most common answer matched the study.</p>`
+        : '<h3 class="sb-h3">Decision by decision</h3><p class="sb-plain">Each row shows the share of the room that matched the study. A row reads none yet where nobody has answered.</p>';
+  const take = '<p class="sb-take"><span class="sb-take-k">Takeaway</span> Before you launch a fix, ask what it tells people.</p>';   // the text sits directly in the block: tieEnds reads clientWidth, which an inline strong does not have (loop 12)
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
     <div class="sb-grid"><div class="sb-main">${lead}${take}</div>

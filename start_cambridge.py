@@ -6,7 +6,7 @@ public address, so the join link, QR code and room code on screen work from any 
 Close this window to stop everything.
 """
 from __future__ import annotations
-import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
+import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -65,6 +65,21 @@ def build_id() -> str:
             if re.fullmatch(r'[0-9a-f]{4,40}', text): short = text
         except OSError: pass
     return f'{version} {short}' if short else version
+
+
+def fresh_data_dir(root: Path = ROOT) -> Path:
+    """A new empty folder in the system's temporary location, never inside the game folder. The answers database and its -wal and -shm files go
+    there, so a Dropbox or OneDrive folder never syncs, locks or uploads them while the class is running. Raises SystemExit if the folder would sit inside `root`."""
+    d = Path(tempfile.mkdtemp(prefix='thv_data_')).resolve()
+    if d == root.resolve() or root.resolve() in d.parents:
+        shutil.rmtree(d, ignore_errors=True)
+        raise SystemExit('The temporary folder is inside the game folder. Set the TEMP environment variable to a folder outside it and double-click again.')
+    return d
+
+
+def server_env(passcode: str, port: int, data_dir: Path) -> dict:
+    """The environment of the game server: loopback only, this launch's passcode and port, and the data folder outside the game folder."""
+    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir))
 
 
 def free_port(start: int = 8502) -> int:
@@ -238,7 +253,8 @@ def main() -> None:
     if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
     port = free_port()
-    env = dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode)
+    data_dir = fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync, and is deleted when this window closes
+    env = server_env(passcode, port, data_dir)
     procs = []
     try:
         say('Starting the game server on this laptop ...')
@@ -281,6 +297,10 @@ def main() -> None:
     finally:
         for p in procs:
             if p.poll() is None: p.terminate()
+        for p in procs:
+            try: p.wait(timeout=5)
+            except Exception: pass
+        shutil.rmtree(data_dir, ignore_errors=True)   # best effort: the server has stopped, so the database files can go
 
 
 if __name__ == '__main__':

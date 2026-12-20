@@ -1057,7 +1057,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
         assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people.' in txt
-        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Closing line' in txt and 'Takeaway' not in txt
+        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Takeaway' in txt and 'Closing line' not in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
@@ -1340,7 +1340,7 @@ def test_loop7_room_screens(browser, tmp_path):
         ph.wait_for_selector('.locked-echo'); assert 'You chose: Clustered at the safe middle option' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
         labels = inst.eval_on_selector_all('.rv-row > span:first-child', 'es=>es.map(e=>e.textContent.trim())')
-        assert labels and all(re.match(rf'{k + 1}\. ', l) for k, l in enumerate(labels)), labels
+        assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
         assert '46%' not in inst.inner_text('body')
         assert not inst.evaluate(contrast), inst.evaluate(contrast)
         S.control(code, key, 'open', 'misperceived-norms-support'); S.control(code, key, 'reveal', 'misperceived-norms-support')
@@ -1439,3 +1439,34 @@ def test_m2_reveal_names_message_and_cancelling_changes_and_fits_the_projector(b
         assert not inst.errors and not plain.errors, (inst.errors, plain.errors)
     finally:
         srv.shutdown()
+
+
+def test_results_screen_loop_12_no_orphan_takeaway_and_none_yet_on_one_line(browser, tmp_path):
+    """Loop 12: on the projected results at 1280x720 and 1366x768 the Takeaway sentence never ends on a line of one or two words, no 'none yet' wraps,
+    nothing sits under the fit, and a room that answered nothing is not told that it matched the study."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l12.sqlite3'); app.LIMIT = app.Limiter(); S = app.STORE
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    probe = """() => { const t = document.querySelector('.sb-take'), r = document.createRange(), lines = []; let top = null;
+      const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\\S+/g)) { r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const y = Math.round(r.getBoundingClientRect().top / 4); if (y !== top) { lines.push(0); top = y } lines[lines.length - 1]++ }
+      const none = [...document.querySelectorAll('.sb-rows b')].filter(b => /none yet/.test(b.textContent)).map(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight || 24)));
+      return { lines, none, label: t.querySelector('.sb-take-k').textContent, strong: !!t.querySelector('strong'), fits: document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 } }"""
+    try:
+        for w, h in ((1280, 720), (1366, 768)):
+            inst = page(browser, w, h); inst.goto(base + '/classroom'); inst.fill('#title', 'l12'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
+            code = inst.text_content('.join-code').strip(); key = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
+            S.join(code, 'P0'); inst.locator('[data-act=projector]:visible').first.click()
+            for cid in cl.PRESETS['cambridge-emba-2027']['ids']: S.control(code, key, 'open', cid); S.control(code, key, 'reveal')   # every decision revealed, nobody answered
+            S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
+            got = inst.evaluate(probe)
+            assert got['label'] == 'Takeaway' and not got['strong'], got
+            assert len(got['lines']) == 1 or got['lines'][-1] >= 3, (w, got)   # no orphan: the last line holds at least three words
+            assert got['none'] and all(n <= 1 for n in got['none']), (w, got)   # every 'none yet' is one line
+            assert got['fits'], (w, got)
+            txt = inst.text_content('.sb-card')
+            assert 'On every decision, the room’s most common answer matched the study.' not in txt and 'No majority was wrong together' not in txt, txt   # nobody answered anything
+            assert 'Decision by decision' in txt
+            inst.close()
+    finally: srv.shutdown()
