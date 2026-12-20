@@ -763,6 +763,7 @@ async function roomPoll() {
       else if (newEdition && st.view === 'play') render();   // a reloaded phone learns the edition on its first poll: the scoring line is written again (council loop 4)
       else { const live = qs('#room-live'); if (live) live.textContent = roomLine() }
     }
+    adoptStored(d, R);
     const f = R.failed;   // a stranded answer: checked on every good poll, including an unchanged room (audit 49, M2)
     if (f && (R.challenge !== f.cid || R.phase === 'revealed')) { R.failed = null; if (st.view === 'play') render() }   // the class moved on: never file it under another decision (audit 49, M1)
     else if (f && !R.resending && R.phase === 'open' && Date.now() >= f.next && f.tries < 10) { R.resending = true; roomSubmit(f.c, f.rec, true).finally(() => { if (st.room) st.room.resending = false }) }
@@ -805,6 +806,14 @@ function changedLine(moved, both) {
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? 0} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }
+function adoptStored(d, R) {   // a reloaded laptop: the room already holds an answer from this person, so show "Your answer is in" with that answer, never a live Lock button (council loop 6, M-5)
+  const a = d.my_answer && d.my_answer.answer;
+  if (a == null || st.room !== R || R.challenge !== d.challenge || st.pending || R.failed) return;
+  const c = card(); if (!c || c.id !== d.challenge || answered().some(r => r.id === c.id && r.room === R.code)) return;
+  st.pending = { response: a, confidence: null }; R.answers = R.answers || {}; R.answers[c.id] = a; R.sent = true; R.sentMsg = 'Your answer is in.'; st.phase = 'reveal';
+  if (d.phase === 'revealed' && c.answerTitle) { const rec = finalize(c, a, null); rec.room = R.code; st.pending = null }
+  if (st.view === 'play') render(true);
+}
 async function roomSubmit(c, rec, auto = false) {
   const R = st.room, prev = R.failed;
   if (!auto) { R.sent = false; R.failed = null; render(); roomFocus() }
@@ -815,7 +824,8 @@ async function roomSubmit(c, rec, auto = false) {
       const r = await fetch(`/api/rooms/${R.code}/responses`, { method: 'POST', headers: roomHeaders(true), body: JSON.stringify({ token: R.token, challenge: c.id, answer: rec.response, confidence: rec.confidence }) });
       const ra = +r.headers.get('Retry-After') || 2, st0 = r.status; let d = {}; try { d = await r.json() } catch { }
       if (r.ok && typeof d.accepted !== 'boolean') throw Error('not the class server')   // a captive portal or proxy page is not a receipt (review 36, m2)
-      if (r.ok) { R.failed = null; R.sent = true; R.sentMsg = d.accepted ? 'Your answer is in.' : d.message; render(); roomFocus(); clearTimeout(R.timer); roomPoll(); return }   // refresh the room count now, not at the next poll
+      if (r.ok && d.accepted === false && d.answer != null) { rec.response = d.answer; if (st.pending) st.pending.response = d.answer; st.room.answers = st.room.answers || {}; st.room.answers[c.id] = d.answer }   // the room holds the first answer: the screen shows that one, never the second (council loop 6, M-5)
+      if (r.ok) { R.failed = null; R.sent = true; R.sentMsg = 'Your answer is in.'; render(); roomFocus(); clearTimeout(R.timer); roomPoll(); return }   // refresh the room count now, not at the next poll
       if (r.status === 409 || r.status === 400 || r.status === 403) { R.failed = null; R.sent = true; R.sentMsg = d.error; render(); roomFocus(); return }
       wait = st0 === 429 ? Math.max(800, 1000 * ra) : 800 * (k + 1); busy = st0 === 429;
     } catch { wait = 800 * (k + 1); busy = false }

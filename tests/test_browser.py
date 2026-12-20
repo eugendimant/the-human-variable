@@ -1053,7 +1053,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
         assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people.' in txt
-        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'By pure guessing, the chance of a match is' in txt
+        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Takeaway' in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
@@ -1287,3 +1287,26 @@ def test_last_line_of_a_block_is_never_one_or_two_words(browser):
     }""")
     assert not res['bad'], res['bad'][:5]
     assert res['flags'] is True   # a line of two words after a break is flagged
+
+def test_loop6_reload_after_lock_shows_the_stored_answer(browser, tmp_path):
+    """Loop 6, M-5: a laptop reloaded after Lock shows 'Your answer is in' with no live Lock button, never counts a second lock,
+    and its reveal reports the answer the room holds. A second lock sent by hand is answered with the stored first answer."""
+    srv, inst, ctx, ph, ch, app = _room(browser, tmp_path, 'reload6')
+    try:
+        c = ch[0]; inst.click(f'[data-open="{c["id"]}"]'); ph.wait_for_selector('.opt', timeout=10000)
+        ph.locator('.opt').nth(2).click(); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        assert _count(inst, '1')
+        ph.goto(ph.url + '&debug=1'); ph.wait_for_selector('.room-wait', timeout=10000)   # a reload; the debug flag only exposes the test hook
+        ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        assert ph.locator('#lock-btn').count() == 0 and ph.locator('.opt').count() == 0
+        code = ph.evaluate("THV.st.room.code"); tok = ph.evaluate("THV.st.room.token")
+        first = ph.evaluate("THV.st.room.answers[THV.st.room.challenge]"); other_pick = (first + 1) % len(c['options'])   # the options are shown in a fixed shuffled order: read the stored index, not the position clicked
+        r = ph.evaluate("""async ([code, tok, cid, a]) => { const r = await fetch(`/api/rooms/${code}/responses`, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Client-Id': 'dup'}, body: JSON.stringify({token: tok, challenge: cid, answer: a})}); return r.json() }""", [code, tok, c['id'], other_pick])
+        assert r['accepted'] is False and r['answer'] == first, r
+        ph.reload(); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        inst.click('[data-act="reveal"]'); ph.wait_for_selector('#r-h', timeout=15000)
+        assert ph.evaluate("THV.st.session.filter(r => r.id === THV.st.room.challenge).slice(-1)[0].response") == first
+        assert _count(inst, '1')
+        ctx.close()
+    finally:
+        srv.shutdown()
