@@ -138,7 +138,7 @@ def test_room_screens_use_plain_labels_loop_10():
 def test_d8_stem_cannot_score_a_chance_difference_as_wrong():
     c = C['dimant-deviant-choice']
     assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
-    assert 'Also with high stakes, the small fine alone gave 36.8%, no increase.' in c['explain'] and c['explain'].index('With high stakes') < c['explain'].index('36.8')   # loop 12: 36.8 belongs to the high-stakes row
+    assert 'while the small fine alone gave 36.8%, no increase.' in c['explain'] and c['explain'].index('With high stakes') < c['explain'].index('36.5%') < c['explain'].index('36.8') and 'low stakes' not in c['explain'].split('With high stakes')[1]   # loop 12: 36.8 belongs to the high-stakes row
 
 
 def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
@@ -211,3 +211,8 @@ def test_m2_says_which_number_counts_what():
 def test_results_headline_claims_a_match_only_where_every_decision_has_answers():
     cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8')
     assert 'd.share != null && d.share > 0' in cr and 'allMatch ?' in cr
+
+
+def test_the_options_of_the_ten_items_keep_british_spelling():
+    bad = [(cid, o) for cid in P['ids'] for o in C[cid].get('options') or [] if BAD.search(o)]
+    assert not bad, bad

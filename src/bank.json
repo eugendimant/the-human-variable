@@ -6768,7 +6768,7 @@
    ],
    "answer": 2,
    "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
-   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%. Also with high stakes, the small fine alone gave 36.8%, no increase.",
+   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut it from 36.5% with neither to 22.2%, while the small fine alone gave 36.8%, no increase.",
    "implication": "In this lab game, a small fine with “most others comply” cut the share sent back with high stakes. With “most think it’s right”, it raised the share with low stakes. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
@@ -7142,7 +7142,7 @@
    "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4 to a shared pot. First they saw others’ choices. A tight norm had choices close together, a loose norm widely spread and a polarised norm two camps. A contribution of 2 was the safe middle option.",
    "question": "After seeing a polarised norm, with others in two camps, how did people contribute?",
    "options": [
-    "Far more spread out, toward both ends",
+    "Far more spread out, towards both ends",
     "Clustered at the safe middle option",
     "Spread out about as much as after a tight norm",
     "Followed the larger of the two camps"
