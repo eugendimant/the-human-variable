@@ -1310,3 +1310,40 @@ def test_loop6_reload_after_lock_shows_the_stored_answer(browser, tmp_path):
         ctx.close()
     finally:
         srv.shutdown()
+
+def test_loop7_room_screens(browser, tmp_path):
+    """Loop 7: a locked phone repeats the person's own answer, the projector names each estimate's band and says what guessing a number gives, the D5 reveal keeps
+    the phone's option numbers, and no projector text on the reveals or the results falls below AA contrast."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l7.sqlite3'); app.LIMIT = app.Limiter(); S = app.STORE
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    contrast = (ROOT / 'tools/projector_contrast.js').read_text()
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+        inst.reload(); inst.wait_for_selector('.stage-h')
+        for i in range(4): S.join(code, f'P{i}')
+        S.control(code, key, 'open', 'dimant-proximity-estimate'); ph.wait_for_selector('#lock-btn', timeout=10000)
+        ph.eval_on_selector('#est', "e=>{e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
+        ph.wait_for_selector('.locked-echo'); assert 'Your estimate: 30%' in ph.text_content('.locked-echo')
+        S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
+        assert 'within 4 points of 20%' in inst.inner_text('.rv-def') and 'percentage points' not in inst.inner_text('.rv-def')
+        S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
+        ph.wait_for_selector('.locked-echo'); assert 'You chose: Clustered at the safe middle option' in ph.text_content('.locked-echo')
+        S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
+        labels = inst.eval_on_selector_all('.rv-row > span:first-child', 'es=>es.map(e=>e.textContent.trim())')
+        assert labels and all(re.match(rf'{k + 1}\. ', l) for k, l in enumerate(labels)), labels
+        assert '46%' not in inst.inner_text('body')
+        assert not inst.evaluate(contrast), inst.evaluate(contrast)
+        S.control(code, key, 'open', 'misperceived-norms-support'); S.control(code, key, 'reveal', 'misperceived-norms-support')
+        S.control(code, key, 'results'); inst.wait_for_selector('.sb-card', timeout=10000)
+        txt = inst.inner_text('.sb-list')
+        assert 'The open dashboard problem (within 4 points)' in txt and 'Private views in Riyadh (within 5 points)' in txt, txt
+        assert 'On a number, a guess lands within a few points of the study about 1 in 10 times.' in txt, txt
+        assert not inst.evaluate(contrast), inst.evaluate(contrast)
+        assert not inst.errors and not ph.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
+    finally:
+        srv.shutdown()

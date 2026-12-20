@@ -845,13 +845,24 @@ function roomWait() {
     <form data-form="room-name" class="room-name"><label for="room-name-in">Your name on the room’s results, optional</label><span class="tutor-line"><input id="room-name-in" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
     <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></section>`;
 }
+// What this phone sent, in words, for the locked screen (council loop 7): the person sees their own answer while the room waits
+function lockedEcho(c, r) {
+  if (r == null) return '';
+  const o = i => c.options && c.options[i] != null ? c.options[i] : null, list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
+  if (c.format === 'estimate') return `Your estimate: ${fmtU(mn(r), c.estimate.unit ?? '%')}`;
+  if (c.format === 'forecast') return r > 50 ? `Your answer: true, ${r}% sure` : r < 50 ? `Your answer: false, ${100 - r}% sure` : 'Your answer: not sure either way';
+  if (c.format === 'rank' && Array.isArray(r)) return 'Your order: ' + r.map((i, k) => `${k + 1}. ${o(i)}`).join(', ');
+  if (c.format === 'multi' && Array.isArray(r)) { const xs = r.map(o).filter(Boolean); return xs.length ? 'You chose: ' + list(xs) : '' }
+  if (typeof r === 'number' && o(r) != null) return 'You chose: ' + o(r);
+  return '';
+}
 function roomLocked(c) {
   const R = st.room;
   const shut = R.phase === 'closed' && !R.sent && !R.failed && !st.pending;
   const holds = c.format === 'poll' && BANK.challenges.some(x => x.compare === c.id);   // a later poll compares with this one: its split is never revealed, so the screen promises none (council loop 4)
   const after = holds ? 'The room’s answers come after the next poll.' : c.format === 'poll' ? 'The room’s answers appear when your instructor reveals them.' : 'The evidence appears for everyone when your instructor reveals it.';
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
-    <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Room ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>
+    <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Room ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>${R.sent && st.pending && lockedEcho(c, st.pending.response) ? `<p class="locked-echo"><strong>${esc(lockedEcho(c, st.pending.response))}</strong></p>` : ''}
     <p class="scene">${shut ? `Your instructor stopped answers for this decision, so it is not counted. ${after}` : R.failed && R.phase !== 'open' ? 'Answers closed for this decision before your answer reached the room.' : R.failed ? esc(R.sentMsg) : after}</p><p class="kicker" id="room-live">${roomLine()}</p><div class="room-acts">${R.failed && R.phase === 'open' ? '<button class="btn btn-solid" data-act="resend">Send my answer again</button>' : ''}<button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></div></section>`;   // a failed send gets a short headline and its reason below (review 35, M1)   // no badge above the headline (review 27, rule 2)
 }
 function classPanel(c, a) {
