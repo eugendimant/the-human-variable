@@ -20,7 +20,7 @@ NAME_MAX = 16
 
 def clean_name(raw) -> str:
     """A display name for the room's results: untrusted text, so no control, format (bidi) or private-use characters,
-    at most one combining mark per letter, single spaces, and at most NAME_MAX characters. Escaped again wherever it is shown."""
+    at most one combining mark per letter, single spaces, and at most NAME_MAX characters of whole words followed by an ellipsis. Escaped again wherever it is shown."""
     if not isinstance(raw, str): return ''
     out, prev_mark = [], False
     for ch in unicodedata.normalize('NFC', raw[:200]):
@@ -32,7 +32,11 @@ def clean_name(raw) -> str:
             prev_mark = True
         else: prev_mark = False
         out.append(ch)
-    return re.sub(r'\s+', ' ', ''.join(out)).strip()[:NAME_MAX].strip()
+    s = re.sub(r'\s+', ' ', ''.join(out)).strip()
+    if len(s) <= NAME_MAX: return s
+    # never cut inside a word: whole words that fit, then an ellipsis (one long word is cut at NAME_MAX and marked the same way)
+    k = s.rfind(' ', 0, NAME_MAX + 1)
+    return (s[:k] if k >= 1 else s[:NAME_MAX]).strip() + '\u2026'
 
 RETENTION_HOURS = float(os.environ.get('THV_RETENTION_HOURS', '48'))
 MAX_PARTICIPANTS = int(os.environ.get('THV_MAX_PARTICIPANTS', '120'))
@@ -88,7 +92,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         if not counts: return None, 0
         k = max(counts, key=lambda x: (counts[x], -list(counts).index(x)))
         return k, counts[k]
-    pct = lambda k: round(100 * k / n)
+    pct = lambda k: half_up(100 * k / n)
     def wrong_most(g, m, right_n):
         """The most common answer is wrong (it beats the right answer outright): a gap, and a miss when more than half the room gave it."""
         if m <= right_n: return
@@ -337,13 +341,13 @@ class Store:
         for cid in revealed:
             c = CHALLENGES[cid]; rs = [r for r in rows if r[1] == cid]; n = len(rs)
             d = {'id': cid, 'title': c['title'], 'format': c['format'], 'n': n,
-                 'share': round(100 * sum(r[4] for r in rs) / n) if n else None,
-                 'meanScore': round(100 * sum(r[3] for r in rs) / n) if n else None}
+                 'share': half_up(100 * sum(r[4] for r in rs) / n) if n else None,
+                 'meanScore': half_up(100 * sum(r[3] for r in rs) / n) if n else None}
             d.update(popular(c, [r[2] for r in rs], len(names)))
             decisions.append(d)
         # most decisions answered first, then the average per answered decision: skipping a risky forecast can never lift anyone up the list
         ranked = sorted(people.values(), key=lambda p: (-p['answered'], -p['total'] / p['answered'], p['number']))
-        top = [p | {'total': round(100 * p['total']), 'average': self._average(p)} for p in ranked[:3]]
+        top = [p | {'total': half_up(100 * p['total']), 'average': self._average(p)} for p in ranked[:3]]
         answered = [d for d in decisions if d['n']]
         worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
         misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])
@@ -354,7 +358,7 @@ class Store:
                 cmp = self.aggregate(code, cid).get('compare')
                 if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']} | ({'towards': cmp['towards']} if 'towards' in cmp else {})
         return {'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
-                'meanScore': round(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
+                'meanScore': half_up(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
                 'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
 
     def aggregate(self, code: str, cid: str) -> dict:
@@ -362,9 +366,9 @@ class Store:
         rows = self.db().execute('SELECT answer, confidence, score, correct FROM responses WHERE code=? AND challenge=?', (code, cid)).fetchall()
         ans = [json.loads(a) for a, *_ in rows]; n = len(rows)
         scored = f != 'poll'
-        out = {'n': n, 'format': f, 'meanScore': round(100 * sum(r[2] for r in rows) / n) if n and scored else None,
-               'shareCorrect': round(100 * sum(r[3] for r in rows) / n) if n and scored else None,
-               'meanConfidence': round(statistics.mean([r[1] for r in rows if r[1] is not None])) if any(r[1] is not None for r in rows) else None}
+        out = {'n': n, 'format': f, 'meanScore': half_up(100 * sum(r[2] for r in rows) / n) if n and scored else None,
+               'shareCorrect': half_up(100 * sum(r[3] for r in rows) / n) if n and scored else None,
+               'meanConfidence': half_up(statistics.mean([r[1] for r in rows if r[1] is not None])) if any(r[1] is not None for r in rows) else None}
         if f in ('choice', 'causal', 'multi', 'poll'):
             counts = [0] * len(c['options'])
             for a in ans:
@@ -434,7 +438,7 @@ class Store:
         safe = lambda x: x if re.fullmatch(r'-?\d+(\.\d+)?\s?%?[A-Za-z$]*', x) else "'" + x if x[:1] in '=+-@\t\r' else x   # a plain negative number is not a formula
         for num, cid, a, conf, sc, ok, t in rows:
             c = CHALLENGES.get(cid, {})
-            w.writerow([f'P{num:03d}', cid, safe(str(c.get('title', ''))), c.get('format', ''), a, safe(answer_text(c, json.loads(a))), '' if conf is None else conf, round(100 * sc), ok, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))])
+            w.writerow([f'P{num:03d}', cid, safe(str(c.get('title', ''))), c.get('format', ''), a, safe(answer_text(c, json.loads(a))), '' if conf is None else conf, half_up(100 * sc), ok, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))])
         return buf.getvalue()
 
     def purge(self):

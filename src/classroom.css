@@ -67,7 +67,7 @@ p,li{text-wrap:pretty}
 .rv-lead{font-size:clamp(26px,2.6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 18px}
 
 /* projector estimate: class answers as a dot strip on the study's axis (review 26) */
-.dot-strip{width:100%;height:auto;display:block;margin:6px 0 4px;font-family:Schibsted Grotesk,system-ui}.dot-strip .ds-dot{fill:#5b6b86}.dot-strip .ds-band{fill:rgba(224,160,28,.16)}.dot-strip .ds-axis{stroke:#9aa6b8;stroke-width:1.5}.dot-strip .ds-ev{stroke:#b07800;stroke-width:3}.dot-strip .ds-evl{fill:#8a5d00;font-size:28px;font-weight:750}.dot-strip .ds-med{stroke:#14203a;stroke-width:2}.dot-strip .ds-medl,.dot-strip .ds-tick{fill:#4a5568;font-size:24px}
+.dot-strip{width:100%;height:auto;display:block;margin:6px 0 4px;font-family:Schibsted Grotesk,system-ui}.dot-strip .ds-dot{fill:#5b6b86}.dot-strip .ds-band{fill:rgba(224,160,28,.16)}.dot-strip .ds-axis{stroke:#9aa6b8;stroke-width:1.5}.dot-strip .ds-ev{stroke:#b07800;stroke-width:3}.dot-strip .ds-evl{fill:#8a5d00;font-size:28px;font-weight:750}.dot-strip .ds-med{stroke:#14203a;stroke-width:2}.dot-strip .ds-also{stroke:#14203a;stroke-width:3;stroke-dasharray:7 5}.dot-strip .ds-alsol{fill:#14203a;font-size:24px;font-weight:650}.dot-strip .ds-medl,.dot-strip .ds-tick{fill:#4a5568;font-size:24px}
 /* the room is drawn in slate; blue stays the player's own call (review 27, rule 18) */
 
 .rp-badge.top{background:#e0a01c;border-color:#e0a01c}   /* only the study's top place is coloured (rule 29) */
@@ -203,3 +203,5 @@ body.projector .fc-ask,body.projector .rv-rule{font-size:20px}
 .cmp-dir{font-size:clamp(20px,1.7vw,28px);margin:0 0 14px;color:var(--ink-2)}
 body.projector:has(.rv) .cmp-head{font-size:40px;margin-bottom:8px}body.projector:has(.rv) .cmp-dir{font-size:24px}
 .rv-rule,.cmp-dir{text-wrap:balance}
+
+.rv-def{margin:4px 0 6px;text-transform:none;letter-spacing:0}

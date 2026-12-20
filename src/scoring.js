@@ -23,7 +23,7 @@
     const gap = Math.abs(value - e.target);
     // Graded by distance (owner, 2026-11-13: being inside the band must not score the same as being exact): 1 at the study value,
     // one half at the edge of the band, zero at two tolerances. `correct` (inside the band) still feeds the calibration plot.
-    const score = clamp(1 - Math.max(0, gap - (e.step || 1) / 2) / (2 * e.tolerance), 0, 1);   // half a slider step is free: the nearest slider position to the study value scores 1
+    const score = clamp(1 - gap / (2 * e.tolerance), 0, 1);   // one plain rule: 100 at the study's value, 50 at the band's edge, 0 at two tolerances
     return { score, correct: gap <= e.tolerance, detail: { gap: Math.round(gap * 10) / 10 } };
   }
 

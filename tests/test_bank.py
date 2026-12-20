@@ -626,3 +626,28 @@ def test_page_never_calls_the_toast_element():
     src = (ROOT / 'src/app.js').read_text()
     assert not re.search(r"(?<![\w.'#\"])toast\(", src)
     assert re.search(r"(?<![\w.'#\"])toast\(", "if (x) toast('closed')")   # the detector fires
+
+
+def test_loop5_cambridge_wording():
+    """Loop 5: D1 says 'reported', D3 points at no deck, D4's title cannot be read as the 87% guessing 63 and its second tick is in the evidence,
+    D5's four options are four different answers, D8 names who gets the money, the waiting blurb names no later decision."""
+    C = {c['id']: c for c in BANK['challenges']}; ev = json.loads((ROOT / 'src/evidence.json').read_text())
+    assert C['civic-wallet-rank']['question'] == 'Rank the wallets. Put first the one most often reported to its owner by the staff who found it.'
+    assert 'contacted' not in json.dumps(C['civic-wallet-rank'])
+    d3 = C['dimant-proximity-estimate']; assert 'deck' not in d3['explain'].lower() and 'game’s money' not in d3['explain'] and 'about 20 per cent lower than in the group that saw no choices' in d3['explain']
+    d4 = C['misperceived-norms-support']; also = d4['estimate']['also']
+    assert also['value'] == 63 and also['label'] == 'The men’s own guess, 63%' and any('63 percent' in q['quote'] for q in ev['misperceived-norms-support']), also
+    assert 'guessed that only 63% of peers' not in d4['answerTitle'] and '87% of the men agreed' in d4['answerTitle']
+    assert 'also' not in __import__('server.classroom', fromlist=['x']).public_challenge(d4)['estimate']   # the men's guess names the answer's neighbour: it travels with the evidence only
+    o = C['dimant-polarizednorms-choice']['options']; assert len(set(o)) == 4 and 'Close to the average of what they saw' not in o and 'Much as they did after a tight norm' not in o
+    d8 = C['dimant-deviant-choice']; assert d8['question'] == 'Which of these made people send more money back?' and 'combination' not in d8['question'] and 'investor' in d8['scene']
+    blurb = BANK['presets'][0]['blurb'].lower()
+    assert not re.search(r'dashboard|backfire|energy|electric|fine|riyadh|day-care', blurb) and 'wallets' in blurb   # D6 (electricity) and D7 (late fines) are not named
+
+
+def test_loop5_room_text_uses_one_word_for_the_act_of_answering():
+    """Loop 5: 'decisions' on the join page, phone, console and projector. No 'forecast', 'predict' or 'call' names the act of answering in room screens."""
+    app = (ROOT / 'src/app.js').read_text(); cls = (ROOT / 'src/classroom.js').read_text()
+    for needle in ('Lock my forecast', 'Make your call', 'You predict,', 'Your call', 'tap Join a class', 'No call yet'):
+        assert needle not in app + cls, needle
+    assert "forecast: 'forecast'" not in app

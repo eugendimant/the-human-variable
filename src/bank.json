@@ -5624,7 +5624,7 @@
    "concept": "Civic honesty",
    "title": "Lost wallets, different contents",
    "scene": "Researchers gave ‘lost’ wallets to staff at banks, hotels, post offices and police stations. In the US, UK and Poland, the wallets held no money, US$13.45 or US$94.15.",
-   "question": "Rank the wallets. Put first the one whose owner staff contacted most often.",
+   "question": "Rank the wallets. Put first the one most often reported to its owner by the staff who found it.",
    "options": [
     "US$94.15 in cash",
     "No money",
@@ -6136,9 +6136,13 @@
     "max": 100,
     "tolerance": 5,
     "label": "Share privately supporting women working outside the home",
-    "unit": "%"
+    "unit": "%",
+    "also": {
+     "value": 63,
+     "label": "The men’s own guess, 63%"
+    }
    },
-   "answerTitle": "87% agreed, but guessed that only 63% of peers did",
+   "answerTitle": "87% of the men agreed. The men’s average guess was 63%",
    "explain": "87% of the men agreed that women should be allowed to work outside the home. On average they estimated that only 63% of the other men in their session agreed.",
    "implication": "To find out whether a change has support, survey private views anonymously and then share the true proportions with the group.",
    "boundary": "500 men aged 18 to 35 in Riyadh, in sessions of about 30. Beliefs concerned other men in the same session.",
@@ -6651,11 +6655,11 @@
     "min": 0,
     "max": 100,
     "tolerance": 4,
-    "label": "Drop in donations vs no visibility",
+    "label": "Drop in donations vs the group that saw no choices",
     "unit": "%"
    },
    "answerTitle": "Donations fell by about 20% against the group that saw no choices",
-   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones. The deck shows the same finding in points, the game’s money.",
+   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones.",
    "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light social-proximity cue slows the spread, as it did here.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.",
    "sources": [
@@ -6754,8 +6758,8 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "In a lab game, one player was given money and decided how much to send back. Researchers added a small fine for sending back too little, alone or with a message about what most others do or what most think is right. Avoiding the fine cost little in some sessions and a lot in others.",
-   "question": "Which combination made people send more money back?",
+   "scene": "In a lab game, an investor sent money to a second player, who chose how much to send back. A small fine for sending back too little came alone or with a message about what most others do or what most think is right. Avoiding it cost little in some sessions, a lot in others.",
+   "question": "Which of these made people send more money back?",
    "options": [
     "Fine plus “most others comply”, when avoiding the fine cost a lot",
     "Small fine alone",
@@ -7140,8 +7144,8 @@
    "options": [
     "Far more spread out, toward both ends",
     "Clustered at the safe middle option",
-    "Much as they did after a tight norm",
-    "Close to the average of what they saw"
+    "Spread out about as much as after a tight norm",
+    "Followed the larger of the two camps"
    ],
    "answer": 0,
    "answerTitle": "A polarised norm spread contributions towards both ends",
@@ -9997,7 +10001,7 @@
   {
    "id": "cambridge-emba-2027",
    "title": "Rules, messages and incentives",
-   "blurb": "Lost wallets, open dashboards, energy reports and late fines: when a rule, a message or an incentive changes what people do, and when it backfires.",
+   "blurb": "Lost wallets, peers’ choices and group norms: what rules, messages and incentives do to what people do.",
    "edition": "cambridge",
    "audience": "Executive MBA, Cambridge Judge Business School",
    "ids": [

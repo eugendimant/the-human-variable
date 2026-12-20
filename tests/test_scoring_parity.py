@@ -44,7 +44,9 @@ def test_answers_score_full():
             r = [t // len(best) if i in best else 0 for i in range(len(v))]
             res = scoring.score(c, r); assert abs(res['score'] - 1) < 1e-9, c['id']; continue
         if f == 'delegate': r = [t['answer'] for t in c['delegate']['tasks']]
-        res = scoring.score(c, r); assert res['score'] == 1 and res['correct'], c['id']
+        res = scoring.score(c, r)
+        if f == 'estimate': assert res['score'] >= 1 - 0.5 * c['estimate'].get('step', 1) / (2 * c['estimate']['tolerance']) - 1e-9 and res['correct'], c['id']   # one rule, no free half step: a target between slider positions scores a little under 100 at the nearest one
+        else: assert res['score'] == 1 and res['correct'], c['id']
         assert scoring.valid(c, r), c['id']
 
 def test_forecast_calibration_is_folded():
@@ -68,11 +70,29 @@ def test_estimate_credit_is_graded_by_distance():
     """Owner, 2026-11-13: an estimate inside the band must not score the same as an exact one. 1 at the study value, 0.5 at the band's edge, 0 at twice the band, in the page and on the server."""
     import subprocess, json as _j
     c = {'id': 'x', 'format': 'estimate', 'estimate': {'target': 13, 'min': 0, 'max': 40, 'tolerance': 3, 'step': 1}}
-    gaps = [0, 1, 2, 3.5, 4, 6.5, 9]   # half a slider step is free, so the band's edge scores 0.5 at 3.5 and zero comes at 6.5
+    gaps = [0, 1, 2, 3, 4, 6, 9]   # one rule: 100 at the study's value, 50 at the band's edge (3), 0 at twice the band (6)
     py = [scoring.score(c, 13 + g)['score'] for g in gaps]
     js = "const S=require('./src/scoring.js');const c=%s;console.log(JSON.stringify(%s.map(g=>S.score(c,13+g).score)))" % (_j.dumps(c), _j.dumps(gaps))
     node = _j.loads(subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
     assert all(abs(a - b) < 1e-9 for a, b in zip(py, node)), (py, node)
-    assert py[0] == 1 and abs(py[3] - 0.5) < 1e-9 and py[5] == 0 and py[6] == 0 and scoring.score(c, 13.4)['score'] == 1
-    assert py[0] > py[1] > py[2] > py[3] > py[4] > py[5], py          # every point closer earns more, inside the band too
+    assert py[0] == 1 and abs(py[3] - 0.5) < 1e-9 and py[5] == 0 and py[6] == 0 and abs(scoring.score(c, 14)['score'] - 5 / 6) < 1e-9
+    assert py[0] > py[1] > py[2] > py[3] > py[4] > py[5] - 1e-12, py          # every point closer earns more, inside the band too
     assert scoring.score(c, 15)['correct'] and not scoring.score(c, 17)['correct']   # the band still decides "matches the study"
+
+
+def test_printed_estimate_rule_is_the_rule_for_every_estimate_in_the_bank():
+    """Loop 5 (blocking): the sentence on the phone says 100 at the study's value, 50 at one tolerance away and 0 at two. The server and the page must give exactly that, with no free half step."""
+    import subprocess, json as _j
+    es = [c for c in BANK['challenges'] if c['format'] == 'estimate']
+    assert es
+    for c in es:
+        e = c['estimate']; t = e['tolerance']
+        for sign in (1, -1):
+            assert abs(scoring.score(c, e['target'])['score'] - 1) < 1e-9, c['id']
+            assert abs(scoring.score(c, e['target'] + sign * t)['score'] - 0.5) < 1e-9, c['id']
+            assert scoring.score(c, e['target'] + sign * 2 * t)['score'] == 0, c['id']
+            assert scoring.score(c, e['target'] + sign * (2 * t - 0.5))['score'] > 0, c['id']
+    cases = [[c, v] for c in es for v in (c['estimate']['target'], c['estimate']['target'] + c['estimate']['tolerance'], c['estimate']['target'] - 2 * c['estimate']['tolerance'] - 1)]
+    js = "const S=require('./src/scoring.js');const cs=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(JSON.stringify(cs.map(([c,v])=>S.score(c,v).score)))"
+    node = _j.loads(subprocess.run(['node', '-e', js], cwd=ROOT, input=_j.dumps(cases), capture_output=True, text=True, check=True).stdout)
+    assert all(abs(scoring.score(c, v)['score'] - n) < 1e-9 for (c, v), n in zip(cases, node))

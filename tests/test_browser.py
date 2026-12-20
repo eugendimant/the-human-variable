@@ -1084,7 +1084,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'l2'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
         code = inst.text_content('.join-code').strip(); key = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        assert ph.text_content('.score-rule').startswith('Eight decisions are scored. Two moral polls are not.')   # the join screen states what counts
+        assert ph.text_content('.score-rule').startswith('Eight decisions are scored out of 100 against the published result, and two moral polls are not scored.')   # the join screen states what counts
         toks = [S.join(code, f'P{i}')['token'] for i in range(6)]; rnd = random.Random(3)
         inst.locator('[data-act=projector]:visible').first.click()
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
@@ -1155,7 +1155,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000); assert ph.text_content('.score-rule').startswith('Eight decisions are scored. Two moral polls are not.')
+        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000); assert ph.text_content('.score-rule').startswith('Eight decisions are scored out of 100 against the published result, and two moral polls are not scored.')
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         others = [S.join(code, f'P{i}')['token'] for i in range(3)]
@@ -1191,7 +1191,99 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
         mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
         sb = S.state(code, admin=True)['scoreboard']; board = {p['number']: p['average'] for p in sb['top']}
         every = {p['number']: p for p in S._tally(code)[4].values()}; assert mine == S._average(every[num]), (mine, every[num])
-        assert 'Your most confident miss.' in ph.text_content('.room-wait') and '% sure. The study found' in ph.text_content('.room-wait')
+        assert 'Your biggest miss:' in ph.text_content('.room-wait') and 'You said' in ph.text_content('.room-wait') and 'The study found' in ph.text_content('.room-wait')
         if num in board: assert board[num] == mine
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
+
+
+def test_loop5_room_screens(browser, tmp_path):
+    """Loop 5 on real screens: one word for answering, the printed estimate rule equals the score under it, polls say 'Not scored', the join rule is two
+    sentences with the slider explained, no pre-answer instruction on a revealed claim, 'Matched' defined once, D4 draws the men's own guess, and the
+    phone names the person's biggest miss from their own lowest score."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l5.sqlite3'); app.LIMIT = app.Limiter(); S = app.STORE
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    banned = re.compile(r'forecast|predict|your call|make your call|\btap\b', re.I)
+    # the wording of the screens themselves: what a study's own text says (economists predicted, a forecasting pool) is content, not the act of answering
+    chrome = lambda pg, sels: ' '.join(pg.eval_on_selector_all(sels, "es=>es.map(e=>{const c=e.cloneNode(true); c.querySelectorAll('.proj-hide').forEach(x=>x.remove()); return c.textContent})"))
+    PH, PJ = '.actionbar, .room-wait, .fc-ask, .hint, .focus-top, .verdict, .score-how, .room-mine', '.join-banner, .stage-meta, .fc-ask, .count-row, .next-row, .rv-head, .rv-def, .rp-cap, .stage-h:not(.claim-h)'
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000)
+        rule = ph.text_content('.score-rule')
+        assert rule.count('. ') == 1 and '50% is a coin flip, 100% is certain' in rule and 'part marks' not in rule, rule
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+        inst.reload(); inst.wait_for_selector('.stage-h')
+        assert 'click Join a class' in inst.inner_text('body') and 'wallets' in inst.inner_text('body').lower() and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open the link')[0], re.I), inst.inner_text('.panel.card')[:400]
+        assert not banned.search(chrome(inst, PJ)), chrome(inst, PJ)
+        assert 'reported to its owner by the staff who found it' not in inst.inner_text('body')
+        others = [S.join(code, f'P{i}')['token'] for i in range(8)]
+        shown = {}
+        for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+            c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
+            ph.wait_for_selector('#lock-btn', timeout=10000)
+            if cid == 'civic-wallet-rank': assert 'Put first the one most often reported to its owner by the staff who found it.' in ph.text_content('.q')
+            if f == 'poll': assert 'Not scored' in ph.text_content('.actionbar .kicker')
+            if f == 'poll':
+                inst.reload(); inst.wait_for_selector('.stage-h'); assert 'Not scored.' in inst.text_content('.stage-meta')
+            if f == 'multi': inst.reload(); inst.wait_for_selector('.stage-h'); assert 'Choose two.' in inst.inner_text('.panel.card')
+            if f == 'choice' or f == 'causal': ph.click(f'[data-choice="{c["answer"]}"]')
+            elif f == 'poll': ph.keyboard.press('1')
+            elif f == 'multi':
+                for i in c['multiAnswers']: ph.click(f'[data-choice="{i}"]')
+            elif f == 'estimate':
+                v = {'dimant-proximity-estimate': 24, 'misperceived-norms-support': 0}[cid]
+                ph.eval_on_selector('#est', "(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", v)
+            elif f == 'forecast': ph.keyboard.press('1' if c['forecast']['truth'] else '2'); ph.eval_on_selector('#fc', "e=>{e.value=e.max;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            elif f == 'rank': ph.click('[data-rank="0"][data-dir="1"]')
+            assert not banned.search(chrome(ph, PH)), (cid, chrome(ph, PH))
+            ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(300)
+            for t in others:
+                a = 0 if f in ('choice', 'poll') else 90 if f == 'forecast' else list(c['rankAnswer']) if f == 'rank' else list(c['multiAnswers']) if f == 'multi' else c['estimate']['target']
+                S.submit(code, t, a)
+            S.control(code, key, 'reveal')
+            if cid != 'mm-class-dilemma-poll': ph.wait_for_selector('#r-h', timeout=15000)
+            if f == 'estimate':
+                t = c['estimate']['tolerance']; u = ' percentage points'
+                how = ph.text_content('.score-how'); verdict = ph.text_content('.verdict')
+                assert f'100 at the study’s value, 50 at {t}{u} away and 0 at {2 * t} or more' in how, how
+                want = {'dimant-proximity-estimate': 50, 'misperceived-norms-support': 0}[cid]   # 24 against 20 is one tolerance away, 0 against 87 is far beyond two
+                assert f'Score {want} out of 100' in verdict, verdict
+            if f != 'poll':
+                inst.reload(); inst.wait_for_selector('.rv'); body = inst.inner_text('.rv')
+                assert 'Choose true or false' not in inst.inner_text('.panel.card') and not banned.search(chrome(inst, PJ)), (cid, chrome(inst, PJ))
+                if f in ('forecast', 'choice', 'causal', 'multi', 'estimate'): assert inst.inner_text('.rv').count('Matched =') == 1 and 'Matched the evidence' not in body, (cid, body[:300])
+            if cid == 'misperceived-norms-support':
+                assert inst.locator('.dot-strip .ds-also').count() == 1 and 'The men’s own guess, 63%' in inst.text_content('.dot-strip .ds-alsol')
+                inst.screenshot(path=str(tmp_path / 'd4.png'))
+        S.control(code, key, 'results'); ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(500)
+        mine = ph.text_content('.room-wait')
+        assert 'Your biggest miss: Private views in Riyadh. You said 0%. The study found 87%.' in re.sub(r'\s+', ' ', mine), mine
+        assert ph.evaluate("document.querySelector('.miss-line').compareDocumentPosition(document.querySelector('.room-mine')) & Node.DOCUMENT_POSITION_FOLLOWING")   # the line sits above the list
+        assert not inst.errors, inst.errors
+    finally: srv.shutdown()
+
+
+def test_last_line_of_a_block_is_never_one_or_two_words(browser):
+    """Loop 5: tieEnds keeps the last three words together, and stranded() flags a line of two words or fewer."""
+    pg = page(browser, 1280, 720); pg.goto(URL); pg.wait_for_selector('body')
+    res = pg.evaluate("""() => {
+      const words = 'The paper reports that donations in the group that saw its peers choices were about twenty per cent lower than in the group that saw no choices and bad examples were copied far more than good ones'.split(' ');
+      const bad = [];
+      for (let w = 300; w <= 760; w += 7) for (const n of [9, 14, 21, 30]) {
+        const d = document.createElement('p'); d.style.cssText = 'width:' + w + 'px;font:20px sans-serif;margin:0;position:absolute;left:0;top:0'; d.textContent = words.slice(0, n).join(' '); const wrap = document.createElement('div'); wrap.appendChild(d); document.body.appendChild(wrap);
+        tieEnds(wrap); const r = document.createRange(), lines = []; let top = null; const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let t;
+        while ((t = tw.nextNode())) for (const m of t.textContent.matchAll(/\\S+/g)) { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); const y = Math.round(r.getBoundingClientRect().top / 4); if (y !== top) { lines.push(0); top = y } lines[lines.length - 1]++ }
+        if (lines.length > 1 && lines[lines.length - 1] <= 2) bad.push([w, n, lines]);
+        wrap.remove();
+      }
+      const probe = document.createElement('p'); probe.style.cssText = 'width:200px;font:20px sans-serif;position:absolute'; probe.innerHTML = 'alpha beta gamma delta epsilon zeta<br>eta theta'; document.body.appendChild(probe);
+      const flags = stranded(probe); probe.remove();
+      return { bad, flags };
+    }""")
+    assert not res['bad'], res['bad'][:5]
+    assert res['flags'] is True   # a line of two words after a break is flagged
