@@ -633,7 +633,7 @@ p,li,dd{text-wrap:pretty}
 .score-unit{font-size:17px;font-weight:700;line-height:1.25;color:var(--ink-2);margin-bottom:16px}
 .plate .rc-head{color:#c9d2e6}
 @media (max-width:560px){.meter-read{flex-direction:column;align-items:flex-start;gap:4px}}
-.room-id{margin:10px 0 0;font-weight:650;color:var(--ink-2)}.locked-echo{margin:14px 0 0;font-size:18px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.room-id{margin:10px 0 0;font-weight:650;color:var(--ink-2)}.locked-echo{margin:14px 0 0;text-wrap:balance;font-size:18px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
 
 /* Paths: the featured path as the one dark surface, the rest as an index with rules between entries (one block, no overrides) */
 .paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px;row-gap:0}

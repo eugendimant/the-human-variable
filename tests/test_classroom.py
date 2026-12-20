@@ -316,12 +316,26 @@ def test_a_room_that_each_moved_one_arrow_has_no_consensus_on_the_wallets():
     r = cl.popular(rank, [list(far)] * 3 + lazy)   # a real move still counts, and the lazy ones do not dilute what it says about the people who moved
     assert r['popular'] and r['popular']['text'] == rank['options'][far[0]]
 
-def test_the_lazy_swap_is_left_out_of_the_reveal_averages_too(store):
-    rank = cl.CHALLENGES['civic-wallet-rank']; start = cl.rank_start(rank); lazy = next(_one_swaps(start))
+def test_the_reveal_average_counts_every_answer_and_says_how_many_moved(store):
+    """Loop 10: the header counts N answers, so the average place counts the same N. Lazy answers are counted apart, never dropped silently."""
+    rank = cl.CHALLENGES['civic-wallet-rank']; start = cl.rank_start(rank); lazy = next(_one_swaps(start)); far = list(rank['rankAnswer'])
+    assert not cl.rank_is_lazy(far, start)
     s = store.create('x', ''); code, key = s['code'], s['secret']
     toks = [store.join(code)['token'] for _ in range(3)]; store.control(code, key, 'open', rank['id'])
     for t in toks: store.submit(code, t, lazy)
-    assert store.aggregate(code, rank['id'])['meanPosition'] == [None, None, None]   # nobody has given a view yet
+    a = store.aggregate(code, rank['id'])
+    assert a['n'] == 3 and a['nMoved'] == 0 and a['meanPosition'] == [round(sum(o.index(i) + 1 for o in [lazy] * 3) / 3, 2) for i in range(3)]   # all answers, so no row is empty beside "3 answers"
+    s2 = store.create('y', ''); c2, k2 = s2['code'], s2['secret']; t2 = [store.join(c2)['token'] for _ in range(3)]; store.control(c2, k2, 'open', rank['id'])
+    for t, o in zip(t2, (far, lazy, lazy)): store.submit(c2, t, o)
+    a = store.aggregate(c2, rank['id']); assert a['n'] == 3 and a['nMoved'] == 1
+    want = [round(sum(o.index(i) + 1 for o in [far, lazy, lazy]) / 3, 2) for i in range(3)]; assert a['meanPosition'] == want
+
+def test_no_rank_reveal_names_the_rooms_first_place():
+    """Loop 10 (GOALS): the reveal never says what the room put first, on the phone, the laptop or the projector."""
+    for f in ('src/app.js', 'src/classroom.js'):
+        src = __import__('pathlib').Path(__file__).resolve().parents[1].joinpath(f).read_text(encoding='utf-8')
+        assert 'The room put <strong>' not in src and 'function firstLine' not in src, f
+        assert 'function movedLine' in src, f
 
 def test_a_ranking_never_opens_on_a_hint_nor_one_swap_from_full_marks():
     """Loop 9: the projected list in the start order must not be ascending or descending in the measured value, and the one move the lock demands cannot give 100."""

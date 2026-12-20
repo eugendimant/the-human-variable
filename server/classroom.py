@@ -413,10 +413,11 @@ class Store:
             out.update({'points': sorted([v, k] for v, k in pts.items()), 'hist': hist, 'lo': lo, 'hi': hi, 'median': statistics.median(ans) if ans else None, 'mean': round(statistics.mean(ans), 1) if ans else None})
         elif f == 'rank':
             k = len(c['options']); pos = [0.0] * k
-            st0 = rank_start(c); moved = [a for a in ans if not rank_is_lazy(a, st0)]   # the starting order and its one-swap neighbours are not a view (loop 9)
-            for a in moved:
+            st0 = rank_start(c)   # the average counts every answer, so it matches the header; the lazy ones are counted apart and said so on the reveal (loop 10)
+            for a in ans:
                 for p, item in enumerate(a): pos[item] += p + 1
-            out['meanPosition'] = [round(p / len(moved), 2) if moved else None for p in pos]
+            out['meanPosition'] = [round(p / len(ans), 2) if ans else None for p in pos]
+            out['nMoved'] = sum(1 for a in ans if not rank_is_lazy(a, st0))
         elif f == 'allocate':
             k = len(c['options']); out['meanShare'] = [round(sum(a[i] for a in ans) / n, 1) if n else None for i in range(k)]
         elif f == 'delegate':
