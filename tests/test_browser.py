@@ -926,7 +926,7 @@ def test_class_edition_shows_only_the_session(browser, tmp_path):
 
 def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
     """Council round 2: Space or Enter performs the one primary action (Next, then Reveal, then Next); a refresh keeps the projected
-    view; the laptop states how each decision is scored, out of 100, and the rank reveal names the room's first and the study's first."""
+    view; the laptop states how each decision is scored, out of 100, and the rank reveal says how many answers moved more than one pair and never names the room's first."""
     from server import app, classroom as cl
     app.STORE = cl.Store(tmp_path / 'keys.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -943,14 +943,15 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         inst.evaluate('document.activeElement && document.activeElement.blur()')
         inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[0]]['question'])
         ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, cl.CHALLENGES[seq[0]]); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
-        assert app.STORE.aggregate(code, seq[0])['meanPosition'] == [None, None, None]   # loop 9: one arrow press on the opening order is no view, so the room has no first place yet
+        agg = app.STORE.aggregate(code, seq[0]); assert agg['nMoved'] == 0 and all(v is not None for v in agg['meanPosition'])   # loop 10: the average counts every answer, and the count of answers that moved more than one pair is kept apart
         app.STORE.submit(code, app.STORE.join(code)['token'], list(cl.CHALLENGES[seq[0]]['rankAnswer']))   # a laptop that really ordered the wallets
         inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.rv')
-        first = inst.text_content('.rp-first'); assert 'The study found US$94.15 in cash first.' in first and first.startswith('The room put ')
+        first = inst.text_content('.rp-first'); assert first.strip() == '1 of 2 answers moved more than one neighbouring pair from the starting order.', first
+        assert 'The room put' not in inst.inner_text('.rv-col') and 'none yet' not in inst.inner_text('.rv-col')   # loop 10: the reveal never names what the room put first, and no row reads none yet beside answers
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
-        assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and '1 is first' in ph.text_content('.panel.gap')
+        assert ph.text_content('.rp-first').strip() == '1 of 2 answers moved more than one neighbouring pair from the starting order.' and '1 is first' in ph.text_content('.panel.gap') and 'The room put' not in ph.text_content('.panel.gap')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
@@ -1109,6 +1110,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
             if cid == 'mm-class-dilemma-ai-poll':
                 assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
+                rvt = inst.text_content('.rv'); assert 'The brakes fail, with advice' in rvt and 'The message: “Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the poll's title and the message the room saw stay on the reveal
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
         txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
@@ -1407,5 +1409,33 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         n2 = json.loads(again.evaluate("localStorage.getItem('room-last')"))['number']
         again.goto(base + f'/?room={code}&edition=cambridge'); again.wait_for_selector('.focus-card, .room-wait'); assert num(again) == str(n2)   # quiet for a minute: the same participant comes back
         assert not inst.errors and not again.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
+    finally:
+        srv.shutdown()
+
+
+def test_m2_reveal_names_message_and_cancelling_changes_and_fits_the_projector(browser, tmp_path):
+    """Loop 10: one person moves each way, so the bars read 2/2 and 1/1 under '2 of 3 changed'. The reveal says why, shows the message and the poll's title,
+    and still fits 1280x720 without scrolling. The plain address offers Join a class without opening the menu."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'm2.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        plain = page(browser, 390, 844); plain.goto(base + '/'); plain.wait_for_selector('.hero-actions')
+        assert plain.is_visible('.hero-actions [data-act="join"]') and plain.inner_text('.hero-actions [data-act="join"]') == 'Join a class'
+        s = S.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; m1, m2 = 'mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll'
+        toks = [S.join(code)['token'] for _ in range(3)]
+        S.control(code, key, 'open', m1)
+        for t, a in zip(toks, (0, 0, 1)): S.submit(code, t, a)
+        S.control(code, key, 'close'); S.control(code, key, 'open', m2)
+        for t, a in zip(toks, (0, 1, 0)): S.submit(code, t, a)   # the second person moves one way, the third the other
+        S.control(code, key, 'close'); S.control(code, key, 'reveal')
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom#launch=' + __import__('base64').urlsafe_b64encode(json.dumps({'code': code, 'secret': key, 'title': 'x'}).encode()).decode().rstrip('='))
+        inst.wait_for_selector('.join-code'); inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
+        t = inst.text_content('.rv')
+        assert 'The brakes fail, with advice' in t and 'The message: “Across the world' in t and '2 of 3 who answered both changed their answer' in t, t
+        assert 'Changes in both directions cancel in the totals' in t
+        assert not inst.evaluate('document.documentElement.scrollHeight > innerHeight + 1') and not inst.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
+        assert not inst.errors and not plain.errors, (inst.errors, plain.errors)
     finally:
         srv.shutdown()

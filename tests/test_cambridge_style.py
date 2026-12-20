@@ -100,3 +100,32 @@ def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     assert c['options'][0] == 'Fine plus “most others comply”, high stakes' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain'] and '36.5' in c['explain'] and '22.2' in c['explain']   # every number kept
+
+
+# Loop 10: reveal wording that the council could not support, and the room screens' plain labels
+def test_d3_reveal_keeps_to_the_papers_own_comparison():
+    c = C['dimant-proximity-estimate']; t = c['explain'] + ' ' + c['implication']
+    assert 'copied far more' not in t and 'spread faster' not in t
+    assert 'significantly larger than the effect of seeing compliance' in c['explain'] and 'can pull harder' in c['implication']
+
+
+def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
+    c = C['bz08']
+    assert c['answerTitle'] == 'Day-care centre 1: 7.25 late parents a week, 12.5 under the fine, 15.25 after it ended'
+    assert 'happy' not in c['implication'] and 'happy' not in c['explain']
+
+
+def test_d1_reveal_keeps_three_countries_and_forty_countries_apart():
+    e = C['civic-wallet-rank']['explain']
+    assert e.startswith('In the US, UK and Poland pooled') and 'In all 40 countries' in e and e.count('US$13.45') == 2
+
+
+def test_room_screens_use_plain_labels_loop_10():
+    cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8'); ap = (ROOT / 'src/app.js').read_text(encoding='utf-8')
+    assert 'Students join on their phones' not in cr and 'Participants join on a laptop or phone with a code.' in cr
+    assert 'scored decisions revealed' in cr and 'sq.q.length} revealed' not in cr   # "of 8" counts the scored decisions, the polls are counted apart
+    assert 'A match is the study’s answer, its order for a ranking, or a figure inside the range shown.' in cr
+    assert 'data-act="join">Join a class</button>' in ap and ">${st.fcTouched ? sure + '%' : '?'}<" not in ap
+    for src in (cr, ap):
+        assert 'Changes in both directions cancel in the totals' in src
+    assert not re.search(r"join\('; '\)", cr + ap), 'a visible list joined with semicolons'

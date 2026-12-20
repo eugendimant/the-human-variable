@@ -5252,9 +5252,9 @@
     "claim": "Late collections rose after the fine began and were still higher after it was removed.",
     "truth": true
    },
-   "answerTitle": "Day-care centre 1: 7.25, then 12.5 under the fine, then 15.25 after",
+   "answerTitle": "Day-care centre 1: 7.25 late parents a week, 12.5 under the fine, 15.25 after it ended",
    "explain": "In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.",
-   "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people are happy to pay.",
+   "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
    "sources": [
     "gneezy00"
@@ -5642,7 +5642,7 @@
     "61%"
    ],
    "answerTitle": "The more cash in a wallet, the more often it was reported",
-   "explain": "The share of wallets reported to the owner rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. Across the 40 countries studied, money in the wallet raised reporting from 40% to 51%.",
+   "explain": "In the US, UK and Poland pooled, the share of wallets reported to the owner rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. In all 40 countries, money raised reporting from 40% with no money to 51% with US$13.45.",
    "implication": "When designing controls, make the owner and what is at stake visible. Wallets that held more money were reported to the owner more often.",
    "boundary": "Wallets handed to counter staff at banks, hotels, post offices, cultural venues and public offices in 355 cities across 40 countries.",
    "sources": [
@@ -6659,8 +6659,8 @@
     "unit": "%"
    },
    "answerTitle": "Donations fell by about 20% against the group that saw no choices",
-   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones.",
-   "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light social-proximity cue slows the spread, as it did here.",
+   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that the effect of seeing violations was significantly larger than the effect of seeing compliance.",
+   "implication": "If you publish how peers behave, examples of rule-breaking can pull harder than examples of compliance. Test whether a light social-proximity cue softens it, as it did here.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.",
    "sources": [
     "prox22"

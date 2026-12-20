@@ -49,13 +49,22 @@ def open_console(url: str) -> None:
 
 
 def build_id() -> str:
-    """The short git hash of this folder when it is a git checkout, otherwise the number in VERSION, so the day-before check can tell the copies apart."""
+    """"<number in VERSION> <short commit hash>", so the day-before check can tell the copies apart. The hash comes from git when this folder is
+    a checkout. In a zip it comes from the BUILD file, which git fills with the commit hash when GitHub or `git archive` makes the zip
+    (the `$Format:%h$` line, see .gitattributes). A copy where neither works prints the number alone."""
+    try: version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip() or 'unknown'
+    except OSError: version = 'unknown'
+    short = None
     try:
         out = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True, timeout=5)
-        if out.returncode == 0 and re.fullmatch(r'[0-9a-f]{4,40}', out.stdout.strip()): return out.stdout.strip()
+        if out.returncode == 0 and re.fullmatch(r'[0-9a-f]{4,40}', out.stdout.strip()): short = out.stdout.strip()
     except (OSError, subprocess.SubprocessError): pass
-    try: return (ROOT / 'VERSION').read_text(encoding='utf-8').strip() or 'unknown'
-    except OSError: return 'unknown'
+    if short is None:
+        try:
+            text = (ROOT / 'BUILD').read_text(encoding='utf-8').strip()
+            if re.fullmatch(r'[0-9a-f]{4,40}', text): short = text
+        except OSError: pass
+    return f'{version} {short}' if short else version
 
 
 def free_port(start: int = 8502) -> int:
