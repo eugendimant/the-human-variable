@@ -126,7 +126,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
     elif f == 'rank':
         top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
         start = rank_start(c)
-        k, m = tally(a[0] for a in answers if a and a != start)   # only orders somebody moved count as a pick (loop 8)
+        k, m = tally(a[0] for a in answers if a and not rank_is_lazy(a, start))   # only orders somebody really changed count as a pick: not the start order, and not one adjacent swap of it, which is the least the lock demands (loop 9)
         if k is not None:
             out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
             if k not in top and k != rank_start(c)[0]: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, _q(o[k])], [0, ' first. The study ranked '], [1, ' or '.join(_q(o[i]) for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
@@ -413,7 +413,7 @@ class Store:
             out.update({'points': sorted([v, k] for v, k in pts.items()), 'hist': hist, 'lo': lo, 'hi': hi, 'median': statistics.median(ans) if ans else None, 'mean': round(statistics.mean(ans), 1) if ans else None})
         elif f == 'rank':
             k = len(c['options']); pos = [0.0] * k
-            moved = [a for a in ans if a != rank_start(c)]   # the unmoved starting order is not a view
+            st0 = rank_start(c); moved = [a for a in ans if not rank_is_lazy(a, st0)]   # the starting order and its one-swap neighbours are not a view (loop 9)
             for a in moved:
                 for p, item in enumerate(a): pos[item] += p + 1
             out['meanPosition'] = [round(p / len(moved), 2) if moved else None for p in pos]
@@ -486,13 +486,30 @@ def public_challenge(c: dict) -> dict:
     if c['format'] == 'rank': out['nRank'] = len(c['rankAnswer']); out['rankStart'] = rank_start(c)
     return out
 
+def rank_is_lazy(a, start) -> bool:
+    """True for the opening order and for any order one adjacent swap away from it. The lock needs one move, so a room of
+    people who press one arrow each would otherwise look like a consensus (loop 9)."""
+    if not isinstance(a, list) or len(a) != len(start): return False
+    if a == start: return True
+    diff = [i for i in range(len(a)) if a[i] != start[i]]
+    return len(diff) == 2 and diff[1] == diff[0] + 1 and a[diff[0]] == start[diff[1]] and a[diff[1]] == start[diff[0]]
+
 def rank_start(c: dict) -> list:
     """The order a ranking opens on, on every phone and on the projector list: fixed per decision and never the study's order,
     so locking without touching anything cannot score full marks and the projected list never shows the answer.
-    Only the exact answer is excluded, so the start order says nothing else about it. Every phone opens on this order, so a room that keeps its first
-    item has not made a pick: popular() never reports that first item as the room's consensus miss."""
-    rnd = random.Random('rank-start:' + c['id']); n = len(c['rankAnswer'])
-    for _ in range(200):
-        o = list(range(n)); rnd.shuffle(o)
-        if scoring.score(c, o)['score'] < 1: return o
+    It is also never the exact reverse of the study (a list in rising or falling order of the measured value is a hint)
+    and never one adjacent swap away from the study's order (the one move the lock demands could not score full marks).
+    Every phone opens on this order, so a room that keeps its first item, or swaps one neighbouring pair, has not made a pick:
+    popular() never reports that as the room's consensus miss (loop 9)."""
+    n = len(c['rankAnswer'])
+    def swaps(o):
+        for i in range(len(o) - 1):
+            x = list(o); x[i], x[i + 1] = x[i + 1], x[i]; yield x
+    def plain(o): return scoring.score(c, o)['score'] < 1
+    def strict(o): return 0 < scoring.score(c, o)['score'] < 1 and all(plain(x) for x in swaps(o))
+    for ok in (strict, plain):
+        r = random.Random('rank-start:' + c['id'])
+        for _ in range(200):
+            o = list(range(n)); r.shuffle(o)
+            if ok(o): return o
     return list(reversed(c['rankAnswer']))

@@ -382,11 +382,11 @@
  },
  "dimant-deviant-choice": {
   "keyed": [
-   "Fine plus “most think it’s right”, when avoiding the fine cost little"
+   "Fine plus “most think it’s right”, low stakes"
   ],
   "options": [
-   "Fine plus “most others comply”, when avoiding the fine cost a lot",
-   "Fine plus “most think it’s right”, when avoiding the fine cost little",
+   "Fine plus “most others comply”, high stakes",
+   "Fine plus “most think it’s right”, low stakes",
    "Norm message alone",
    "Small fine alone"
   ]

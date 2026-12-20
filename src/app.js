@@ -232,7 +232,7 @@ function editionHome() {   // the class's own front page: the session's title, w
   return `<section class="section wrap ed-home" aria-labelledby="ed-h"><h1 id="ed-h">${esc(p.title)}</h1><p class="hero-lede">${esc(p.blurb)}</p>
     <form data-form="join" class="ed-join"><label for="join-code">Session code, from the screen at the front</label><input id="join-code" class="ed-field ed-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPM">
     <label for="join-name">Your name on the room’s results, optional</label><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional">
-    <button class="btn btn-solid btn-lg">Join the live class</button></form>
+    <button class="btn btn-solid btn-lg">Join a class</button></form>
     <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}There are ${NUMWORD[n] || n} decisions, each from a published study${polls ? `, and ${NUMWORD[polls] || polls} class ${polls === 1 ? 'poll' : 'polls'} with no right answer` : ''}. You answer each one, the room’s answers appear next to the evidence, and the session closes with the room’s results.</p><p class="ed-note">${esc(scoreRule())}</p></section>`;
 }
 function customRound() {
@@ -256,7 +256,7 @@ function instrument(c) {
   if (c.format === 'forecast') {
     const tf = st.tf, sure = st.fcSure;   // the stored answer stays a probability: sure% if True, 100 - sure% if False
     return `<div class="opts tf" role="group" aria-label="True or false">${[[1, 'True'], [0, 'False']].map(([v, l], k) => `<button class="opt" data-tf="${v}" aria-pressed="${tf === v}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${k + 1}</span><span>${l}</span><span class="mark"></span></button>`).join('')}</div>
-      <div class="conf-row"><label for="fc">How sure are you?</label><input type="range" id="fc" min="50" max="100" step="5" value="${sure}" aria-valuetext="${st.fcTouched ? sure + ' percent sure' : 'not chosen yet'}" class="${st.fcTouched ? '' : 'untouched'}" style="--fill:${st.fcTouched ? (sure - 50) * 2 : 0}%" ${rev ? 'disabled' : ''}><output id="fc-read" class="num ${st.fcTouched ? '' : 'empty'}" for="fc">${st.fcTouched ? sure + '%' : '?'}</output></div>
+      <div class="conf-row"><label for="fc">How sure are you?</label><input type="range" id="fc" min="50" max="100" step="5" value="${sure}" aria-valuetext="${st.fcTouched ? sure + ' per cent sure' : 'not chosen yet'}" class="${st.fcTouched ? '' : 'untouched'}" style="--fill:${st.fcTouched ? (sure - 50) * 2 : 0}%" ${rev ? 'disabled' : ''}><output id="fc-read" class="num ${st.fcTouched ? '' : 'empty'}" for="fc">${st.fcTouched ? sure + '%' : '?'}</output></div>
       <div class="axis fc-axis"><span>50%: a coin flip</span><span>100%: certain</span></div>`;
   }
   if (c.format === 'rank') {
@@ -438,10 +438,11 @@ function play() {
       </div><div class="a-col">${instrument(c)}</div></article>
       <div class="actionbar"><div class="actionbar-in"><span class="kicker">${lockHint(c)}</span><button class="btn btn-you btn-lg" data-act="lock" id="lock-btn" ${ready ? '' : 'disabled'}>Lock my ${verb}</button></div></div></section>`;
   }
-  const tabs = [['questions', 'Questions'], ['note', 'Your note']];   // Scope moved into the study card and Source is the card's Published link (round 1 cut, 2026-11-16)
-  const tab = st.tab === 'note' ? 'note' : 'questions';
+  const tabs = st.room ? [['questions', 'Questions']] : [['questions', 'Questions'], ['note', 'Your note']];   // in a live class the note tab and the tutor chips are off: the gaps between decisions are short and the instructor is speaking (loop 9)
+     // Scope moved into the study card and Source is the card's Published link (round 1 cut, 2026-11-16)
+  const tab = st.tab === 'note' && !st.room ? 'note' : 'questions';
   const src = SOURCE[c.sources[0]], [stLabel, stCls] = srcStatus(src);
-  const panel = tab === 'questions' ? `<div class="follow">${c.follow.map(f => `<details><summary><span>${esc(f.q)}</span></summary><p>${esc(f.a)}</p></details>`).join('')}</div>${tutorPanel(c)}`
+  const panel = tab === 'questions' ? `<div class="follow">${c.follow.map(f => `<details><summary><span>${esc(f.q)}</span></summary><p>${esc(f.a)}</p></details>`).join('')}</div>${st.room ? '' : tutorPanel(c)}`
     : `<div class="note-box"><label for="note">Which decision in your work would you revisit, and what would you measure first?</label><textarea id="note" maxlength="480">${esc(notes[c.id] || '')}</textarea><button class="btn btn-quiet" data-act="save-note">Save on this device</button></div>`;
   const nextLabel = st.i >= st.deck.length - 1 ? 'See how you did' : c.case && c.case.step < c.case.of ? 'Next step' : 'Next decision';
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
@@ -452,7 +453,7 @@ function play() {
       <p class="reveal-body">${esc(c.explain)}</p>
       <p class="action-note"><strong>For a manager:</strong> ${esc(c.implication)}</p>
       <div class="rev-meta">${studyCard(c)}${rec.missed || shortFig(c) || st.room || EDITION ? '' : themeStrip(c, rec)}</div>
-      <div class="deep"><div class="tabs" role="tablist" aria-label="Go deeper">${tabs.map(([k, l]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" aria-controls="tabpanel" data-tab="${k}" tabindex="${tab === k ? 0 : -1}">${l}</button>`).join('')}</div><div class="tabpanel" id="tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${panel}</div></div>
+      <div class="deep">${st.room ? '' : `<div class="tabs" role="tablist" aria-label="Go deeper">${tabs.map(([k, l]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" aria-controls="tabpanel" data-tab="${k}" tabindex="${tab === k ? 0 : -1}">${l}</button>`).join('')}</div>`}<div class="tabpanel" id="tabpanel"${st.room ? '' : ` role="tabpanel" aria-labelledby="tab-${tab}"`}>${panel}</div></div>
     </article>
     ${st.room ? `<p class="room-next" role="status">Room ${esc(st.room.code)}. Your instructor opens the next decision.</p>` : `<div class="actionbar"><div class="actionbar-in"><span class="kicker">${st.session.filter(r => r.correct).length} of ${st.session.length} matched the study, average score ${st.session.length ? mn(pct(st.session.reduce((a, r) => a + r.score, 0) / st.session.length)) : 0}</span><button class="btn btn-solid btn-lg" data-act="next" id="next-btn">${nextLabel}</button></div></div>`}</section>`;   // a live class has no button in the bar, so its line sits in the page and never covers the class picture (Cambridge build, item 3)
 }
@@ -498,7 +499,7 @@ function curated(q, c) {
   let late = null;
   if (gm && (gm[3] || gm[1] !== 'the ' || new RegExp('^(?:' + (TR.glossaryThe || '(?!)') + ')$').test(gm[2]))) { const gd = (TR.glossary || []).find(([rx]) => new RegExp('^(?:' + rx + ')$').test(gm[2])); if (gd && !(new RegExp('^(?:' + (TR.glossaryThe || '(?!)') + ')$').test(gm[2]) && (c.follow || []).some(f => gm[2].split(' ').every(w => f.q.toLowerCase().includes(w.slice(0, 6)))))) return { text: gd[1], cites: [] }; if (gd) late = gd[1] }
   if (/\b(ethic\w*|unethical|moral\w*|fair to|unfair\w*|allowed|legal(?!\s+(team|department|counsel|staff|work))\w*)\b|\bis (it|this|that) (really )?(fair|right|wrong|ok|okay)\b/.test(ql)) { const jq = f => { const ft = new Set(trTokens(f.q)); return [...ft].filter(w => qt.has(w)).length / Math.max(1, new Set([...ft, ...qt]).size) }; const fe = fol.find(f => /\b(ethic\w*|unethical|moral\w*|fair|unfair\w*|allowed|legal\w*)\b/i.test(f.q) && jq(f) >= 0.3); if (fe) return { text: fe.a, cites: cs(c) } }
-  if (/\b(ethic\w*|unethical|moral\w*|fair to|unfair\w*|allowed|legal(?!\s+(team|department|counsel|staff|work))\w*)\b|\bis (it|this|that) (really )?(fair|right|wrong|ok|okay)\b/.test(ql)) return { text: `The study measures what happened, not what is right. That call is yours. What it covers: ${c.boundary}\n\nWhat a manager can do with it: ${c.implication}`, cites: cs(c) };
+  if (/\b(ethic\w*|unethical|moral\w*|fair to|unfair\w*|allowed|legal(?!\s+(team|department|counsel|staff|work))\w*)\b|\bis (it|this|that) (really )?(fair|right|wrong|ok|okay)\b/.test(ql)) return { text: `The study records what happened. What is right is your call. What it covers: ${c.boundary}\n\nWhat a manager can do with it: ${c.implication}`, cites: cs(c) };
   if (isOpen(ql)) fol = fol.filter(f => !/^(Yes|No)\b/.test(f.a));
   const jac = f => { const ft = new Set(trTokens(f.q)); const inter = [...ft].filter(w => qt.has(w)).length; return inter / Math.max(1, new Set([...ft, ...qt]).size) };
   const near = fol.slice().sort((a, b) => jac(b) - jac(a))[0]; const ynSkip = new Set(trTokens(TR.filler.join(' '))); const yn = f => stripYN(f.a);   /* only the stored question, word for word, keeps its Yes or No: "did it last?" is not "did it fade?" (review 41, m1) */ if (near && jac(near) >= 0.6) return { text: yn(near), cites: cs(c) };
@@ -546,7 +547,7 @@ function curated(q, c) {
     if (name === 'catch') { const fd = fol.find(f => /\b(downside|backfire|risk|cost|worse|harm|limit|fail)/i.test(f.q + ' ' + f.a)); return { text: `What the study covers: ${c.boundary}${fd ? '\n\n' + fd.a : ''}\n\nThe finding itself: ${c.explain}`, cites: cs(c) } }
     if (name === 'summary') return { text: `${c.answerTitle}. ${c.explain}\n\nWhat a manager does with it: ${c.implication}`, cites: cs(c) };
     if (name === 'duration') { const fl = fol.find(f => /\b(long|last|later|weeks?|months?|years?|fade|persist|after)\b/i.test(f.q + ' ' + f.a)); const fy = (c.follow || []).find(f => /\b(last|long|persist\w*|fade\w*)\b/i.test(f.q)); if (!fl && fy) return { text: stripYN(fy.a), cites: cs(c) }; return { text: fl ? stripYN(fl.a) : `${/\b(\d+|one|two|three|four|five|six|nine|ten|twelve)[- ](days?|weeks?|months?|years?)\b|\b\d+ (days?|weeks?|months?|years?)\b/i.test((st0.design || '') + ' ' + (st0.n || '') + ' ' + c.boundary) ? '' : 'The lab’s summary does not record how long the effect lasted. '}Design: ${st0.design || 'see the paper'}.${st0.n ? ` Sample: ${st0.n}.` : ''}\n\nWhat the study covers: ${c.boundary}`, cites: cs(c) } }
-    if (name === 'ethics') return { text: `The study measures what happened, not what is right. That call is yours. What it covers: ${c.boundary}\n\nWhat a manager can do with it: ${c.implication}`, cites: cs(c) };
+    if (name === 'ethics') return { text: `The study records what happened. What is right is your call. What it covers: ${c.boundary}\n\nWhat a manager can do with it: ${c.implication}`, cites: cs(c) };
     if (name === 'subgroup') { const fh = fol.find(f => new RegExp(TR.subgroupFollow, 'i').test(f.q)); if (fh) return { text: fh.a, cites: cs(c) }; if (new RegExp(TR.routes.find(r => r[0] === 'numbers')[1], 'i').test(ql) && /\d/.test(c.explain)) return { text: c.explain, cites: cs(c) }; return { text: `The lab's summary of this study does not break results down that way. What it covers: ${c.boundary}`, cites: cs(c) } }
     if (name === 'design' && !/\b(my|our)\b/.test(ql)) return { text: `Design: ${st0.design || 'see the paper'}.${st0.n ? ` Sample: ${st0.n}.` : ''}\n\n${c.explain}`, cites: cs(c) };
     if (name === 'pilot') return { text: `Run a small randomized pilot: give the change to some teams or customers and not to others, fix one outcome metric in advance, and compare after a set period. For this finding: ${c.implication}\n\nWhat the study measured: ${c.explain}`, cites: cs(c) };
@@ -649,7 +650,7 @@ ${sess !== null ? `<dl class="score-meta"><div><dt>Decisions played on this devi
       <div class="rec-col">${cal.n >= 3 ? `<div class="panel rec-panel"><h2>${gapLine ? (/^\d/.test(gapLine) ? 'You were ' + gapLine : gapLine) : 'Calibration'}</h2><p>How sure you said you were on forecasts and splits, against how often you were right. Dots on the diagonal mean your confidence can be trusted.</p>${calPlot(cal)}</div>` : ''}${played.length > 1 ? `<div class="panel rec-panel"><h2>By area</h2><ul class="hist">${played.map(([t, n, sc]) => `<li><span>${esc(t)}<br><small>${n} call${n === 1 ? '' : 's'}</small></span><span class="num">${n < 3 ? '<small>Score shows after 3 calls</small>' : `${mn(sc)}<span class="bar-score"><b class="zero"></b><i style="${sbar(sc)}"></i></span>`}</span></li>`).join('')}</ul></div>` : ''}</div>
       <div class="rec-col"><div class="panel rec-panel"><h2>${st.session.length ? 'This round' : 'Recent calls'}</h2><p class="small">Scores per decision. The big number above subtracts what guessing earns.</p><ul class="hist">${last.length ? last.slice().reverse().map(r => { const c = BY_ID[r.id]; return `<li><span><button class="link-quiet" data-play="${esc(r.id)}">${esc(c.title)}</button><br><small>${FORMAT_NAME[r.format]}, ${esc(c.track)}</small></span><span class="num">${mn(pct(r.score))}<span class="bar-score"><b class="zero"></b><i style="${sbar(pct(r.score))}"></i></span></span></li>` }).join('') : '<li><span>No calls yet. Play a path to start your record.</span></li>'}</ul></div></div>
     </div>
-    <details class="how"><summary>How scoring works</summary><p>The headline is skill above guessing: each score is rescaled so that what a no-information strategy earns on that format (a 50% forecast, a random order, an even split, a random pick, the best blind estimating strategy across all estimates, such as always answering the same number) counts as 0 and a perfect call as 100. Below it, each decision's own score works as follows. Every decision scores 0 to 100 with partial credit. An estimate earns 100 at the study's value, 50 at the edge of the shaded band and 0 at twice the band's half-width, with the credit falling evenly in between. Landing inside the band still counts as matching the study in your record and calibration. Ranks score the share of pairs in the measured order. Point splits use the same kind of rule: all points on the option that worked best earn 100, all points on a wrong option earn 0, and spreading points pays when you are unsure. Forecasts use a proper scoring rule built on the Brier score, the standard in forecasting tournaments: a confident correct call earns 100, saying 50% earns 50, and a very confident wrong call earns 0, so stating your true belief pays best. Your stated confidence does not change a decision's score. The calibration plot compares it with how often you were right (for forecasts, the probability is the statement). This is a learning record, not a validated assessment.</p></details>
+    <details class="how"><summary>How scoring works</summary><p>The headline is skill above guessing: each score is rescaled so that what a no-information strategy earns on that format (a 50% forecast, a random order, an even split, a random pick, the best blind estimating strategy across all estimates, such as always answering the same number) counts as 0 and a perfect call as 100. Below it, each decision's own score works as follows. Every decision scores 0 to 100 with partial credit. An estimate earns 100 at the study's value, 50 at the edge of the shaded band and 0 at twice the band's half-width, with the credit falling evenly in between. Landing inside the band still counts as matching the study in your record and calibration. Ranks score the share of pairs in the measured order. Point splits use the same kind of rule: all points on the option that worked best earn 100, all points on a wrong option earn 0, and spreading points pays when you are unsure. Forecasts use a proper scoring rule built on the Brier score, the standard in forecasting tournaments: a confident correct call earns 100, saying 50% earns 50, and a very confident wrong call earns 0, so stating your true belief pays best. Your stated confidence does not change a decision's score. The calibration plot compares it with how often you were right (for forecasts, the probability is the statement). This is a learning record and makes no claim to be a validated assessment.</p></details>
     <div class="tools"><button class="btn btn-solid btn-lg" data-act="replay">Play another round</button>${weak ? `<button class="btn btn-quiet btn-lg" data-act="weak" data-area="${esc(weak)}">Practise ${esc(weak)}, your&nbsp;weakest&nbsp;area</button>` : ''}<span class="tool-links"><button class="link-btn" data-act="csv">Export CSV</button><button class="link-btn" data-act="json">Export JSON</button><button class="link-btn" data-act="erase">Erase this device’s record</button></span></div></section>`;
 }
 // Each dot's call count goes on the first side (right, left, above, below) where it touches no dot and no other label (review 27, rule 31).
@@ -700,7 +701,7 @@ function methodsModal() {
     <p>Scored answers come only from peer-reviewed journal articles or scholarly books. Each source was matched against the DOI registry, and every number used in a decision was checked against the published abstract or full text. ${live.length} sources passed${q.length ? `; ${q.length} are held back until their claims can be checked` : ''}.</p>
     <p>Scenarios are teaching adaptations written for managers. They describe the study design accurately but do not replicate it. Charts appear only where the study reported the values shown.</p>
     <p>A single study is evidence about one population, task and time. Each decision states the population, task and setting the evidence comes from.</p>
-    <p>Original concept by Dr. Eugen Dimant, University of Pennsylvania (<a href="https://eugendimant.github.io" target="_blank" rel="noopener">eugendimant.github.io</a>, <a href="mailto:edimant@sas.upenn.edu">edimant@sas.upenn.edu</a>). A teaching tool, not a validated assessment.</p>`, 'Research standard');
+    <p>Original concept by Dr. Eugen Dimant, University of Pennsylvania (<a href="https://eugendimant.github.io" target="_blank" rel="noopener">eugendimant.github.io</a>, <a href="mailto:edimant@sas.upenn.edu">edimant@sas.upenn.edu</a>). A teaching tool that makes no claim to be a validated assessment.</p>`, 'Research standard');
 }
 
 // ----- export -----
@@ -719,12 +720,23 @@ async function roomName(name) {   // set or clear the name on the room's results
     R.name = d.name; sessionStorage.setItem('thv:room:' + R.code + ':name', d.name); render(); notice(d.name ? `Saved. The room’s results show you as ${d.name}.` : 'Saved. The room’s results show your participant number.') }
   catch (e) { notice(e.message || 'The name was not saved. Try again.') }
 }
+// A laptop that closed its tab and opens the link again is the same participant (loop 9). The live tab writes its token and a last-seen time to this browser
+// at every poll. A tab that finds no token of its own adopts that record only when the room code matches and the writer has been silent for 20 seconds,
+// so a second tab opened beside a live one still joins as its own participant, and a stale record never outlives six hours.
+const ROOM_REJOIN_QUIET_MS = 20000, ROOM_REJOIN_MAX_MS = 6 * 3600 * 1000;
+function roomSeen(R) { if (R && R.token) store.set('room-last', { code: R.code, token: R.token, number: R.number, name: R.name || '', seen: Date.now() }) }
+function roomAdopt(code) {
+  const m = store.get('room-last', null), age = m ? Date.now() - m.seen : 0;
+  if (!m || m.code !== code || typeof m.token !== 'string' || !(age > ROOM_REJOIN_QUIET_MS && age < ROOM_REJOIN_MAX_MS)) return null;
+  try { sessionStorage.setItem('thv:room:' + code, m.token); sessionStorage.setItem('thv:room:' + code + ':n', m.number ?? ''); sessionStorage.setItem('thv:room:' + code + ':name', m.name || '') } catch { }
+  return m.token;
+}
 async function roomJoin(code, name = '') {
   code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 8);
   if (code.length < 4) { notice('Enter the code shown on the instructor screen.'); return }
   if (!location.protocol.startsWith('http')) { notice('Live classes need the hosted version of the lab. Ask your instructor for the link.'); return }
   try {
-    let tok = sessionStorage.getItem('thv:room:' + code);
+    let tok = sessionStorage.getItem('thv:room:' + code) || roomAdopt(code);
     if (!tok) {
       let r, d;
       for (let i = 0; i < 6; i++) {   // a whole class joining at once: wait and retry when the server asks
@@ -745,7 +757,7 @@ async function roomPoll() {
     const r = await fetch(`/api/rooms/${R.code}?v=${encodeURIComponent(R.etag)}`, { headers: roomHeaders() });
     if (r.status === 404) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the session. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Session ended'); return }   // a dialog, so the end is not missed
     if (!r.ok) throw Error('poll ' + r.status);   // a 429 or error body is not class state: keep the current card and answer
-    const d = await r.json(); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = 'Room ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
+    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = 'Room ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
       const newEdition = !!(d.edition && !EDITION); if (newEdition) setEdition(d.edition);
@@ -900,7 +912,7 @@ function scoreHow(c) {
   if (f === 'delegate') return 'Scored out of 100: the share of tasks you routed as the evidence suggests.';
   return 'Scored out of 100: 100 for the study’s answer, 0 for any other.';
 }
-const SCORE_RULE = 'Every decision is scored out of 100 against the published result. On true-or-false claims you also say how sure you are: 50% is a coin flip, 100% is certain, and the more sure you are and wrong, the less you score.';
+const SCORE_RULE = 'Every decision is scored out of 100 against the published result. On true-or-false claims you also say how sure you are: 50% is a coin flip, 100% is certain, and the surer you are of a wrong answer, the less you score.';
 // The join screen's scoring rule, in two sentences: in a class edition the first one also says how many decisions count and that the polls do not
 function scoreRule() {
   if (!EDITION) return SCORE_RULE;
@@ -911,7 +923,7 @@ function scoreRule() {
 }
 const NUMWORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 function joinModal() {
-  modal(`<h2>Join the live class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name on the room’s results, optional</label></p><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
+  modal(`<h2>Join a class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name on the room’s results, optional</label></p><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
   setTimeout(() => qs('#join-code')?.focus(), 20);
 }
 
@@ -1039,7 +1051,7 @@ document.addEventListener('input', e => {
     return;
   }
   if (el.id === 'est') { st.resp = +el.value; setRange(el); qs('#est-read').textContent = mn(st.resp + (c.estimate.unit ?? '%')); qs('#est-read').classList.remove('empty'); syncLock(); return }
-  if (el.id === 'fc') { st.fcSure = +el.value; st.fcTouched = true; el.setAttribute('aria-valuetext', st.fcSure + ' percent sure'); fcSync(); el.style.setProperty('--fill', (st.fcSure - 50) * 2 + '%'); el.classList.remove('untouched'); qs('#fc-read').textContent = st.fcSure + '%'; qs('#fc-read').classList.remove('empty'); syncLock(); return }
+  if (el.id === 'fc') { st.fcSure = +el.value; st.fcTouched = true; el.setAttribute('aria-valuetext', st.fcSure + ' per cent sure'); fcSync(); el.style.setProperty('--fill', (st.fcSure - 50) * 2 + '%'); el.classList.remove('untouched'); qs('#fc-read').textContent = st.fcSure + '%'; qs('#fc-read').classList.remove('empty'); syncLock(); return }
   if (el.dataset.alloc !== undefined) {
     // The points always add up to the total: raising one option takes points from the others in proportion.
     const k = +el.dataset.alloc, a = c.allocate, step = a.step || 10, before = st.resp.slice();

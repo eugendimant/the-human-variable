@@ -215,3 +215,38 @@ def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatc
     L.open_console('https://x.example/classroom'); assert started == [['/x/chrome', 'https://x.example/classroom']] and not opened
     monkeypatch.setattr(L, 'find_chrome', lambda: None)
     L.open_console('https://y.example/classroom'); assert opened == ['https://y.example/classroom']
+
+
+def test_ready_block_prints_the_build_so_the_copy_on_the_laptop_can_be_told_apart():
+    """Loop 9: the black window names its build (the short git hash, else the number in VERSION), and VERSION moves with every merge."""
+    b = L.build_id(); assert re.fullmatch(r'[0-9a-f]{4,40}|\d+', b), b
+    src = (ROOT / 'start_cambridge.py').read_text(); assert "READY. Build {build_id()}." in src
+    assert re.fullmatch(r'\d+', (ROOT / 'VERSION').read_text().strip()) and int((ROOT / 'VERSION').read_text()) >= 95
+
+
+def test_build_id_falls_back_to_the_version_file_outside_a_git_checkout(monkeypatch, tmp_path):
+    (tmp_path / 'VERSION').write_text('95\n'); monkeypatch.setattr(L, 'ROOT', tmp_path)
+    def no_git(*a, **k): raise FileNotFoundError('git')
+    monkeypatch.setattr(L.subprocess, 'run', no_git); assert L.build_id() == '95'
+    class R: returncode = 128; stdout = ''
+    monkeypatch.setattr(L.subprocess, 'run', lambda *a, **k: R()); assert L.build_id() == '95'
+
+
+def test_quick_edit_is_cleared_before_anything_slow_starts():
+    """Loop 9: a click in the black window during the 30 to 90 seconds before READY paused the launcher, so QuickEdit goes off first."""
+    body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
+    assert body.index('disable_quick_edit()') < body.index('free_port()') < body.index('cloudflared()')
+
+
+def test_without_chrome_the_black_window_says_what_to_do(monkeypatch, capsys):
+    opened = []
+    monkeypatch.setattr(L, 'find_chrome', lambda: None); monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    L.open_console('https://x.example/classroom')
+    out = capsys.readouterr().out
+    assert opened == ['https://x.example/classroom']
+    assert 'Chrome is not installed' in out and 'close this window, install Chrome and double-click again' in out and 'Copying the address does not work' in out
+
+
+def test_the_launch_notes_do_not_offer_pasting_the_console_address_into_chrome():
+    t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
+    assert 'copy its address into Chrome' not in t and 'install Chrome and double-click again' in t and 'Build' in t
