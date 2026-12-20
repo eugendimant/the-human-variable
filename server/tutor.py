@@ -23,6 +23,7 @@ TOK = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 def tokens(s: str) -> list[str]:
     import unicodedata   # Köbis and Kobis, Zünd and Zund match
     s = unicodedata.normalize('NFKD', str(s).replace('\u2019', "'").replace('\u2018', "'")).encode('ascii', 'ignore').decode()   # curly and straight apostrophes tokenize alike, as in the page
+    s = re.sub(r'(?i)polaris', lambda m: m.group(0)[:-1] + 'z', s)   # polarised and polarized meet
     out = [stem(t) for t in TOK.findall(s.lower()) if t not in STOP and (len(t) > 2 or t.isdigit() or t == 'ai')]
     return out + [s for t in out for s in SYN.get(t, ())]
 

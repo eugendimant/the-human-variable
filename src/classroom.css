@@ -74,7 +74,9 @@ p,li{text-wrap:pretty}
 .rv-unit{font-size:.45em;font-weight:650;letter-spacing:0;color:var(--ink-2,#3a4660);white-space:nowrap}
 body.projector .proj-exit{opacity:0}   /* hidden on the projected screen until hover or keyboard focus (review 29, m9) */
 body.projector .proj-hide{display:none}   /* instructor chrome stays off the projected screen (review 30, m14) */
-/* instructor controls stay in view on the projected screen: a reveal with no visible Next stalled the run (council round 2, reversing review 31) */
+/* council loop 1: the projected card shows the room's content only. The instructor's buttons stay in the page for Space, Enter and a clicker's Page Down, and appear on hover or keyboard focus. */
+body.projector .proj-controls{position:fixed;right:14px;bottom:12px;z-index:30;opacity:0;margin:0;padding:0;transition:opacity .15s}
+body.projector .proj-controls:hover,body.projector .proj-controls:focus-within{opacity:1}
 /* projector, after the reveal: the join banner shrinks to one slim line and the result fits a 1440×900 screen (review 31, m8) */
 body.projector:has(.rv) .join-banner{padding:8px 20px}
 body.projector:has(.rv) .stage-h{font-size:clamp(26px,2.4vw,40px)}
@@ -127,7 +129,7 @@ body.projector:has(.rv) .stage-meta{display:none}
 .rp-first{margin:8px 0 0;font-size:1.05em;line-height:1.35}
 body.projector .rp-first{font-size:23px}body.projector:has(.rv) .rp-name{font-size:23px}body.projector:has(.rv) .rp-name small{font-size:20px}
 body.projector .seq-pos{font-size:20px}
-body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-low,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
+body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-take,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
 body.projector .sb-h3{font-size:22px}
 body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-sum>div:first-child{display:flex;align-items:baseline;gap:16px}body.projector .sb-sum>div>b{font-size:44px}
 body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
@@ -152,9 +154,10 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-dt{display:block;font-size:15px;font-weight:650;color:var(--ink-2)}
 .sb-line{margin:2px 0 0;font-size:clamp(19px,1.7vw,24px);line-height:1.32;letter-spacing:-.01em;text-wrap:pretty}
 .sb-line strong{font-weight:750}
-.sb-low{margin:16px 0 0;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
-.sb-low strong{color:var(--ink)}
-.sb-sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
+.sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
+.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);text-wrap:pretty}
+.sb-chance{margin:6px 0 0;text-wrap:pretty}
+.sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
 .sb-sum>div>b{font-size:56px;letter-spacing:-.03em;line-height:1}
 .sb-top{margin:2px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:18px}

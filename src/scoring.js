@@ -32,9 +32,9 @@
     const prob = clamp(Number(p) / 100, 0, 1);
     const truth = c.forecast.truth ? 1 : 0;
     const brier = (prob - truth) ** 2;
-    // Proper rule (a linear transform of Brier): 100 for a confident correct call, 50 for saying 50%,
-    // and down to -100 for a confident wrong call. Unclamped, so reporting your true belief is always best.
-    return { score: 1 - 2 * brier, correct: (prob > 0.5) === (truth === 1) && prob !== 0.5, detail: { brier: Math.round(brier * 1000) / 1000 } };
+    // A linear transform of Brier on one plain scale, 0 to 100 as everywhere else: 100 for a confident correct call, 50 for saying 50%,
+    // and 0 for a confident wrong call (the rule is clamped at 0, so no score is ever negative).
+    return { score: Math.max(0, 1 - 2 * brier), correct: (prob > 0.5) === (truth === 1) && prob !== 0.5, detail: { brier: Math.round(brier * 1000) / 1000 } };
   }
 
   // Ranking: share of item pairs placed in the evidence order (Kendall agreement).
@@ -54,14 +54,14 @@
   }
 
   // Allocation as a probability split over "which option worked best" (a proper rule, like the forecast score).
-  // Target: equal shares on the best arm(s); score = 1 - sum of squared gaps, from -1 (all on a wrong arm) to 1.
+  // Target: equal shares on the best arm(s); score = 1 - sum of squared gaps, clamped at 0 (all on a wrong arm) so the scale is 0 to 1 like every other format.
   // Spreading points is the best strategy when you are unsure, and all-in pays only when you are sure.
   function allocate(c, shares) {
     const v = c.allocate.values, hi = Math.max(...v), best = v.map((x, i) => (c.allocate.best ? c.allocate.best.includes(i) : x === hi) ? 1 : 0), nb = best.reduce((a, b) => a + b, 0);  // allocate.best: arms the study did not separate
     const total = (shares || []).reduce((a, b) => a + Number(b || 0), 0);
     if (!total) return { score: 0, correct: false, detail: {} };
     const p = shares.map(s => Number(s || 0) / total);
-    const score = 1 - p.reduce((a, x, i) => a + (x - best[i] / nb) ** 2, 0);
+    const score = Math.max(0, 1 - p.reduce((a, x, i) => a + (x - best[i] / nb) ** 2, 0));
     const top = Math.max(...p);
     const onBest = p.reduce((a, x, i) => a + (best[i] ? x : 0), 0);
     return { score, correct: p.every((x, i) => x !== top || best[i]) && onBest >= 0.5, /* top weight on a best option and at least half the points there; a near-even split is not a call */ detail: { onBest: Math.round(100 * p.reduce((a, x, i) => a + (best[i] ? x : 0), 0)) } };

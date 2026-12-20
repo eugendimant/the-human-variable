@@ -48,7 +48,13 @@ def cloudflared() -> str:
     name = asset_name()
     say('Downloading cloudflared once (about 40 MB) from github.com/cloudflare ...')
     tmp = BIN / (name + '.part')
-    urllib.request.urlretrieve(RELEASE + name, tmp)
+    try:
+        socket.setdefaulttimeout(60)   # a stalled download ends in a plain message instead of waiting for ever
+        urllib.request.urlretrieve(RELEASE + name, tmp)
+    except OSError as e:
+        raise SystemExit(f'The download did not finish ({e}). Check the internet connection and double-click again.')
+    finally:
+        socket.setdefaulttimeout(None)
     if name.endswith('.tgz'):
         import tarfile
         with tarfile.open(tmp) as t: t.extract('cloudflared', BIN, filter='data')
@@ -128,6 +134,21 @@ def create_session(port: int, passcode: str, public: str = '') -> dict:
     return session
 
 
+def join_lines(public: str, session: dict) -> list:
+    """What the black window says about the join link. With no short link, the long one is the only way in, and the instructor is told so plainly."""
+    long_link = f'{public}/?room={session["code"]}&edition=cambridge'
+    if session.get('short'): return [f'  Join link:   {session["short"]}']
+    return ['  NO SHORT LINK: is.gd and TinyURL did not answer, so the room would have to type the long address.',
+            f'  Long join link: {long_link}',
+            '  The long link and the room code are also on the instructor console (Projector view). Close this window and double-click again to try for a short one.']
+
+
+def key_action(line: str):
+    """What a line typed in the black window does: 'new' starts a fresh session, an empty line or "console" opens the console again, anything else is ignored."""
+    word = line.strip().lower()
+    return 'new' if word == 'new' else 'console' if word in ('', 'console') else None
+
+
 def console_link(public: str, session: dict) -> str:
     """The console reads the session from the #launch= part and removes it from the address bar."""
     blob = base64.urlsafe_b64encode(json.dumps(session).encode()).decode().rstrip('=')
@@ -157,7 +178,7 @@ def main() -> None:
         webbrowser.open(console_link(public, session)); keep_awake()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
-        say(f'  Join link:   {session.get("short") or public + "/?room=" + session["code"] + "&edition=cambridge"}')
+        for line in join_lines(public, session): say(line)
         say(f'  Room code:   {session["code"]}')
         say('If you close the browser tab, click this window and press Enter: the console opens again on the same session.')
         say('To start a fresh session instead, type new and press Enter.')
@@ -166,8 +187,11 @@ def main() -> None:
             nonlocal session
             try:
                 for line in sys.stdin:
-                    if line.strip().lower() == 'new':
-                        session = create_session(port, passcode, public); say(f'New session {session["code"]}. Join link: {session.get("short") or public + "/?room=" + session["code"] + "&edition=cambridge"}')
+                    what = key_action(line)
+                    if what == 'new':
+                        session = create_session(port, passcode, public); say(f'New session {session["code"]}.')
+                        for ln in join_lines(public, session): say(ln)
+                    elif what is None: continue   # a stray key and Enter does nothing
                     webbrowser.open(console_link(public, session))
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
