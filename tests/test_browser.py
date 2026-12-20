@@ -1107,7 +1107,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
-        txt = inst.text_content('.sb-card'); assert re.search(r'After the message, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
+        txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
         assert not [s for s in inst.evaluate(scan) if s[0] < 19.9]
         assert inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1")

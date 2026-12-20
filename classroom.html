@@ -989,7 +989,7 @@ body.projector:has(.rv) .stage-meta{display:none}
 .rp-first{margin:8px 0 0;font-size:1.05em;line-height:1.35}
 body.projector .rp-first{font-size:23px}body.projector:has(.rv) .rp-name{font-size:23px}body.projector:has(.rv) .rp-name small{font-size:20px}
 body.projector .seq-pos{font-size:20px}
-body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-take,body.projector .sb-chance,body.projector .sb-key,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
+body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-take,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
 body.projector .sb-h3{font-size:22px}
 body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-shift{font-size:22px;line-height:1.3;margin:0}
 body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
@@ -1017,7 +1017,6 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
 .sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);text-wrap:pretty}
 .sb-chance{margin:6px 0 0;text-wrap:pretty}
-.sb-key{margin:0 0 8px;font-size:14px;color:var(--muted);text-wrap:pretty}
 .sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
 .sb-sum>div>b{font-size:56px;letter-spacing:-.03em;line-height:1}
@@ -3593,7 +3592,7 @@ function results(sb) {
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
     <div class="sb-grid"><div class="sb-main">${lead}${take}</div>
-    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><p class="sb-key">Matched means the exact order for a ranking, inside the band for an estimate, the right side for true or false and the study’s answer for a pick.</p><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><p class="kicker sb-chance">${esc(chanceNote(sb))}</p><div class="sb-sum">${sb.shift ? `<p class="sb-shift">After the AI message in the brakes-fail poll, <strong class="num">${sb.shift.moved}</strong> of <strong class="num">${sb.shift.both}</strong> who answered both changed their answer.</p>` : ''}
+    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><p class="kicker sb-chance">${esc(chanceNote(sb))}</p><div class="sb-sum">${sb.shift ? `<p class="sb-shift">After the AI message in the brakes-fail poll, <strong class="num">${sb.shift.moved}</strong> of <strong class="num">${sb.shift.both}</strong> who answered both changed their answer.</p>` : ''}
       <div><span class="kicker">Top three, average score per answered decision</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
 }
 
