@@ -3034,7 +3034,7 @@
     "A smiley face kept light users at their earlier level"
    ],
    "answerTitle": "A norm message can backfire",
-   "explain": "Schultz and colleagues gave electricity feedback to 290 households in San Marcos, California. Light users shown only the neighbourhood average raised their daily use from 10.15 to 11.13 kWh over the longer term. Adding the smiley face kept them at baseline.",
+   "explain": "Schultz and colleagues gave electricity feedback to 290 households in San Marcos, California. Light users shown only the neighbourhood average raised their daily use from 10.15 to 11.13 kWh over the longer term. Adding the smiley face kept them at baseline. Heavy users shown only the average used 21.29 kWh a day against 22.32 at baseline, a drop that was not statistically significant.",
    "implication": "Showing the neighbourhood average pushed households that used less than average up towards it. A smiley face as a sign of approval kept them at their earlier level. If you compare people with others, add a sign of approval for those already doing better than average, and pilot it first.",
    "boundary": "Cards hung on the doors of 290 California homes, with electricity read from meters over about four weeks.",
    "sources": [
@@ -5252,7 +5252,7 @@
     "claim": "Late collections rose after the fine began and were still higher after it was removed.",
     "truth": true
    },
-   "answerTitle": "At one of six fined centres, late parents a week: 7.25, then 12.5 under the fine, 15.25 after",
+   "answerTitle": "At one of six fined centres, 7.25 parents a week were late before the fine, 12.5 under it and 15.25 after it ended",
    "explain": "In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.",
    "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
@@ -5291,7 +5291,7 @@
     ],
     "unit": "",
     "highlight": 2,
-    "note": "Late collections per week at day-care centre 1, one of the six fined centres."
+    "note": "Late-coming parents per week at day-care centre 1, one of the six fined centres."
    }
   },
   {
@@ -6152,8 +6152,8 @@
    ],
    "follow": [
     {
-     "q": "What happened when men learned the true figure?",
-     "a": "In the control group 23.5% chose to sign their wives up for a job-matching service. With the information, 32.0% did."
+     "q": "What happened to the sign-ups for the job service?",
+     "a": "In the control condition 23.5 per cent chose to sign their wives up for the job service. In the group that received the information, the sign-up rate went up to 32.0 per cent."
     },
     {
      "q": "Is this pattern seen elsewhere?",
@@ -6212,7 +6212,7 @@
    "follow": [
     {
      "q": "What did men do right after?",
-     "a": "In the control group 23.5% chose to sign their wives up for a job-matching service; with the information, 32.0% did."
+     "a": "In the control condition 23.5 per cent chose to sign their wives up for the job service. In the group that received the information, the sign-up rate went up to 32.0 per cent."
     },
     {
      "q": "Did employment increase?",
@@ -6768,7 +6768,7 @@
    ],
    "answer": 2,
    "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
-   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%. The small fine alone gave 36.8%, no increase.",
+   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%. Also with high stakes, the small fine alone gave 36.8%, no increase.",
    "implication": "In this lab game, a small fine with “most others comply” cut the share sent back with high stakes. With “most think it’s right”, it raised the share with low stakes. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
@@ -8641,7 +8641,7 @@
     "Swerve and hit two people crossing on red"
    ],
    "answerTitle": "The same room, before and after the message",
-   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from 40 million decisions.",
+   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate: it restates a finding from the 40 million decisions the platform collected.",
    "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [

@@ -113,7 +113,8 @@ def test_d3_reveal_keeps_to_the_papers_own_comparison():
 
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
-    assert c['answerTitle'] == 'At one of six fined centres, late parents a week: 7.25, then 12.5 under the fine, 15.25 after'   # centre 1 of the six fined centres (Table 2: 7.25, 12.5 in weeks 5-16, 15.25)
+    assert c['answerTitle'] == 'At one of six fined centres, 7.25 parents a week were late before the fine, 12.5 under it and 15.25 after it ended'   # centre 1 of the six fined centres (Table 2, late-coming parents: 7.25, 12.5 in weeks 5-16, 15.25); loop 12: a sentence, with its unit
+    assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late-coming parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']
 
 
@@ -137,7 +138,7 @@ def test_room_screens_use_plain_labels_loop_10():
 def test_d8_stem_cannot_score_a_chance_difference_as_wrong():
     c = C['dimant-deviant-choice']
     assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
-    assert 'The small fine alone gave 36.8%, no increase.' in c['explain']
+    assert 'Also with high stakes, the small fine alone gave 36.8%, no increase.' in c['explain'] and c['explain'].index('With high stakes') < c['explain'].index('36.8')   # loop 12: 36.8 belongs to the high-stakes row
 
 
 def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
@@ -157,10 +158,10 @@ def test_d1_reveal_shows_no_average_place_and_no_jargon():
 def test_results_wording_loop_11():
     cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8'); ap = (ROOT / 'src/app.js').read_text(encoding='utf-8')
     assert 'After the scripted message in the second brakes-fail poll, ' in cr and 'After the AI message' not in cr
-    assert '<span class="sb-take-k">Closing line</span>' in cr and 'Takeaway</span>' not in cr
+    assert '<span class="sb-take-k">Takeaway</span>' in cr and 'Closing line' not in cr and '<strong><span class="sb-take-k">' not in cr   # loop 12: the deck's word, and the text directly in the block
     assert 'The average counts part credit' in ap
     assert "'an answer agreed with the study'" in cr and 'your answer agreed' not in cr
-    assert 'data-act="join">Join a class</button>' in ap and 'btn-quiet btn-lg" data-act="join"' not in ap and 'Start playing opens solo practice.' in cr
+    assert 'data-act="join">Join a class</button>' in ap and 'btn-quiet btn-lg" data-act="join"' not in ap and 'Start playing opens solo practice.' not in cr
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='node not installed')
@@ -176,3 +177,37 @@ console.log(JSON.stringify([note(['r', 'm', 't', 'o', 'e']), note(['o']), note([
     assert out[0] == 'Guessing alone would match about 1 in 2 on true or false, 1 in 4 on four options and 1 in 6 on a ranking or picking two.', out[0]
     assert len(out[0].split()) <= 30
     assert out[1] == 'Guessing alone would match about 1 in 4 on four options.' and out[2].endswith('1 in 6 on a ranking.') and out[3].endswith('1 in 6 on picking two.')
+
+
+# Loop 12
+def test_d4_names_the_information_group_in_one_phrase_everywhere():
+    phrase = 'In the group that received the information, the sign-up rate went up to 32.0 per cent.'
+    hits = [(cid, f['q']) for cid, c in C.items() for f in c.get('follow', []) if '32.0' in f['a']]
+    assert hits and all(phrase in f['a'] and 'In the control condition 23.5 per cent' in f['a'] and 'job-matching' not in f['a'] and 'true figure' not in f['a']
+                        for c in C.values() for f in c.get('follow', []) if '32.0' in f['a'])
+    assert 'job-matching' not in json.dumps(B, ensure_ascii=False)
+
+
+def test_d6_reveal_says_what_happened_to_heavy_users_with_the_stored_numbers():
+    e = C['biz05']['explain']
+    assert 'Heavy users shown only the average used 21.29 kWh a day against 22.32 at baseline, a drop that was not statistically significant.' in e
+    ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['biz05']
+    assert any('baseline M = 22.32' in x.get('quote', '') and 'longer-term M = 21.29' in x.get('quote', '') and 'n.s.' in x['quote'] for x in ev)
+
+
+def test_d6_lock_hint_counts_the_picks_and_d5_options_are_named_by_words_on_the_projector():
+    ap = (ROOT / 'src/app.js').read_text(encoding='utf-8'); cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8')
+    assert "'Choose one more'" in ap and "'Choose two'" in ap
+    assert 'const lab = (x, k) => c.permuted ? x.t' in cr and cr.count('`${k + 1}. ${x.t}`') == 1
+    assert all(C[i].get('permuted') for i in ('dimant-polarizednorms-choice', 'biz05', 'dimant-deviant-choice'))
+
+
+def test_m2_says_which_number_counts_what():
+    e = C['mm-class-dilemma-ai-poll']['explain']; m1 = C['mm-class-dilemma-poll']['explain']
+    assert '40 million decisions the platform collected' in e
+    assert '40 million decisions' in m1 and 'over 2.3 million people in 233 countries and territories' in m1
+
+
+def test_results_headline_claims_a_match_only_where_every_decision_has_answers():
+    cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8')
+    assert 'd.share != null && d.share > 0' in cr and 'allMatch ?' in cr

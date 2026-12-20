@@ -155,7 +155,7 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-line{margin:2px 0 0;font-size:clamp(19px,1.7vw,24px);line-height:1.32;letter-spacing:-.01em;text-wrap:pretty}
 .sb-line strong{font-weight:750}
 .sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
-.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);text-wrap:pretty}
+.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);font-weight:700;text-wrap:pretty}
 .sb-chance{margin:6px 0 0;text-wrap:pretty}
 .sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
@@ -167,13 +167,13 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-top .num{font-weight:750}
 .sb-n{color:var(--muted);font-size:15px;white-space:nowrap}
 .sb-rows{list-style:none;margin:0;padding:0}
-.sb-rows li{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 3.2em;gap:14px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
+.sb-rows li{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 4.9em;gap:14px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
 .sb-name{font-size:17px;font-weight:650;line-height:1.25}
 .sb-name small{display:block;font-weight:500;font-size:15px;color:var(--muted);line-height:1.3}
 .sb-track{position:relative;height:2px;background:var(--rule-strong)}
 .sb-track i{position:absolute;top:-6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#5b6b86}
-.sb-rows b{font-size:20px;text-align:right}
-.sb-axis{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 3.2em;gap:14px;margin:2px 0 0;font-size:13px;color:var(--muted)}
+.sb-rows b{font-size:20px;text-align:right;white-space:nowrap}   /* "none yet" stays on one line (loop 12) */
+.sb-axis{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 4.9em;gap:14px;margin:2px 0 0;font-size:13px;color:var(--muted)}
 .sb-axis>span{grid-column:2;display:flex;justify-content:space-between}
 body.projector .sb-card{padding:22px 30px 18px}
 body.projector:has(.sb-card) .join-banner{display:none}   /* everyone has joined by the end: the results take the whole screen */
@@ -281,3 +281,5 @@ body.projector:has(.cmp-head) .proj-left{gap:4px}body.projector:has(.cmp-head) .
 
 /* loop 11: the numerals of an option list share one width, so 1., 2. and 3. line up */
 ol.present-opts,ol.present-opts li,ol.present-opts li::marker{font-variant-numeric:tabular-nums}
+
+ol.present-opts.nonum{list-style:none;padding-left:0}   /* options shuffled per player are named by their words on the projector (loop 12) */

@@ -339,3 +339,35 @@ def test_without_chrome_the_black_window_says_what_to_do(monkeypatch, capsys):
 def test_the_launch_notes_do_not_offer_pasting_the_console_address_into_chrome():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
     assert 'copy its address into Chrome' not in t and 'install Chrome and double-click again' in t and 'Build' in t
+
+
+# Loop 12 (D_executor M2): the answers database must not sit in a synced game folder
+def test_the_data_folder_is_fresh_and_outside_the_game_folder(monkeypatch, tmp_path):
+    a, b = L.fresh_data_dir(), L.fresh_data_dir()
+    try:
+        assert a != b and a.is_dir() and not any(a.iterdir())
+        assert L.ROOT.resolve() not in a.resolve().parents and a.resolve() != L.ROOT.resolve()
+        env = L.server_env('pass', 8512, a)
+        assert env['THV_DATA_DIR'] == str(a) and env['HOST'] == '127.0.0.1' and env['PORT'] == '8512' and env['THV_INSTRUCTOR_PASSCODE'] == 'pass'
+    finally:
+        import shutil; shutil.rmtree(a, ignore_errors=True); shutil.rmtree(b, ignore_errors=True)
+    # a temporary location inside the game folder is refused with a plain message
+    inside = L.ROOT / 'server' / 'data' / 'thv_probe'
+    monkeypatch.setattr(L.tempfile, 'mkdtemp', lambda prefix='': (inside.mkdir(parents=True, exist_ok=True), str(inside))[1])
+    try:
+        with pytest.raises(SystemExit) as e: L.fresh_data_dir()
+        assert 'inside the game folder' in str(e.value) and not inside.exists()
+    finally:
+        import shutil; shutil.rmtree(inside, ignore_errors=True)
+
+
+def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
+    body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
+    assert 'data_dir = fresh_data_dir()' in body and 'env = server_env(passcode, port, data_dir)' in body and 'shutil.rmtree(data_dir' in body
+    assert body.index('fresh_data_dir()') < body.index("'server.app'")
+
+
+def test_the_launch_notes_match_the_launcher_loop_12():
+    t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
+    assert 'Build 98 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'C:\\thv_tmp' in t and 'temporary folder' in t
