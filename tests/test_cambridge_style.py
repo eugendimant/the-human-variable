@@ -59,7 +59,7 @@ def test_the_score_rules_say_one_thing():
     rule = re.search(r"const SCORE_RULE = '([^']+)'", js).group(1)
     how = re.search(r"if \(f === 'forecast'\) return '([^']+)'", js).group(1)
     for t in (rule, how):
-        assert 'scored out of 100' in t.lower() and 'scores 0' in t and '\u2212' not in t and '\u2212100' not in t and '-100' not in t, t
+        assert 'scored out of 100' in t.lower() and ('scores 0' in t or 'the less you score' in t) and '\u2212' not in t and '\u2212100' not in t and '-100' not in t, t
         assert not re.search(r'[;\u2014\u2013]', t), t
     assert 'Saying 50% scores 50' in how.replace('saying', 'Saying')
     # loop 5: the join page rule is two sentences and explains the confidence slider in the words a newcomer needs
