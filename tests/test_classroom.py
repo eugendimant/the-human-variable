@@ -210,9 +210,11 @@ def test_skipping_a_forecast_never_tops_the_room(store):
 
 def test_consensus_miss_for_each_format_in_the_sequence():
     """A miss line is written only when more than half the room gave the same answer and the evidence says otherwise."""
-    rank = cl.CHALLENGES['civic-wallet-rank']; wrong_first = [i for i in range(3) if i != rank['rankAnswer'][0]][0]
+    rank = cl.CHALLENGES['civic-wallet-rank']; start = cl.rank_start(rank); wrong_first = [i for i in range(3) if i != rank['rankAnswer'][0] and i != start[0]][0]
     r = cl.popular(rank, [[wrong_first] + [i for i in range(3) if i != wrong_first]] * 3 + [rank['rankAnswer']])
     assert r['miss'] and 'first. The study ranked ' in ''.join(t for _, t in r['miss']['parts'])
+    kept = cl.popular(rank, [start] * 4)   # a room that keeps the opening order has made no pick: the default is never reported as the room's consensus miss (loop 3)
+    assert kept['miss'] is None and kept['gap'] is None
     fc = cl.CHALLENGES['civic-wallet-experts']; bad = 10 if fc['forecast']['truth'] else 90
     assert cl.popular(fc, [bad, bad, 50])['miss']['pct'] == 67 and cl.popular(fc, [bad, 100 - bad])['miss'] is None   # half is not most
     e = cl.CHALLENGES['dimant-proximity-estimate']['estimate']

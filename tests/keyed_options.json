@@ -382,13 +382,13 @@
  },
  "dimant-deviant-choice": {
   "keyed": [
-   "Penalty plus “most think it’s right,” cheap compliance"
+   "Fine plus “most think it’s right”, when avoiding the fine cost little"
   ],
   "options": [
+   "Fine plus “most others comply”, when avoiding the fine cost a lot",
+   "Fine plus “most think it’s right”, when avoiding the fine cost little",
    "Norm message alone",
-   "Penalty plus “most others comply,” with costly compliance",
-   "Penalty plus “most think it’s right,” cheap compliance",
-   "Weak penalty alone"
+   "Small fine alone"
   ]
  },
  "dimant-conspiracy-choice": {

@@ -135,7 +135,7 @@ def test_lock_needs_an_answer_and_no_confidence_slider_exists(browser):
     assert not pg.is_enabled('#lock-btn') and pg.locator('#conf').count() == 0
     pg.keyboard.press('1'); assert pg.is_enabled('#lock-btn')
     r = next(x for x in LIVE if x['format'] == 'rank'); pg.goto(URL + '?play=' + r['id'])
-    assert not pg.is_enabled('#lock-btn')
+    assert pg.is_enabled('#lock-btn') and 'lock it as it is' in pg.text_content('.actionbar')   # loop 3: a ranking opens on a full order, so it can be locked as it stands
     pg.click('[data-rank="0"][data-dir="1"]'); assert pg.is_enabled('#lock-btn')
 
 def test_causal_diagram_hides_answer_until_reveal(browser):
@@ -1047,12 +1047,13 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         assert inst.locator('[data-open="mm-class-dilemma-ai-poll"]').count() == 0   # answers still open: no Next
         app.STORE.control(code, key, 'close'); inst.reload(); inst.wait_for_selector('[data-act=reveal]')
         nxt = inst.locator('.proj-controls [data-open="mm-class-dilemma-ai-poll"]'); assert nxt.count() == 1 and 'Poll 2 of 2' in inst.text_content('.seq-pos')
-        assert inst.evaluate("document.querySelector('.proj-controls .btn-solid').dataset.act") == 'reveal'   # Space still reveals first
+        assert inst.evaluate("document.querySelector('.proj-controls .btn-solid').dataset.open") == 'mm-class-dilemma-ai-poll'   # loop 3: the primary button moves on to the second poll, Reveal stays as a quiet button
+        assert inst.locator('.proj-controls .btn-quiet[data-act=reveal]').count() == 1
         app.STORE.control(code, key, 'open', 'mm-class-dilemma-ai-poll'); app.STORE.control(code, key, 'reveal')
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
-        assert 'Lowest match' not in txt and 'Before you build a rule on a belief about what people do, check what they actually do.' in txt
-        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match' in txt
+        assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people about what others do and approve.' in txt
+        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'By pure guessing, the chance of a match is' in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
@@ -1106,9 +1107,39 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
-        txt = inst.text_content('.sb-card'); assert re.search(r'After the message, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
+        txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
         assert not [s for s in inst.evaluate(scan) if s[0] < 19.9]
         assert inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1")
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
+
+
+def test_m1_clicker_never_reveals_the_first_poll(browser, tmp_path):
+    """Loop 3, blocking: while the first moral poll is open, Space, Enter and Page Down stop answers, then open the second poll, and never
+    reveal the first poll's split. Reveal stays on the console as a quiet button."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'm1.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        for key in ('Space', 'Enter', 'PageDown'):
+            s = app.STORE.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, skey = s['code'], s['secret']
+            ph = page(browser); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+            app.STORE.control(code, skey, 'open', 'mm-class-dilemma-poll')
+            ph.wait_for_selector('#lock-btn', timeout=10000); ph.keyboard.press('1'); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+            inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+            inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h')
+            assert inst.evaluate("document.querySelector('.play-grid .proj-controls .btn-solid').dataset.act") == 'close'   # open: the primary button stops answers
+            assert inst.locator('.play-grid .proj-controls .btn-quiet[data-act=reveal]').count() == 1
+            inst.evaluate('document.activeElement && document.activeElement.blur()')
+            inst.keyboard.press(key); inst.wait_for_selector('text=Answers are stopped.', timeout=10000)
+            assert 'mm-class-dilemma-poll' not in app.STORE.state(code, admin=True)['revealed']
+            inst.wait_for_selector('.play-grid .proj-controls .btn-solid[data-open="mm-class-dilemma-ai-poll"]')   # stopped: the primary button is Next
+            inst.wait_for_timeout(700); inst.keyboard.press(key)
+            inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES['mm-class-dilemma-ai-poll']['question'])
+            assert not inst.locator('.rv').count()   # no split was ever shown on the way
+            assert 'mm-class-dilemma-poll' not in app.STORE.state(code, admin=True)['revealed']
+            assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()

@@ -9,7 +9,7 @@
 **Before the class starts (arrive at 14:15, 30 minutes before the 14:45 start)**
 1. Plug in the laptop and connect the projector. Press **Windows key + P** and choose **Extend**.
 2. Double-click **start_cambridge.bat** no later than 14:30, which is 15 minutes before the start. If the first try prints NO SHORT LINK or an error, there is still time for one more. A black window opens. After about half a minute, and at most a few minutes, the browser shows the instructor console with the session already created.
-3. Click **Projector view**, drag that browser window to the projector screen and press **F11**. The screen shows the room code, the short join link and a QR code. The projected card shows no buttons. Space, Enter or a clicker's Page Down press the main button (Reveal, then Next, then the results). Move the mouse to the bottom right to see the buttons, and press **Esc** to leave the projector view.
+3. Click **Projector view**, drag that browser window to the projector screen and press **F11**. The screen shows the room code, the short join link and a QR code. The projected card shows no buttons. Space, Enter or a clicker's Page Down press the main button (Reveal, then Next, then the results; on the first moral poll it is Stop answers, then Next, see below). Move the mouse to the bottom right to see the buttons, and press **Esc** to leave the projector view.
 4. Open the deck in your PDF viewer, full screen on the projector. Alt+Tab switches between the deck and the game. Practise that switch ten times the day before. On the day, press Alt+Tab once, then press the clicker once. If the screen did not change, look before pressing again, because a second press in the game window reveals or moves on.
 5. Keep the black window open. While it is open the laptop does not go to sleep. Do not close the lid.
 
@@ -25,5 +25,10 @@ The black window prints `NO SHORT LINK` when is.gd and TinyURL both failed. The 
 - Black window closed: the class link ends. Double-click again. There is a new link and a new session, so the room joins again.
 - A fresh session without closing anything: type `new` and press Enter. The room joins again with the new code.
 
-**Next decision after a poll**
-When answers stop on a poll that the next poll compares with (the brakes fail, then the same dilemma with advice), the console offers **Next** straight away, so the room does not see its own split before the second poll. Reveal still comes first on Space or Enter.
+**The two moral polls (M1, then M2)**
+M1 is the first poll (the brakes fail). M2 is the same dilemma with the AI message, and it compares with M1. The room must not see its own M1 split before M2, so on M1 the main button never reveals:
+1. M1 is open. When most answers are in, press Space, Enter or the clicker once. That stops answers. Nothing is shown to the room.
+2. Press once more. That opens M2, "The brakes fail, with advice". Still nothing about M1 is shown.
+3. When M2 answers are in, press once to stop answers and once to reveal. The reveal shows both splits and how many changed their answer.
+
+Reveal to the room stays on the console as a quiet button for M1. If you click it by mistake, carry on: M2 still compares, but the room has seen its first split. On every other decision the main button is still Reveal, then Next, then the results.

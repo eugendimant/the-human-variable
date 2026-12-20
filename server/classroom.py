@@ -115,7 +115,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         k, m = tally(a[0] for a in answers if a)
         if k is not None:
             out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
-            if k not in top: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
+            if k not in top and k != rank_start(c)[0]: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
     elif f == 'allocate':
         v = c['allocate']['values']; best = c['allocate'].get('best') or [v.index(max(v))]
         k, m = tally((a.index(max(a)) if a.count(max(a)) == 1 else None) for a in answers)
@@ -448,7 +448,8 @@ def public_challenge(c: dict) -> dict:
 def rank_start(c: dict) -> list:
     """The order a ranking opens on, on every phone and on the projector list: fixed per decision and never the study's order,
     so locking without touching anything cannot score full marks and the projected list never shows the answer.
-    Only the exact answer is excluded, so the start order says nothing else about it."""
+    Only the exact answer is excluded, so the start order says nothing else about it. Every phone opens on this order, so a room that keeps its first
+    item has not made a pick: popular() never reports that first item as the room's consensus miss."""
     rnd = random.Random('rank-start:' + c['id']); n = len(c['rankAnswer'])
     for _ in range(200):
         o = list(range(n)); rnd.shuffle(o)

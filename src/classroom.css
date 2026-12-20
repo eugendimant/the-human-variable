@@ -96,7 +96,7 @@ body.projector:has(.rv) .proj-left .lesson p{line-height:1.4}body.projector:has(
 body.projector .join-banner{padding:10px 22px}
 body.projector .join-code{font-size:clamp(52px,4.2vw,64px)}   /* the code and the QR keep their size in every state, latecomers join after the first reveal (council round 2) */
 body.projector .qr{width:104px;height:104px}
-body.projector .join-url{font-size:clamp(21px,1.75vw,28px);overflow-wrap:anywhere}
+body.projector .join-url{font-size:clamp(36px,2.9vw,40px);overflow-wrap:anywhere}
 body.projector .present-opts li{padding-top:8px;padding-bottom:8px}
 body.projector .play-grid>.card{padding-top:28px;padding-bottom:28px}
 body.projector .play-grid>.card:not(:has(.rv)) .scene{font-size:clamp(19px,1.7vw,26px)}
