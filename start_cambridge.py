@@ -3,7 +3,8 @@
 Starts the server on this laptop with a passcode made up at launch, opens a free Cloudflare
 quick tunnel (no account), creates the class session and opens the instructor console at the
 public address, so the join link, QR code and room code on screen work from any laptop.
-Close this window to stop everything.
+Press Ctrl+C or type quit and press Enter to stop everything and remove the temporary answers folder. Closing the window with its X also stops the
+server and the tunnel, but Windows then skips the clean-up, so the folder stays in the temporary folder until the next launch removes it.
 """
 from __future__ import annotations
 import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser
@@ -64,7 +65,50 @@ def build_id() -> str:
             text = (ROOT / 'BUILD').read_text(encoding='utf-8').strip()
             if re.fullmatch(r'[0-9a-f]{4,40}', text): short = text
         except OSError: pass
+    if short is None: short = git_head_short(ROOT)   # git is missing, or refuses a shared drive, and BUILD still holds the unexpanded line (loop 13)
     return f'{version} {short}' if short else version
+
+
+def git_head_short(root: Path) -> str | None:
+    """The first 7 characters of the commit in .git/HEAD, read as plain files: a detached HEAD holds the hash itself, a branch names a ref file
+    or a line in packed-refs. None when this folder is not a checkout or the files cannot be read."""
+    try:
+        git = root / '.git'
+        if git.is_file():   # a worktree or submodule: ".git" holds "gitdir: <path>"
+            m = re.match(r'gitdir:\s*(.+)', git.read_text(encoding='utf-8').strip())
+            if not m: return None
+            git = (root / m.group(1).strip()).resolve()
+        head = (git / 'HEAD').read_text(encoding='utf-8').strip()
+        if re.fullmatch(r'[0-9a-f]{40}', head): return head[:7]
+        m = re.fullmatch(r'ref:\s*(\S+)', head)
+        if not m: return None
+        ref = m.group(1)
+        try:
+            val = (git / ref).read_text(encoding='utf-8').strip()
+            if re.fullmatch(r'[0-9a-f]{40}', val): return val[:7]
+        except OSError: pass
+        for line in (git / 'packed-refs').read_text(encoding='utf-8').splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1] == ref and re.fullmatch(r'[0-9a-f]{40}', parts[0]): return parts[0][:7]
+    except (OSError, UnicodeDecodeError): pass
+    return None
+
+
+STALE_DATA_HOURS = 3.0   # a thv_data_ folder untouched for this long belongs to an earlier launch
+
+
+def clean_stale_data_dirs(hours: float = STALE_DATA_HOURS, base: Path | None = None) -> int:
+    """Remove thv_data_ folders that earlier launches left in the temporary folder (a window closed with its X skips the clean-up). Only folders whose newest
+    file is older than `hours` go, so a launch that is still running is never touched. Returns how many were removed; never raises."""
+    root, removed, limit = Path(base or tempfile.gettempdir()), 0, time.time() - hours * 3600
+    try: found = [d for d in root.glob('thv_data_*') if d.is_dir() and not d.is_symlink()]
+    except OSError: return 0
+    for d in found:
+        try:
+            newest = max([d.stat().st_mtime] + [f.stat().st_mtime for f in d.rglob('*')])
+            if newest < limit: shutil.rmtree(d, ignore_errors=True); removed += not d.exists()
+        except OSError: continue
+    return removed
 
 
 def fresh_data_dir(root: Path = ROOT) -> Path:
@@ -228,9 +272,9 @@ def join_lines(public: str, session: dict) -> list:
 
 
 def key_action(line: str):
-    """What a line typed in the black window does: 'new' starts a fresh session, an empty line or "console" opens the console again, anything else is ignored."""
+    """What a line typed in the black window does: 'new' starts a fresh session, 'quit' ends the class, an empty line or "console" opens the console again, anything else is ignored."""
     word = line.strip().lower()
-    return 'new' if word == 'new' else 'console' if word in ('', 'console') else None
+    return 'new' if word == 'new' else 'quit' if word == 'quit' else 'console' if word in ('', 'console') else None
 
 
 REOPEN_GAP = 5.0   # seconds: a second Enter inside this window is ignored, so a double press never opens two consoles
@@ -239,6 +283,14 @@ REOPEN_GAP = 5.0   # seconds: a second Enter inside this window is ignored, so a
 def reopen_ok(now: float, last: float, gap: float = REOPEN_GAP) -> bool:
     """True when enough time has passed since the console was last opened for another Enter to open it again."""
     return now - last >= gap
+
+
+def tunnel_down_lines(local: str) -> list:
+    """What the black window says when only the public link has stopped. The game server and every answer stay; the console still works on this laptop."""
+    return ['', 'THE PUBLIC LINK IS DOWN. The laptops in the room can no longer reach the game, and a new link would be a new address.',
+            'The game server is still running and no answer has been lost. Press Enter here to open the console on this laptop and download the answers (CSV).',
+            f'  Console on this laptop: {local}/classroom',
+            'Type quit and press Enter to stop everything and remove the temporary answers folder.']
 
 
 def console_link(public: str, session: dict) -> str:
@@ -253,7 +305,8 @@ def main() -> None:
     if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
     port = free_port()
-    data_dir = fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync, and is deleted when this window closes
+    clean_stale_data_dirs()   # folders an earlier launch left behind when its window was closed with the X
+    data_dir = fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (Ctrl+C, quit, or the server stopping)
     env = server_env(passcode, port, data_dir)
     procs = []
     try:
@@ -277,21 +330,30 @@ def main() -> None:
         say('If you close the browser tab, click this window and press Enter once. The console opens again on the same session.')
         say('To start a fresh session instead, type new and press Enter.')
         say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
+        link = {'base': public, 'up': True, 'quit': False}   # the address the console opens at: the public one, or this laptop's own once the tunnel has stopped
         def keys():
             nonlocal session, opened
             try:
                 for line in sys.stdin:
                     what = key_action(line)
+                    if what == 'quit': link['quit'] = True; return
                     if what == 'new':
+                        if not link['up']: say('The public link is down, so a new session could not be joined from other laptops. Type quit and press Enter, then double-click again.'); continue
                         session = create_session(port, passcode, public); say(f'New session {session["code"]}.')
                         for ln in join_lines(public, session): say(ln)
                     elif what is None: continue   # a stray key and Enter does nothing
                     elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
-                    open_console(console_link(public, session)); opened = time.time()
+                    open_console(console_link(link['base'], session)); opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
-        while all(p.poll() is None for p in procs): time.sleep(2)
-        say('The server or the public link stopped. Close this window and double-click again. The room will need the new link.')
+        server, tunnel = procs
+        while server.poll() is None and not link['quit']:
+            if link['up'] and tunnel.poll() is not None:   # only the public link stopped: the server and the answers stay (loop 13)
+                link['up'] = False; link['base'] = f'http://127.0.0.1:{port}'
+                for ln in tunnel_down_lines(link['base']): say(ln)
+            time.sleep(2)
+        if link['quit']: say('Stopping the class and removing the temporary answers folder.')
+        else: say('The game server stopped. Close this window and double-click again. The room will need the new link.')
     except KeyboardInterrupt:
         pass
     finally:

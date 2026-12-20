@@ -946,12 +946,12 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         agg = app.STORE.aggregate(code, seq[0]); assert agg['nMoved'] == 0 and all(v is not None for v in agg['meanPosition'])   # loop 10: the average counts every answer, and the count of answers that moved more than one pair is kept apart
         app.STORE.submit(code, app.STORE.join(code)['token'], list(cl.CHALLENGES[seq[0]]['rankAnswer']))   # a laptop that really ordered the wallets
         inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.rv')
-        first = inst.text_content('.rp-first'); assert first.strip() == '1 of 2 answers changed the starting order by more than one swap.', first
+        assert not inst.is_visible('.rp-first') and 'starting order' not in inst.inner_text('body') and 'swap' not in inst.inner_text('body')   # loop 13: the projector never says it
         assert 'The room put' not in inst.inner_text('.rv-col') and 'none yet' not in inst.inner_text('.rv-col') and 'average place' not in inst.inner_text('.rv-col').lower() and 'neighbouring' not in inst.inner_text('body') and inst.locator('.rp-room').count() == 0   # loop 11: no average place on the wall, because the lowest average is the room's first place
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
-        assert ph.text_content('.rp-first').strip() == '1 of 2 answers changed the starting order by more than one swap.' and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
+        assert ph.text_content('.rp-first').strip() == 'Some answers stayed close to the starting order.' and 'swap' not in ph.inner_text('body') and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
@@ -1396,14 +1396,14 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
         t = ph.inner_text('.focus-card'); assert t.count('High stakes:') == 1 and 'avoiding the fine cost' not in t and 'high stakes' in t and 'low stakes' in t, t
-        # a reopened tab is the same participant once the first tab has been quiet; a second tab beside a live one is a new participant
+        # a reopened tab is the same participant as soon as the first tab has closed; a second tab beside a live one is a new participant
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         n1 = num(ph); ph.wait_for_timeout(2500)
         beside = ctx.new_page(); beside.goto(base + f'/?room={code}&edition=cambridge'); beside.wait_for_selector('.focus-card, .room-wait'); assert num(beside) != n1
         beside.close(); ph.wait_for_timeout(2500); ph.close()   # the first tab polls once more after the second closes, then both are gone
         again = ctx.new_page(); again.goto(base + '/')
         recent = again.evaluate("JSON.parse(localStorage.getItem('room-last')).seen"); import time as _t; assert _t.time() * 1000 - recent < 20000
-        again.goto(base + f'/?room={code}&edition=cambridge'); again.wait_for_selector('.focus-card, .room-wait'); assert num(again) != n1   # closed and reopened within the quiet period: still a new participant
+        again.goto(base + f'/?room={code}&edition=cambridge'); again.wait_for_selector('.focus-card, .room-wait'); assert num(again) == n1   # loop 13: a tab that closed is taken over at once, so a quick reopen is the same person and leaves no ghost
         again.close(); again = ctx.new_page(); again.goto(base + '/')
         again.evaluate("(()=>{const m=JSON.parse(localStorage.getItem('room-last')); m.seen=Date.now()-60000; localStorage.setItem('room-last', JSON.stringify(m))})()")
         n2 = json.loads(again.evaluate("localStorage.getItem('room-last')"))['number']
@@ -1470,3 +1470,131 @@ def test_results_screen_loop_12_no_orphan_takeaway_and_none_yet_on_one_line(brow
             assert 'Decision by decision' in txt
             inst.close()
     finally: srv.shutdown()
+
+
+def _loop13_room(tmp_path, name, names=('Alexandria Konstantin', 'Ola', 'Mei', 'Dr. Okonkwo-Pemberton Jr', 'P5')):
+    """A server and a Cambridge room where every decision has been revealed, the two polls were answered by everyone and the estimates by some."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / f'{name}.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+    toks = [S.join(code, n)['token'] for n in names]
+    for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+        S.control(code, key, 'open', cid)
+        c = cl.CHALLENGES[cid]
+        for k, t in enumerate(toks):
+            if c['format'] == 'poll': S.submit(code, t, (k % 2), None)
+            elif c['format'] == 'estimate' and k < 4: S.submit(code, t, int(c['estimate']['min'] + (c['estimate']['max'] - c['estimate']['min']) * (0.3 + 0.1 * k)), None)
+        S.control(code, key, 'reveal')
+    return app, S, srv, base, s, code, key, toks
+
+
+def test_loop13_projector_results_axis_takeaway_gap_and_long_names(browser, tmp_path):
+    """A dot never lands on the '100%' label (the axis columns are the rows' columns), the Takeaway is its own full-width row of at least 32 px under both
+    columns with a visible gap above 'Top three', a 21-character name is shown in full, and the screen still fits 1280x720 with nothing under 20 px."""
+    app, S, srv, base, s, code, key, toks = _loop13_room(tmp_path, 'l13r')
+    try:
+        for w, h in ((1280, 720), (1366, 768)):
+            inst = page(browser, w, h); inst.goto(base + '/classroom')
+            inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+            S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
+            m = inst.evaluate("""() => {
+              const R = e => e.getBoundingClientRect(), q = s => document.querySelector(s), z = parseFloat(document.body.style.zoom || 1);
+              const tracks = [...document.querySelectorAll('.sb-rows .sb-track')].map(R), ends = Math.max(...tracks.map(r => r.right)), starts = Math.min(...tracks.map(r => r.left));
+              const labels = [...document.querySelectorAll('.sb-axis > span > span')].map(R);
+              const dots = [...document.querySelectorAll('.sb-track i')].map(R);
+              const overlap = dots.filter(d => labels.some(l => d.right > l.left && d.left < l.right && d.bottom > l.top && d.top < l.bottom)).length;
+              const take = q('.sb-take'), card = q('.sb-card'), top = q('.sb-top').previousElementSibling, shift = q('.sb-shift'), sum = q('.sb-sum');
+              const names = [...document.querySelectorAll('.sb-top strong')].map(e => [e.textContent, e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'block']);
+              return { zoom: z, left0: labels[0].left - starts, right100: ends - labels[1].right, overlap,
+                       takeFont: parseFloat(getComputedStyle(take).fontSize), takeW: R(take).width, cardW: R(card).width, takeTop: R(take).top, colsBottom: Math.max(R(q('.sb-main')).bottom, R(q('.sb-list')).bottom),
+                       inGrid: !!take.closest('.sb-grid'), gap: shift ? R(top).top - R(shift).bottom : null, hasShift: !!shift, top: names, fits: R(card).bottom <= innerHeight + 1, sh: document.documentElement.scrollHeight,
+                       small: [...card.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.sr-only, .proj-controls') && parseFloat(getComputedStyle(e).fontSize) * z < 19.5).map(e => e.className + ':' + e.textContent.slice(0, 30)) } }""")
+            assert abs(m['left0']) <= 2 and abs(m['right100']) <= 2, (w, m)   # the 0% label starts where the tracks start and the 100% label ends where they end
+            assert m['overlap'] == 0, (w, m)
+            assert m['takeFont'] >= 32 and not m['inGrid'] and m['takeW'] >= 0.9 * (m['cardW'] - 60) and m['takeTop'] >= m['colsBottom'] - 1, (w, m)   # own row, full width, under both columns
+            assert m['hasShift'] and m['gap'] >= 12, (w, m)   # the M2 sentence is not read as part of what follows
+            assert m['fits'] and m['sh'] <= h + 1 and not m['small'], (w, m)
+            tops = [t for t, ok in m['top']]; assert 'Alexandria Konstantin' in tops and all(ok for t, ok in m['top']), (w, m['top'])
+            assert 'Alexandria Konst ' not in inst.inner_text('.sb-top')
+            assert m['takeFont'] * m['zoom'] >= 20, (w, m)
+            inst.close()
+    finally:
+        srv.shutdown()
+
+
+def test_loop13_projector_toggle_refits_a_reveal_and_the_results_already_on_screen(browser, tmp_path):
+    """Clicking Projector view on a console that already shows a revealed decision or the results fits the screen without any resize of the window."""
+    app, S, srv, base, s, code, key, toks = _loop13_room(tmp_path, 'l13t')
+    try:
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)}))"); inst.reload(); inst.wait_for_selector('.join-code')
+        for cid in ('dimant-deviant-choice', 'mm-class-dilemma-ai-poll', 'civic-wallet-rank'):
+            S.control(code, key, 'open', cid); S.control(code, key, 'reveal'); inst.wait_for_timeout(1800)
+            inst.wait_for_selector('.rv'); assert not inst.evaluate("document.body.classList.contains('projector')")
+            inst.locator('[data-act=projector]:not(.proj-exit)').click()   # a real click scrolls the console down to its button, as on the day
+            inst.wait_for_timeout(300)
+            assert inst.evaluate("document.body.classList.contains('projector')") and inst.evaluate("window.scrollY") == 0
+            assert inst.evaluate("document.documentElement.scrollHeight") <= 721, (cid, inst.evaluate("document.documentElement.scrollHeight"))
+            inst.evaluate("document.querySelector('.proj-exit').click()"); inst.wait_for_timeout(200)
+        S.control(code, key, 'results'); inst.wait_for_selector('.sb-card', timeout=10000)
+        inst.locator('[data-act=projector]:not(.proj-exit)').click(); inst.wait_for_timeout(300)
+        assert inst.evaluate("document.documentElement.scrollHeight") <= 721 and inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom") <= 721
+        assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop13_a_quick_reopen_and_a_later_reopen_are_the_same_participant_with_the_same_answers(browser, tmp_path):
+    """Closing a tab marks its participant as free to take over at once, so a reopen inside 20 seconds leaves no ghost and a later reopen returns the answers.
+    A second tab opened beside a live one is still its own participant."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l13j.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        n_people = lambda: S.db().execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]
+        num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        n1 = num(ph); S.control(code, key, 'open', 'misperceived-norms-support'); ph.wait_for_selector('#est', timeout=10000)
+        ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.locked-echo'); ph.wait_for_timeout(1800)
+        assert n_people() == 1
+        ph.close()   # quick reopen: no wait at all
+        quick = ctx.new_page(); quick.goto(base + f'/?room={code}&edition=cambridge'); quick.wait_for_selector('.locked-echo, .room-wait, .focus-card', timeout=10000)
+        assert num(quick) == n1 and n_people() == 1, (num(quick), n1, n_people())   # no ghost participant
+        quick.wait_for_selector('.locked-echo', timeout=10000); assert 'Your answer is in' in quick.inner_text('body')
+        # a second tab beside the live one is its own participant
+        beside = ctx.new_page(); beside.goto(base + f'/?room={code}&edition=cambridge'); beside.wait_for_selector('.focus-card, .room-wait'); assert num(beside) != n1 and n_people() == 2
+        beside.close(); quick.wait_for_timeout(3200); quick.close()   # the live tab writes the record again at its next poll, then it closes too
+        # a later reopen (the record is old) still returns the first participant, with the answer
+        later = ctx.new_page(); later.goto(base + '/')
+        later.evaluate("(()=>{const m=JSON.parse(localStorage.getItem('room-last')); m.seen=Date.now()-60000; localStorage.setItem('room-last', JSON.stringify(m))})()")
+        later.goto(base + f'/?room={code}&edition=cambridge'); later.wait_for_selector('.locked-echo, .room-wait, .focus-card', timeout=10000)
+        assert num(later) == n1 and n_people() == 2, (num(later), n1, n_people())   # the second participant is the tab that was open beside; nobody else was made
+        later.wait_for_selector('.locked-echo', timeout=10000); assert 'Your answer is in' in later.inner_text('body')
+        S.control(code, key, 'reveal'); later.wait_for_selector('#r-h', timeout=10000)
+        assert 'You did not answer this one' not in later.inner_text('body')
+    finally:
+        srv.shutdown()
+
+
+def test_loop13_join_says_a_name_is_optional_and_shows_on_the_scoreboard(browser, tmp_path):
+    """The Cambridge front page and the waiting screen both say, in one short line, that a name is optional and appears on the room's scoreboard,
+    and both fields take a full name (24 characters)."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l13n.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    line = 'Your name, optional. It shows on the room’s scoreboard.'
+    try:
+        code = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027')['code']
+        pg = page(browser, 390, 844); pg.goto(base + '/?edition=cambridge'); pg.wait_for_selector('#join-name')
+        assert pg.text_content('label[for=join-name]').strip() == line and pg.get_attribute('#join-name', 'maxlength') == '24'
+        pg.goto(base + f'/?room={code}&edition=cambridge'); pg.wait_for_selector('#room-name-in')
+        assert pg.text_content('label[for=room-name-in]').strip() == line and pg.get_attribute('#room-name-in', 'maxlength') == '24'
+        pg.fill('#room-name-in', 'Alexandria Konstantin'); pg.click('.room-name .btn'); pg.wait_for_selector('text=shown as Alexandria Konstantin', timeout=10000)
+        assert not pg.errors, pg.errors
+    finally:
+        srv.shutdown()

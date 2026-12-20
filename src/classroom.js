@@ -172,11 +172,11 @@ function reveal(c, a) {
     <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker rv-cite">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
 }
 
-// How many of the room's answers changed the starting order by more than one swap, i.e. did more than the lock demands.
-// The reveal never shows the room's average place, because the lowest average is what the room put first (loop 11).
+// Said plainly on a phone or laptop, and not at all on the projector: "starting order" is never shown there (loop 13). Answers that stayed within one swap of the
+// starting order still count in the average, so the line only says they exist.
 function movedLine(a) {
-  const n = a.n || 0, m = a.nMoved || 0; if (!n) return '';
-  return `<p class="rp-first">${m ? `${m} of ${n} ${n === 1 ? 'answer' : 'answers'} changed the starting order by more than one swap.` : `No answer changed the starting order by more than one swap.`}</p>`;
+  const n = a.n || 0, m = a.nMoved || 0; if (!n || m >= n) return '';
+  return `<p class="rp-first proj-hide">${n === 1 ? 'The answer stayed' : m ? 'Some answers stayed' : 'Every answer stayed'} close to the starting order.</p>`;
 }
 
 // What guessing alone would match, in plain words, for the decisions on this screen: the chance differs by format
@@ -225,9 +225,9 @@ function results(sb) {
   const take = '<p class="sb-take"><span class="sb-take-k">Takeaway</span> Before you launch a fix, ask what it tells people.</p>';   // the text sits directly in the block: tieEnds reads clientWidth, which an inline strong does not have (loop 12)
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
-    <div class="sb-grid"><div class="sb-main">${lead}${take}</div>
+    <div class="sb-grid"><div class="sb-main">${lead}</div>
     <div class="sb-list"><h3 class="sb-h3">Share of the room that matched the study</h3><p class="sb-rule">A match is the study’s answer, its order or a figure in the range shown.</p><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}${rowRule(d.id)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><p class="kicker sb-chance">${esc(chanceNote(sb))}</p><div class="sb-sum">${sb.shift ? `<p class="sb-shift">After the scripted message in the second brakes-fail poll, ${sb.shift.both === 1 ? `the one person who answered both <strong>${sb.shift.moved ? 'changed' : 'kept'}</strong> their answer.` : sb.shift.moved === 0 ? `<strong class="num">none</strong> of the <strong class="num">${sb.shift.both}</strong> who answered both changed their answer.` : `<strong class="num">${sb.shift.moved}</strong> of <strong class="num">${sb.shift.both}</strong> who answered both changed their answer.`}</p>` : ''}
-      <div><span class="kicker">Top three, average score per answered decision</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls"><button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
+      <div><span class="kicker">Top three, average score per answered decision</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls"><button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div>${take}</div>`;   // the Takeaway is its own full-width row under both columns, so the M2 sentence is not read as part of it (loop 13); the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
 }
 
 let showPicker = false;
@@ -250,12 +250,12 @@ let pollMisses = 0;
 function fitProjector() {   // the projected page always fits its screen, at 1280x720 as at 1440x900 (review 38, I-3)
   const b = document.body; b.style.zoom = '';
   if (!b.classList.contains('projector')) return;
-  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card, .play-grid>.sb-card')].map(e => e.getBoundingClientRect().bottom)) + 20;   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
+  const bottom = () => Math.max(0, ...[...document.querySelectorAll('.join-banner, .play-grid>.card, .play-grid>.sb-card')].map(e => e.getBoundingClientRect().bottom + scrollY)) + 20;   // plus the scroll position: the console is usually scrolled to its Projector view button when the view is switched on, and the fit measured the content as already above the screen's bottom (loop 13)   // the content's own bottom edge on the screen, not the wrapper's padding (review 39, I-3)
   b.classList.remove('proj-tight', 'cite-left'); let z = 1;
   // The zoom shrinks everything, so any text that would land under 20 px on the screen is enlarged by the inverse of the zoom (loop 2: nothing the room reads is under 20 px)
   const texts = [...document.querySelectorAll('.join-banner *, .play-grid>.card *, .sb-card *')].filter(e => !e.closest('.sr-only, .proj-controls') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
     .map(e => { e.style.fontSize = ''; const svg = e.tagName.toLowerCase() === 'text' ? e.ownerSVGElement : null; return { e, fs: parseFloat(getComputedStyle(e).fontSize), svg } });
-  const keepLegible = zoom => { for (const t of texts) { const sc = t.svg ? t.svg.getBoundingClientRect().width / t.svg.viewBox.baseVal.width : zoom; t.e.style.fontSize = t.fs * sc < 20 && sc > 0 ? (20 / sc).toFixed(2) + 'px' : '' } };
+  const keepLegible = zoom => { for (const t of texts) { const sc = t.svg ? t.svg.getBoundingClientRect().width / t.svg.viewBox.baseVal.width : zoom; const floor = t.e.matches('.sb-take') ? 32 : 20; t.e.style.fontSize = t.fs * sc < floor && sc > 0 ? (floor / sc).toFixed(2) + 'px' : '' } };   // the results Takeaway keeps 32 px on the screen (loop 13)
   keepLegible(1);   // at full size only the figures' own text can be small: it is scaled with its drawing
 
   const L = qs('.play-grid>.card>.proj-left'), R = qs('.play-grid>.card>.rv-col');   // the source line goes to whichever column of the reveal is shorter (council round 2)
@@ -304,7 +304,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.open) { showPicker = false; await control('open', b.dataset.open); return }
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
-  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } render(); if (on) { scrollTo(0, 0); qs('.stage-h')?.focus({ preventScroll: true }) } return }   // re-rendered: the projected reveal places its controls in the evidence column
+  if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } if (on) scrollTo(0, 0); render(); dispatchEvent(new Event('resize')); if (on) qs('.stage-h')?.focus({ preventScroll: true }); return }   // scrolled to the top first and refitted after the render: a console scrolled down to its Projector view button was measured as already fitting (loop 13); re-rendered so the projected reveal places its controls in the evidence column   // the resize event refits a reveal or results screen that was already showing when the view was toggled, in a window that never changes size (loop 13)   // re-rendered: the projected reveal places its controls in the evidence column
   if (a === 'results') { showPicker = false; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
   if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
   if (a === 'preset-clear') { await control('preset', ''); return }

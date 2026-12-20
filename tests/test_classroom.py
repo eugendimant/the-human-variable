@@ -151,8 +151,8 @@ def test_sequence_is_loaded_and_reported(store):
 
 def test_display_names_are_cleaned_and_limited(store):
     code = store.create()['code']
-    cases = {'Helena': 'Helena', '  J.   Okafor  ': 'J. Okafor', 'A\u202eB\u200bC\x00D\x07': 'A B C D', 'x' * 40: 'x' * 16 + '\u2026', 'Jonathan Feather Smith': 'Jonathan Feather\u2026', 'Maximilian Alexander': 'Maximilian\u2026',
-             '<img src=x onerror=1>': '<img src=x\u2026', 'Z\u0337\u0322\u0321a': 'Z\u0337a', '\n\t': '', 'Zoë': 'Zoë'}
+    cases = {'Helena': 'Helena', '  J.   Okafor  ': 'J. Okafor', 'A\u202eB\u200bC\x00D\x07': 'A B C D', 'x' * 40: 'x' * 24 + '\u2026', 'Jonathan Feather Smith': 'Jonathan Feather Smith', 'Maximilian Alexander': 'Maximilian Alexander', 'Alexandria Konstantinopoulou': 'Alexandria\u2026', 'Dr. Maximilian von Habsburg': 'Dr. Maximilian von\u2026', 'Alexandria Konstantin': 'Alexandria Konstantin',
+             '<img src=x onerror=1>': '<img src=x onerror=1>', '<img src=x onerror=alert(1)>': '<img src=x\u2026', 'Z\u0337\u0322\u0321a': 'Z\u0337a', '\n\t': '', 'Zoë': 'Zoë'}
     for raw, want in cases.items():
         assert store.join(code, raw)['name'] == want, (raw, store.join(code, raw)['name'])
     assert store.join(code, 12345)['name'] == '' and store.join(code, ['a'])['name'] == ''

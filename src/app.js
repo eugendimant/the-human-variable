@@ -231,7 +231,7 @@ function editionHome() {   // the class's own front page: the session's title, w
   const p = EDITION, here = p.ids.map(id => BANK.challenges.find(c => c.id === id)).filter(Boolean), polls = here.filter(c => c.format === 'poll' || c.classOnly).length, n = here.length - polls;
   return `<section class="section wrap ed-home" aria-labelledby="ed-h"><h1 id="ed-h">${esc(p.title)}</h1><p class="hero-lede">${esc(p.blurb)}</p>
     <form data-form="join" class="ed-join"><label for="join-code">Session code, from the screen at the front</label><input id="join-code" class="ed-field ed-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPM">
-    <label for="join-name">Your name on the room’s results, optional</label><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional">
+    <label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label><input id="join-name" class="ed-field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Optional">
     <button class="btn btn-solid btn-lg">Join a class</button></form>
     <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}There are ${NUMWORD[n] || n} decisions, each from a published study${polls ? `, and ${NUMWORD[polls] || polls} class ${polls === 1 ? 'poll' : 'polls'} with no right answer` : ''}. You answer each one, the room’s answers appear next to the evidence, and the session closes with the room’s results.</p><p class="ed-note">${esc(scoreRule())}</p></section>`;
 }
@@ -721,16 +721,23 @@ async function roomName(name) {   // set or clear the name on the room's results
   catch (e) { notice(e.message || 'The name was not saved. Try again.') }
 }
 // A laptop that closed its tab and opens the link again is the same participant (loop 9). The live tab writes its token and a last-seen time to this browser
-// at every poll. A tab that finds no token of its own adopts that record only when the room code matches and the writer has been silent for 20 seconds,
-// so a second tab opened beside a live one still joins as its own participant, and a stale record never outlives six hours.
+// at every poll. A tab that finds no token of its own adopts that record when the room code matches and either the tab that wrote it has said it is closing
+// (pagehide sets `closed`, loop 13: a quick reopen is then the same person at once and no ghost participant is left behind) or the writer has been silent for
+// 20 seconds. A second tab opened beside a live one finds no `closed` flag and a fresh time, so it still joins as its own participant, and a stale record never outlives six hours.
 const ROOM_REJOIN_QUIET_MS = 20000, ROOM_REJOIN_MAX_MS = 6 * 3600 * 1000;
 function roomSeen(R) { if (R && R.token) store.set('room-last', { code: R.code, token: R.token, number: R.number, name: R.name || '', seen: Date.now() }) }
 function roomAdopt(code) {
   const m = store.get('room-last', null), age = m ? Date.now() - m.seen : 0;
-  if (!m || m.code !== code || typeof m.token !== 'string' || !(age > ROOM_REJOIN_QUIET_MS && age < ROOM_REJOIN_MAX_MS)) return null;
+  if (!m || m.code !== code || typeof m.token !== 'string' || !((m.closed || age > ROOM_REJOIN_QUIET_MS) && age < ROOM_REJOIN_MAX_MS)) return null;
   try { sessionStorage.setItem('thv:room:' + code, m.token); sessionStorage.setItem('thv:room:' + code + ':n', m.number ?? ''); sessionStorage.setItem('thv:room:' + code + ':name', m.name || '') } catch { }
+  store.set('room-last', { code: m.code, token: m.token, number: m.number, name: m.name || '', seen: Date.now() })   // taken: a second tab opened a moment later is a new participant, not a second copy of this one
   return m.token;
 }
+addEventListener('pagehide', () => {   // this tab is going away: its participant can be taken over at once. A reload keeps its own token in sessionStorage, so it never reads this flag
+  const R = st.room; if (!R || !R.token) return;
+  const m = store.get('room-last', null); if (m && m.code === R.code && m.token === R.token) store.set('room-last', { ...m, closed: true });
+});
+addEventListener('pageshow', e => { if (e.persisted && st.room) roomSeen(st.room) });   // a page restored from the back-forward cache is live again
 async function roomJoin(code, name = '') {
   code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 8);
   if (code.length < 4) { notice('Enter the code shown on the instructor screen.'); return }
@@ -855,7 +862,7 @@ function roomWait() {
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
     <h1 class="q" tabindex="-1">${R.phase === 'results' ? 'The room’s results are on the screen at the front.' : R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Room ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>
     ${R.phase === 'results' ? roomMine() : `<p class="scene">Keep this page open. Your answers build the room’s picture.</p>${R.phase === 'lobby' || !R.challenge ? `<p class="scene score-rule">${esc(scoreRule())}</p>` : ''}
-    <form data-form="room-name" class="room-name"><label for="room-name-in">Your name on the room’s results, optional</label><span class="tutor-line"><input id="room-name-in" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
+    <form data-form="room-name" class="room-name"><label for="room-name-in">Your name, optional. It shows on the room’s scoreboard.</label><span class="tutor-line"><input id="room-name-in" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
     <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></section>`;
 }
 // What this phone sent, in words, for the locked screen (council loop 7): the person sees their own answer while the room waits
@@ -895,11 +902,11 @@ function classPanel(c, a) {
   else if (a.taskCounts) body = `<p class="plate-h">People in the room who routed each task as the evidence suggests</p><ul class="hist">${c.delegate.tasks.map((t, i) => `<li><span>${esc(short(t.text, 60))}</span><span class="num">${[t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)} of ${a.n}</span></li>`).join('')}</ul>`;
   return `<section class="panel gap" aria-labelledby="class-h"><h2 id="class-h">The room, ${a.n} ${a.n === 1 ? 'answer' : 'answers'}</h2>${f === 'poll' ? '<p class="gap-caption" style="margin:0 0 8px">A poll of the room, with no answer key and no score.</p>' : `<p class="gap-caption" style="margin:0 0 8px">${a.meanScore === null || a.meanScore === undefined ? 'No answers yet.' : `Average score ${mn(a.meanScore)} out of 100. ${a.shareCorrect ?? 0}% matched the evidence${a.meanConfidence !== null ? `, at ${a.meanConfidence}% average confidence` : ''}.`}</p>`}${body}</section>`;
 }
-// How many of the room's answers changed the starting order by more than one swap, i.e. did more than the lock demands.
-// The reveal never shows the room's average place, because the lowest average is what the room put first (loop 11).
+// Said plainly on a phone or laptop, and not at all on the projector: "starting order" is never shown there (loop 13). Answers that stayed within one swap of the
+// starting order still count in the average, so the line only says they exist.
 function movedLine(a) {
-  const n = a.n || 0, m = a.nMoved || 0; if (!n) return '';
-  return `<p class="rp-first">${m ? `${m} of ${n} ${n === 1 ? 'answer' : 'answers'} changed the starting order by more than one swap.` : `No answer changed the starting order by more than one swap.`}</p>`;
+  const n = a.n || 0, m = a.nMoved || 0; if (!n || m >= n) return '';
+  return `<p class="rp-first">${n === 1 ? 'The answer stayed' : m ? 'Some answers stayed' : 'Every answer stayed'} close to the starting order.</p>`;
 }
 // How a decision is scored, in one sentence taken from scoring.js (council round 2): shown under the score in a live class
 function scoreHow(c) {
@@ -923,7 +930,7 @@ function scoreRule() {
 }
 const NUMWORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 function joinModal() {
-  modal(`<h2>Join a class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name on the room’s results, optional</label></p><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
+  modal(`<h2>Join a class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label></p><input id="join-name" class="ed-field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
   setTimeout(() => qs('#join-code')?.focus(), 20);
 }
 
