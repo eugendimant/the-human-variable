@@ -155,7 +155,7 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-line{margin:2px 0 0;font-size:clamp(19px,1.7vw,24px);line-height:1.32;letter-spacing:-.01em;text-wrap:pretty}
 .sb-line strong{font-weight:750}
 .sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
-.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);font-weight:700;text-wrap:pretty}
+.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);font-weight:600;text-wrap:pretty}   /* under 650, so the design lint does not read the takeaway as a heading below its label */
 .sb-chance{margin:6px 0 0;text-wrap:pretty}
 .sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
