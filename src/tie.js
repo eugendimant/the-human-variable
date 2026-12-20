@@ -1,5 +1,5 @@
 // Shared by the game and the classroom pages (build.py puts it in front of app.js and classroom.js).
-// Owner, 2026-11-12: no word alone on the last line, anywhere. In every text block the last two words stay together (a nowrap span; the text itself does not change).
+// Owner, 2026-11-12: no word alone on the last line, anywhere. Loop 5: no last line of one or two words. In every text block the last three words stay together (two when three would be too wide) (a nowrap span; the text itself does not change).
 // Iteration 73: the tied pair is measured. If it is wider than 85% of its box it is put back, because it would push a long word to the next line and leave the line above short (review 45, m-I1; a long pair in a narrow column breaks one word per line).
 // Iteration 70: this walks every text block on the page instead of a list of selectors. Flex and grid boxes are skipped, because their text is an anonymous item and a nowrap span would be pushed away from the rest (review 43, M-1).
 const TIE_SKIP = 'svg,script,style,textarea,input,select,option,button,pre,code,.tutor-answer,[contenteditable],.nw';
@@ -10,12 +10,16 @@ function tieEnds(root) {
     if (e.textContent.trim().split(/\s+/).length < 3) continue;   // a block of one or two words cannot strand a word
     const cs = getComputedStyle(e), d = cs.display;
     if (/flex|grid|contents|table(?!-cell)/.test(d) || cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre') continue;
-    const m = n.textContent.match(/^([\s\S]*\S)\s+(\S+\s*)$/); if (!m) continue;
-    const head = m[1], tail = m[2], k = head.search(/\S+$/); if (k < 0) continue;
-    const pair = head.slice(k) + ' ' + tail; if (pair.trim().length > 40) continue;
-    const sp = document.createElement('span'); sp.className = 'nw'; sp.textContent = pair;
-    n.textContent = head.slice(0, k); n.after(sp);
-    if (sp.offsetWidth > e.clientWidth) { sp.remove(); n.textContent = m[0] }   // a pair wider than its box would push the page sideways: it stays as it was
+    // The last three words stay together (owner, council loop 5: a last line of one or two words is a stranded line). Three that would be wider than 85% of the box fall back to two.
+    const tx = n.textContent;
+    for (const k of [3, 2]) {   // k words are tied: the last k of this text node
+      const m = tx.match(new RegExp('^([\\s\\S]*\\S)\\s+((?:\\S+\\s+){' + (k - 1) + '}\\S+\\s*)$')); if (!m) continue;
+      if (m[2].trim().length > (k === 3 ? 48 : 40)) continue;
+      const sp = document.createElement('span'); sp.className = 'nw'; sp.textContent = m[2];
+      n.textContent = m[1] + ' '; n.after(sp);
+      if (sp.offsetWidth > (k === 3 ? .85 : 1) * e.clientWidth) { sp.remove(); n.textContent = tx; continue }   // too wide for its box: the shorter tie, then none
+      break;
+    }
   }
 }
 
@@ -27,9 +31,9 @@ function fitHeadings(root) {   // a heading with a line of one word (beside the 
     if (stranded(h)) h.style.fontSize = '';
   }
 }
-function stranded(e) {   // true when a line of the block holds one word and is not the only line
+function stranded(e) {   // true when a line of the block holds two words or fewer and is not the only line
   const r = document.createRange(), lines = []; let top = null;
   const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t;
   while ((t = w.nextNode())) for (const m of t.textContent.matchAll(/\S+/g)) { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); const y = Math.round(r.getBoundingClientRect().top / 4); if (y !== top) { lines.push(0); top = y } lines[lines.length - 1]++ }
-  return lines.length > 1 && lines.some(c => c === 1);
+  return lines.length > 1 && lines.some(c => c <= 2);
 }

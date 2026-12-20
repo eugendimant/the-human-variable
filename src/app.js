@@ -123,7 +123,8 @@ const noConf = c => true;
 function fcSync() { st.touched = st.tf != null && st.fcTouched; st.resp = st.tf == null ? 50 : st.tf ? st.fcSure : 100 - st.fcSure }
 function lockReady(c) { return S.ready(c, st.resp) && (!needsTouch(c) || st.touched) && (noConf(c) || st.confTouched) }
 function lockHint(c) {
-  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Put the items in your order' : c.format === 'allocate' ? 'Split the budget your way' : 'Make your call';
+  if (c.format === 'poll') return 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
+  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Put the items in your order' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to lock' : 'Choose an answer';
   if (c.format === 'rank' && !st.touched) return 'This is your order. Move items with the arrows, or lock it as it is.';
   return '';
 }
@@ -150,6 +151,7 @@ function finalize(c, response, confidence) {
   const res = S.score(c, response);
   const rec = { id: c.id, format: c.format, score: Math.round(res.score * 1000) / 1000, correct: res.correct, confidence, response, at: new Date().toISOString(), seed: st.seed, detail: res.detail, title: c.title, answerTitle: c.answerTitle, implication: c.implication };
   if (c.format === 'forecast') rec.outcome = c.forecast.truth ? 1 : 0;
+  { const w = answerWords(c, response); if (w) { rec.said = w.said; rec.found = w.found } }
   rec.base = S.baseline(c);   // computed while the evidence is loaded
   if (c.format === 'allocate' && Array.isArray(response)) { const cr = S.toCalibrationRecord(c, { format: 'allocate', response, correct: res.correct }); if (cr) rec.topBest = cr.outcome === 1 }   // stored now: the served bank has no answers after a reload
   if (c.format === 'poll') { rec.poll = true; st.polls.push(rec); return rec }   // the room's own choice: no score, never in the record, the round or calibration
@@ -232,7 +234,7 @@ function editionHome() {   // the class's own front page: the session's title, w
     <form data-form="join" class="ed-join"><label for="join-code">Session code, from the screen at the front</label><input id="join-code" class="ed-field ed-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPM">
     <label for="join-name">Your name on the room’s results, optional</label><input id="join-name" class="ed-field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional">
     <button class="btn btn-solid btn-lg">Join the live class</button></form>
-    <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}There are ${NUMWORD[n] || n} decisions, each from a published study${polls ? `, and ${NUMWORD[polls] || polls} class ${polls === 1 ? 'poll' : 'polls'} with no right answer` : ''}. You predict, the room’s answers appear next to the evidence, and the session closes with the room’s results.</p><p class="ed-note">${esc(scoreRule())}</p></section>`;
+    <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}There are ${NUMWORD[n] || n} decisions, each from a published study${polls ? `, and ${NUMWORD[polls] || polls} class ${polls === 1 ? 'poll' : 'polls'} with no right answer` : ''}. You answer each one, the room’s answers appear next to the evidence, and the session closes with the room’s results.</p><p class="ed-note">${esc(scoreRule())}</p></section>`;
 }
 function customRound() {
   const counts = Object.fromEntries(TRACKS.map(t => [t, ALL.filter(c => c.track === t).length]));
@@ -245,7 +247,7 @@ function instrument(c) {
   if (c.format === 'choice' || c.format === 'causal' || c.format === 'multi' || c.format === 'poll') {
     const isEv = i => c.format === 'poll' ? false : c.format === 'multi' ? c.multiAnswers.includes(i) : i === c.answer;
     const picked = i => Array.isArray(r) ? r.includes(i) : r === i;
-    return `${c.format === 'causal' && c.dag ? dag(c.dag, rev) + (rev ? '' : '<p class="hint dag-hint">The factors in play. The reveal draws the links the study found.</p>') : ''}<div class="opts" role="group" aria-label="Answer options">${optionOrder(c).map((o, j) => `<button class="opt ${rev && isEv(o.i) ? 'is-ev' : ''}" data-choice="${o.i}" aria-pressed="${picked(o.i)}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(o.t)}</span>${rev && (isEv(o.i) || picked(o.i)) ? `<span class="mark">${picked(o.i) ? '<span class="k-you">Your call</span>' : ''}${isEv(o.i) ? '<span class="k-ev">Evidence</span>' : ''}</span>` : ''}</button>`).join('')}</div>`;
+    return `${c.format === 'causal' && c.dag ? dag(c.dag, rev) + (rev ? '' : '<p class="hint dag-hint">The factors in play. The reveal draws the links the study found.</p>') : ''}<div class="opts" role="group" aria-label="Answer options">${optionOrder(c).map((o, j) => `<button class="opt ${rev && isEv(o.i) ? 'is-ev' : ''}" data-choice="${o.i}" aria-pressed="${picked(o.i)}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(o.t)}</span>${rev && (isEv(o.i) || picked(o.i)) ? `<span class="mark">${picked(o.i) ? '<span class="k-you">Your answer</span>' : ''}${isEv(o.i) ? '<span class="k-ev">Evidence</span>' : ''}</span>` : ''}</button>`).join('')}</div>`;
   }
   if (c.format === 'estimate') {
     const e = c.estimate, v = r ?? Math.round((e.min + e.max) / 2);
@@ -315,7 +317,7 @@ function gapAxis({ min, max, unit = '%', you, ev, band, evLabel = 'Evidence', id
   const has = v => v !== null && v !== undefined;
   const anchor = x => x < L + (narrow ? 40 : 60) ? 'start' : x > R - (narrow ? 40 : 60) ? 'end' : 'middle';
   const lab = (x, txt, color, up) => `<text x="${Math.min(R, Math.max(L, x))}" y="${up ? y - 22 : y + 36}" text-anchor="${anchor(x)}" font-size="${fs}" font-weight="750" class="${color}" font-family="Schibsted Grotesk,system-ui">${esc(txt)}</text>`;
-  return `<svg class="axis-svg" viewBox="0 0 ${W} 118" role="img" aria-label="${has(you) ? 'Your call ' + fmt(you) : 'No call yet'}${has(ev) ? ', evidence ' + fmt(ev) : ''}${has(band) && has(ev) ? ', answers from ' + fmt(+(Math.max(min, ev - band)).toFixed(1)) + ' to ' + fmt(+(Math.min(max, ev + band)).toFixed(1)) + ' count as a match' : ''}">
+  return `<svg class="axis-svg" viewBox="0 0 ${W} 118" role="img" aria-label="${has(you) ? 'Your answer ' + fmt(you) : 'No answer yet'}${has(ev) ? ', evidence ' + fmt(ev) : ''}${has(band) && has(ev) ? ', answers from ' + fmt(+(Math.max(min, ev - band)).toFixed(1)) + ' to ' + fmt(+(Math.min(max, ev + band)).toFixed(1)) + ' count as a match' : ''}">
     <line x1="${L}" y1="${y}" x2="${R}" y2="${y}" class="ax-track" stroke-width="2"/>${(() => { const span = max - min, major = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(m => span / m <= 8) || span, minor = major / (major % 5 === 0 ? 5 : 2), out = []; for (let v = Math.ceil(min / minor) * minor; v <= max + 1e-9; v += minor) { const isM = Math.abs(v / major - Math.round(v / major)) < 1e-9; out.push(`<line x1="${sx(v)}" y1="${y - (isM ? 9 : 5)}" x2="${sx(v)}" y2="${y + (isM ? 9 : 5)}" class="ax-tickm${isM ? ' maj' : ''}"/>`) } return out.join('') })()}
     ${has(band) && has(ev) ? `<rect x="${sx(Math.max(min, ev - band))}" y="${y - 9}" width="${sx(Math.min(max, ev + band)) - sx(Math.max(min, ev - band))}" height="18" rx="4" class="ax-band" stroke-width="1.2"/>` : ''}
     ${has(you) && has(ev) ? `<line x1="${sx(you)}" y1="${y}" x2="${sx(ev)}" y2="${y}" class="ax-gap" stroke-width="2.5" stroke-dasharray="3 4"/>` : ''}
@@ -362,10 +364,10 @@ function gapFigure(c, rec) {
   const opt = ['choice', 'causal', 'multi'].includes(c.format), plate = !(opt && !c.chart);   // the evidence sits on a dark plate; a plain option list stays light
   const legend = opt && c.chart ? `<p class="plate-h">${esc((c.chart.note || '').replace(/\.$/, ''))}</p>` : '';   // no colour keys: every mark is labelled where it sits
   const main = opt && !c.chart ? instrument(c) : body, caption = opt && !c.chart || !cap ? '' : `<p class="gap-caption">${cap === srcLine(c) ? srcHtml(c) : esc(cap)}</p>`;
-  return `<figure class="gap${plate ? ' has-plate' : ''}" aria-labelledby="gap-h"><figcaption class="sr-only" id="gap-h">Your call against the evidence</figcaption>${plate ? `<div class="plate">${legend}${main}${caption}</div>` : `${legend}${main}${caption}`}${opt && c.chart ? `<div class="opts-recap">${instrument(c)}</div>` : ''}${shortFig(c) ? themeStrip(c, rec) : ''}</figure>`;   // the study card and the principle strip sit under the finding (review 32, m9)
+  return `<figure class="gap${plate ? ' has-plate' : ''}" aria-labelledby="gap-h"><figcaption class="sr-only" id="gap-h">Your answer against the evidence</figcaption>${plate ? `<div class="plate">${legend}${main}${caption}</div>` : `${legend}${main}${caption}`}${opt && c.chart ? `<div class="opts-recap">${instrument(c)}</div>` : ''}${shortFig(c) ? themeStrip(c, rec) : ''}</figure>`;   // the study card and the principle strip sit under the finding (review 32, m9)
 }
 // The signature moment of a numeric reveal: your number against the study's, large, with the gap between them.
-function gapHead(you, ev, gap, youLab = 'Your call', evLab = 'The study') {
+function gapHead(you, ev, gap, youLab = 'Your answer', evLab = 'The study') {
   return `<div class="gap-head"><div class="gh-cell"><span>${esc(youLab)}</span><b class="num gh-you">${esc(you)}</b></div><div class="gh-cell"><span>${esc(evLab)}</span><b class="num gh-ev">${esc(ev)}</b></div><p class="gh-gap">${esc(gap)}</p></div>`;
 }
 // The study at a glance, under the evidence: who, how, where it was published and how it was checked.
@@ -381,7 +383,7 @@ function themeStrip(c, rec) {
   const key = v => Math.round(v * 20), groups = {}; others.forEach(r => { const k = key(sk(r)); (groups[k] = groups[k] || []).push(r) });   // calls within 5 skill points share a column
   const mine = key(sk(rec)), dots = Object.entries(groups).map(([k, rs]) => { const x = sx(+k / 20), start = +k === mine ? 1 : 0, n = rs.length, shown = Math.min(n, 3 - start);
     return Array.from({ length: shown }, (_, i) => `<circle cx="${x}" cy="${y + (start + i) * 13}" r="6" class="ts-o"/>`).join('') + (n > shown ? `<text x="${x > R - 40 ? x - 10 : x + 10}" y="${y + (start + shown - 1) * 13 + 5}"${x > R - 40 ? ' text-anchor="end"' : ''} class="ts-tick">+${n - shown}</text>` : '') }).join('');   // ties stack under this call; past three, a count   // calls with the same skill stack instead of hiding each other
-  return `<div class="theme-strip"><p class="plate-h">Your calls on the principle “${esc(th.title)}”, as skill points versus guessing</p><svg viewBox="0 0 ${W} 104" role="img" aria-label="${esc(`This call ${mn(Math.round(sk(rec) * 100))}; your ${others.length} other calls on this principle: ${others.map(r => mn(Math.round(sk(r) * 100))).join(', ')}`)}"><line x1="${L}" y1="${y}" x2="${R}" y2="${y}" class="ts-ax"/><line x1="${sx(0)}" y1="${y - 14}" x2="${sx(0)}" y2="${y + 14}" class="ts-zero"/>${dots}<circle cx="${me}" cy="${y}" r="8" class="ts-me"/><text x="${Math.min(R - 40, Math.max(L + 40, me))}" y="${y - 16}" text-anchor="middle" class="ts-lab">this call</text><text x="${L}" y="${y + 56}" class="ts-tick">\u2212100</text><text x="${sx(0)}" y="${y + 56}" text-anchor="middle" class="ts-tick">0, guessing</text><text x="${R}" y="${y + 56}" text-anchor="end" class="ts-tick">100</text></svg><p class="small ts-cap">${(() => { const avg = others.reduce((t, r) => t + sk(r), 0) / others.length, d = Math.round((sk(rec) - avg) * 100); return `The small dots are your ${others.length} other calls on this principle. This call is ${Math.abs(d) < 5 ? 'close to their average' : `${Math.abs(d)} points ${d > 0 ? 'above' : 'below'} their average`}.` })()}</p></div>`;   // the marks explained in words, no colour key (review 28)
+  return `<div class="theme-strip"><p class="plate-h">Your answers on the principle “${esc(th.title)}”, as skill points versus guessing</p><svg viewBox="0 0 ${W} 104" role="img" aria-label="${esc(`This answer ${mn(Math.round(sk(rec) * 100))}; your ${others.length} other answers on this principle: ${others.map(r => mn(Math.round(sk(r) * 100))).join(', ')}`)}"><line x1="${L}" y1="${y}" x2="${R}" y2="${y}" class="ts-ax"/><line x1="${sx(0)}" y1="${y - 14}" x2="${sx(0)}" y2="${y + 14}" class="ts-zero"/>${dots}<circle cx="${me}" cy="${y}" r="8" class="ts-me"/><text x="${Math.min(R - 40, Math.max(L + 40, me))}" y="${y - 16}" text-anchor="middle" class="ts-lab">this answer</text><text x="${L}" y="${y + 56}" class="ts-tick">\u2212100</text><text x="${sx(0)}" y="${y + 56}" text-anchor="middle" class="ts-tick">0, guessing</text><text x="${R}" y="${y + 56}" text-anchor="end" class="ts-tick">100</text></svg><p class="small ts-cap">${(() => { const avg = others.reduce((t, r) => t + sk(r), 0) / others.length, d = Math.round((sk(rec) - avg) * 100); return `The small dots are your ${others.length} other answers on this principle. This answer is ${Math.abs(d) < 5 ? 'close to their average' : `${Math.abs(d)} points ${d > 0 ? 'above' : 'below'} their average`}.` })()}</p></div>`;   // the marks explained in words, no colour key (review 28)
 }
 function studyCard(c, checked = true) {
   const d = c.study || {}, s = SOURCE[c.sources[0]] || {}, rows = [['Design', d.design], ['Sample', sampleLine(c)], ['Published', s.venue ? `${s.venue}, ${s.year}` : ''], ['Checked', checked ? srcStatus(s)[0] : ''], ['Covers', checked ? c.boundary : '']].filter(r => r[1]), link = k => k === 'Published' && s.url;
@@ -430,8 +432,8 @@ function play() {
   const label = c.case ? `<p class="case-line">${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}</p>` : '';
   if (!rev) {
     const ready = lockReady(c);
-    const verb = { estimate: 'estimate', allocate: 'split', rank: 'ranking', delegate: 'routing', forecast: 'forecast' }[c.format] || 'answer';
-    return `<section class="focus">${top}<article class="focus-card" aria-labelledby="q-h">${CLASS_LOCK && !st.room && !BY_ID[c.id].answerTitle ? '<p class="lock-note" role="note">A live class is running on this server, so results for decisions it has not reached open after it reveals them. You can still make your call now.</p>' : ''}
+    const verb = { estimate: 'estimate', allocate: 'split', rank: 'ranking', delegate: 'routing' }[c.format] || 'answer';
+    return `<section class="focus">${top}<article class="focus-card" aria-labelledby="q-h">${CLASS_LOCK && !st.room && !BY_ID[c.id].answerTitle ? '<p class="lock-note" role="note">A live class is running on this server, so results for decisions it has not reached open after it reveals them. You can still answer it now.</p>' : ''}
       <div class="q-col"><p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}
       ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1><p class="hint fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>${c.format === 'multi' ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
       </div><div class="a-col">${instrument(c)}</div></article>
@@ -603,7 +605,7 @@ function almanac() {
       // an opened principle leads with the player's own result on it (review 26: no block repeated ten times)
       const full = ({ t, cs, seen }) => { const sk = pooledSkill(first.filter(r => cs.some(c => c.id === r.id))), line = !t.principle ? (libraryLoaded ? 'Held back while a live class is running on this server.' : 'Loading…') : esc(t.principle);
         return `<article class="theme" id="theme-${esc(t.id)}"><div class="theme-head"><h2>${esc(t.title)}</h2><p class="theme-you">${seen >= 3 ? `You: <b class="num">${sk === null ? 'none yet' : mn(sk)}</b> skill points versus guessing on ${seen} of ${cs.length}` : `${seen} of ${cs.length} played`}${seen < cs.length ? ` <button class="link-btn" data-theme-round="${esc(t.id)}">Play the other ${cs.length - seen}</button>` : ''}</p><p>${line}<small class="theme-count">${pathStrip({ items: cs.map(c => c.id) }, played)}</small></p></div>
-      <details class="theme-more"><summary>The decisions behind it</summary><ul class="findings">${cs.map(c => `<li><div>${played.has(c.id) && c.explain ? `<strong>${esc(c.answerTitle)}.</strong> ${esc(c.explain)}<br><small>${esc(cite(c.sources[0]))}, ${esc(SOURCE[c.sources[0]].venue)}. ${esc(c.boundary)}</small>` : `<strong>${esc(c.title)}</strong><br><small>${esc(cite(c.sources[0]))}, ${esc(SOURCE[c.sources[0]].venue)}. The finding opens after your call.</small>`}</div><button class="btn btn-quiet" data-play="${esc(c.id)}">Play</button></li>`).join('')}</ul></details>
+      <details class="theme-more"><summary>The decisions behind it</summary><ul class="findings">${cs.map(c => `<li><div>${played.has(c.id) && c.explain ? `<strong>${esc(c.answerTitle)}.</strong> ${esc(c.explain)}<br><small>${esc(cite(c.sources[0]))}, ${esc(SOURCE[c.sources[0]].venue)}. ${esc(c.boundary)}</small>` : `<strong>${esc(c.title)}</strong><br><small>${esc(cite(c.sources[0]))}, ${esc(SOURCE[c.sources[0]].venue)}. The finding opens after you answer.</small>`}</div><button class="btn btn-quiet" data-play="${esc(c.id)}">Play</button></li>`).join('')}</ul></details>
       </article>` };
       // an unopened principle is one line: its name, its size, and the way in
       const one = ({ t, cs }) => `<li class="theme-row" id="theme-${esc(t.id)}"><h2>${esc(t.title)}</h2><span class="theme-n">${cs.length} decisions</span><button class="btn btn-line" data-theme-round="${esc(t.id)}">Play these ${cs.length}</button></li>`;
@@ -772,17 +774,29 @@ function roomMine() {   // the participant's own record in this room: the averag
   const n = m ? m.answered : mine.length;
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}.</p>${confidentMiss(mine)}
+  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}.</p>${biggestMiss(mine)}
     <ul class="hist room-mine">${mine.map(r => `<li><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`;
 }
-// The forecast where this person was surest and wrong, from their own stored answers (the probability is the answer, so the sureness is its distance from 50)
-function confidentMiss(recs) {
-  let best = null;
-  for (const r of recs) {
-    if (r.format !== 'forecast' || r.correct || typeof r.response !== 'number' || r.response === 50 || (r.outcome !== 0 && r.outcome !== 1)) continue;
-    const sure = Math.max(r.response, 100 - r.response); if (!best || sure > best.sure) best = { r, sure, said: r.response > 50 }
+// What a person answered and what the study found, in words, for the "biggest miss" line. Taken while the evidence is loaded (at reveal) and stored on the record, because the served bank carries no answers before.
+function answerWords(c, r) {
+  const o = i => c.options && c.options[i], list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
+  switch (c.format) {
+    case 'estimate': { const u = c.estimate.unit ?? '%'; return typeof r === 'number' ? { said: `${mn(r)}${u}`, found: `${mn(c.estimate.target)}${u}` } : null }
+    case 'forecast': return typeof r === 'number' ? { said: r === 50 ? '50%, unsure' : `${r > 50 ? 'True' : 'False'}, ${Math.max(r, 100 - r)}% sure`, found: c.forecast.truth ? 'True' : 'False' } : null;
+    case 'choice': case 'causal': return Number.isInteger(r) && o(r) ? { said: o(r), found: o(c.answer) } : null;
+    case 'multi': return Array.isArray(r) && r.every(i => o(i)) ? { said: list(r.map(o)), found: list(c.multiAnswers.map(o)) } : null;
+    case 'rank': return Array.isArray(r) && r.every(i => o(i)) ? { said: r.map(o).join(', then '), found: c.rankAnswer.map(o).join(', then ') } : null;
+    case 'allocate': { if (!Array.isArray(r) || !c.allocate) return null; const top = r.indexOf(Math.max(...r)), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; return { said: `most points on ${o(top)}`, found: `${list(best.map(o))} worked best` } }
+    default: return null;
   }
-  return best ? `<p class="scene miss-line"><strong>Your most confident miss.</strong> ${esc(best.r.title || (BY_ID[best.r.id] || {}).title || '')}: you said ${best.said ? 'True' : 'False'} and were ${best.sure}% sure. The study found ${best.r.outcome ? 'True' : 'False'}.</p>` : '';
+}
+// One personal line above the list, from the person's own lowest score: what they said and what the study found (council loop 5). Nothing when their lowest score still matched the evidence.
+function biggestMiss(recs) {
+  let low = null;
+  for (const r of recs) if (r.said && r.found && !r.correct && (!low || r.score < low.score)) low = r;
+  if (!low) return '';
+  const end = t => String(t).replace(/[.\s]+$/, ''), title = String(low.title || (BY_ID[low.id] || {}).title || '');
+  return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.</p>`;
 }
 // "N of M who answered both changed their answer" in plain words for zero, one and many
 function changedLine(moved, both) {
@@ -866,14 +880,14 @@ function scoreHow(c) {
   if (f === 'delegate') return 'Scored out of 100: the share of tasks you routed as the evidence suggests.';
   return 'Scored out of 100: 100 for the study’s answer, 0 for any other.';
 }
-const SCORE_RULE = 'Every decision is scored out of 100 against the published result, with part marks for a close estimate or a partly right order. On true-or-false claims you also say how sure you are. Saying 50% scores 50, being sure and right scores close to 100, and being very sure and wrong scores 0.';
-// The join screen's scoring line: in a class edition it states how many decisions count and how many polls do not, from the session's own list
+const SCORE_RULE = 'Every decision is scored out of 100 against the published result. On true-or-false claims you also say how sure you are: 50% is a coin flip, 100% is certain, and being sure and wrong scores 0.';
+// The join screen's scoring rule, in two sentences: in a class edition the first one also says how many decisions count and that the polls do not
 function scoreRule() {
   if (!EDITION) return SCORE_RULE;
   const here = EDITION.ids.map(id => BANK.challenges.find(c => c.id === id)).filter(Boolean), polls = here.filter(c => c.format === 'poll' || c.classOnly).length, n = here.length - polls;
   if (!polls || !n) return SCORE_RULE;
   const cap = w => w.charAt(0).toUpperCase() + w.slice(1), word = k => cap(NUMWORD[k] || String(k));
-  return `${word(n)} ${n === 1 ? 'decision is' : 'decisions are'} scored. ${word(polls)} moral ${polls === 1 ? 'poll is' : 'polls are'} not. ` + SCORE_RULE.replace(/^Every decision is scored out of 100/, 'Each decision is scored out of 100');
+  return `${word(n)} ${n === 1 ? 'decision is' : 'decisions are'} scored out of 100 against the published result, and ${NUMWORD[polls] || polls} moral ${polls === 1 ? 'poll is' : 'polls are'} not scored. ` + SCORE_RULE.replace(/^Every decision is scored out of 100 against the published result\. /, '');
 }
 const NUMWORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 function joinModal() {
@@ -966,7 +980,7 @@ document.addEventListener('click', e => {
   if (t.dataset.theme) { st.view = 'almanac'; st.almanacOpen = t.dataset.theme; render(true); qs('#theme-' + t.dataset.theme)?.scrollIntoView(); return }
   if (st.view === 'play' && st.phase === 'predict') {
     const c = card();
-    if (t.dataset.choice !== undefined) { const i = +t.dataset.choice; if (c.format === 'multi') { const need = c.pick || (c.multiAnswers || []).length || 2; if (st.resp.includes(i)) st.resp = st.resp.filter(x => x !== i); else if (st.resp.length < need) st.resp = [...st.resp, i]; else { notice(`You can choose ${need}. Tap a choice again to remove it.`); return } } else st.resp = i; render(); qs(`[data-choice="${i}"]`)?.focus(); return }
+    if (t.dataset.choice !== undefined) { const i = +t.dataset.choice; if (c.format === 'multi') { const need = c.pick || (c.multiAnswers || []).length || 2; if (st.resp.includes(i)) st.resp = st.resp.filter(x => x !== i); else if (st.resp.length < need) st.resp = [...st.resp, i]; else { notice(`You can choose ${need}. Choose it again to remove it.`); return } } else st.resp = i; render(); qs(`[data-choice="${i}"]`)?.focus(); return }
     if (t.dataset.rank !== undefined) { const k = +t.dataset.rank, d = +t.dataset.dir, r = st.resp, j = k + d; if (j < 0 || j >= r.length) return;[r[k], r[j]] = [r[j], r[k]]; st.touched = true; render(); const sel = qs(`[data-rank="${j}"][data-dir="${d}"]`) || qs(`[data-rank="${j}"][data-dir="${-d}"]`); sel?.focus(); return }
     if (t.dataset.tf !== undefined) { st.tf = +t.dataset.tf; fcSync(); render(); qs(`[data-tf="${st.tf}"]`)?.focus(); return }
     if (t.dataset.deleg !== undefined) { st.resp[+t.dataset.deleg] = +t.dataset.pick; render(); qs(`[data-deleg="${t.dataset.deleg}"][data-pick="${t.dataset.pick}"]`)?.focus(); return }

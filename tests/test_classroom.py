@@ -151,8 +151,8 @@ def test_sequence_is_loaded_and_reported(store):
 
 def test_display_names_are_cleaned_and_limited(store):
     code = store.create()['code']
-    cases = {'Helena': 'Helena', '  J.   Okafor  ': 'J. Okafor', 'A\u202eB\u200bC\x00D\x07': 'A B C D', 'x' * 40: 'x' * 16,
-             '<img src=x onerror=1>': '<img src=x onerr', 'Z\u0337\u0322\u0321a': 'Z\u0337a', '\n\t': '', 'Zoë': 'Zoë'}
+    cases = {'Helena': 'Helena', '  J.   Okafor  ': 'J. Okafor', 'A\u202eB\u200bC\x00D\x07': 'A B C D', 'x' * 40: 'x' * 16 + '\u2026', 'Jonathan Feather Smith': 'Jonathan Feather\u2026', 'Maximilian Alexander': 'Maximilian\u2026',
+             '<img src=x onerror=1>': '<img src=x\u2026', 'Z\u0337\u0322\u0321a': 'Z\u0337a', '\n\t': '', 'Zoë': 'Zoë'}
     for raw, want in cases.items():
         assert store.join(code, raw)['name'] == want, (raw, store.join(code, raw)['name'])
     assert store.join(code, 12345)['name'] == '' and store.join(code, ['a'])['name'] == ''
@@ -348,3 +348,14 @@ def test_a_participants_own_average_is_the_integer_on_the_projector(store):
     assert top[a['number']] == mine_a['average'] == 13 and top[b['number']] == mine_b['average'] == 100
     assert (mine_a['answered'], mine_a['matched']) == (8, 1)
     with pytest.raises(cl.Forbidden): store.mine(code, 'not-a-token')
+
+
+def test_reveal_figures_round_half_up_not_to_even(store):
+    """Loop 5: 1 of 8 matched is 13 per cent (12.5 rounds up), 3 of 8 is 38 (37.5), never Python's banker's 12 and 38 beside each other."""
+    s = store.create('x'); code, key = s['code'], s['secret']; c = pick('choice')
+    for want, k in ((13, 1), (38, 3)):
+        s = store.create('x'); code, key = s['code'], s['secret']; store.control(code, key, 'open', c['id'])
+        wrong = next(i for i in range(len(c['options'])) if i != c['answer'])
+        for i in range(8): store.submit(code, store.join(code)['token'], c['answer'] if i < k else wrong, None)
+        store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
+        assert agg['shareCorrect'] == want and agg['meanScore'] == want, (k, agg['shareCorrect'], agg['meanScore'])
