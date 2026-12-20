@@ -6,7 +6,7 @@ public address, so the join link, QR code and room code on screen work from any 
 Close this window to stop everything.
 """
 from __future__ import annotations
-import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.request, webbrowser
+import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -97,10 +97,35 @@ def get_ok(url: str, timeout: float) -> bool:
     return False
 
 
-def create_session(port: int, passcode: str) -> dict:
+def shorten(long_url: str, code: str, opener=urllib.request.urlopen) -> str:
+    """A short, typable address for the join link, from a free shortener that needs no account. Returns '' when none answers.
+
+    is.gd first, with a readable alias (thv plus the room code), then is.gd with its own alias, then TinyURL. The result is only used
+    when it redirects to the join page, so a refused or broken short link never reaches the projector."""
+    q = urllib.parse.quote(long_url, safe='')
+    alias = 'thv' + ''.join(c for c in code.lower() if c.isalnum())
+    tries = [f'https://is.gd/create.php?format=simple&url={q}&shorturl={alias}', f'https://is.gd/create.php?format=simple&url={q}',
+             f'https://tinyurl.com/api-create.php?url={q}']
+    for api in tries:
+        try:
+            with opener(api, timeout=8) as r: short = r.read().decode('utf-8', 'replace').strip()
+        except Exception: continue
+        if not re.fullmatch(r'https://(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', short): continue
+        try:
+            with opener(short, timeout=10) as r:
+                if r.status == 200 and f'room={code}' in r.geturl(): return short[len('https://'):]
+        except Exception: continue
+    return ''
+
+
+def create_session(port: int, passcode: str, public: str = '') -> dict:
     req = urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms', method='POST', headers={'Content-Type': 'application/json'},
                                  data=json.dumps({'title': TITLE, 'passcode': passcode, 'preset': PRESET}).encode())
-    with urllib.request.urlopen(req, timeout=10) as r: return json.load(r)
+    with urllib.request.urlopen(req, timeout=10) as r: session = json.load(r)
+    if public.endswith('.trycloudflare.com'):
+        short = shorten(f'{public}/?room={session["code"]}&edition=cambridge', session['code'])
+        if short: session['short'] = short   # shown on the projector instead of the long tunnel address
+    return session
 
 
 def console_link(public: str, session: dict) -> str:
@@ -128,11 +153,11 @@ def main() -> None:
         public = tunnel_url(iter(cf.stdout.readline, ''))
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
-        session = create_session(port, passcode)
+        session = create_session(port, passcode, public)
         webbrowser.open(console_link(public, session)); keep_awake()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
-        say(f'  Join link:   {public}/?room={session["code"]}&edition=cambridge')
+        say(f'  Join link:   {session.get("short") or public + "/?room=" + session["code"] + "&edition=cambridge"}')
         say(f'  Room code:   {session["code"]}')
         say('If you close the browser tab, click this window and press Enter: the console opens again on the same session.')
         say('To start a fresh session instead, type new and press Enter.')
@@ -142,7 +167,7 @@ def main() -> None:
             try:
                 for line in sys.stdin:
                     if line.strip().lower() == 'new':
-                        session = create_session(port, passcode); say(f'New session {session["code"]}. Join link: {public}/?room={session["code"]}&edition=cambridge')
+                        session = create_session(port, passcode, public); say(f'New session {session["code"]}. Join link: {session.get("short") or public + "/?room=" + session["code"] + "&edition=cambridge"}')
                     webbrowser.open(console_link(public, session))
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()

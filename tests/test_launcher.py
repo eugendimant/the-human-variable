@@ -75,6 +75,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
         p = real_popen(cmd, *a, **k); procs.append(p); return p
     monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8600)))
     monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB')
+    monkeypatch.setattr(L, 'shorten', lambda *a, **k: '')   # no real shortener in the test run
     monkeypatch.setattr(L.subprocess, 'Popen', popen)
     monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
@@ -108,3 +109,42 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
         assert e.value.code == 403   # the launch passcode guards new sessions
     finally:
         for p in procs: p.terminate()
+
+
+class _Resp:
+    def __init__(self, body='', status=200, url=''): self.body, self.status, self.url = body, status, url
+    def read(self): return self.body.encode()
+    def geturl(self): return self.url
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+def test_shorten_gives_a_short_address_that_redirects_to_the_room():
+    seen = []
+    def opener(u, timeout=0):
+        seen.append(u)
+        if u.startswith('https://is.gd/create.php'): return _Resp('https://is.gd/thvabc12')
+        return _Resp('', 200, 'https://x.trycloudflare.com/?room=ABC12&edition=cambridge')
+    assert L.shorten('https://x.trycloudflare.com/?room=ABC12&edition=cambridge', 'ABC12', opener) == 'is.gd/thvabc12'
+    assert 'shorturl=thvabc12' in seen[0]
+
+
+def test_shorten_falls_back_and_never_returns_a_broken_link():
+    def refuses(u, timeout=0): raise OSError('refused')
+    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', refuses) == ''
+    def wrong_target(u, timeout=0):
+        if 'create' in u or 'api-create' in u: return _Resp('https://is.gd/abcdef')
+        return _Resp('', 200, 'https://example.com/')   # does not lead to the room
+    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', wrong_target) == ''
+    def tiny_only(u, timeout=0):
+        if u.startswith('https://is.gd/create'): raise OSError('blocked')
+        if 'tinyurl.com/api-create' in u: return _Resp('https://tinyurl.com/y3abcd')
+        return _Resp('', 200, 'https://x.trycloudflare.com/?room=ABC12')
+    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', tiny_only) == 'tinyurl.com/y3abcd'
+    def junk(u, timeout=0): return _Resp('Error: please enter a valid URL')
+    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', junk) == ''
+
+
+def test_console_shows_the_short_address_when_the_launcher_supplies_one():
+    src = (ROOT / 'src' / 'classroom.js').read_text()
+    assert 'S.short ?' in src and 'S.short' in src

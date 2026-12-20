@@ -740,7 +740,7 @@ p,li,dd{text-wrap:pretty}
 .sc-phone{display:none}
 @media (max-width:700px){
   .reveal{display:flex;flex-direction:column}
-  .reveal>.reveal-title{order:1}.reveal>.verdict,.reveal>.case-line{order:2}.reveal>.reveal-body{order:3}.reveal>.action-note{order:4}.reveal>figure.gap{order:5}.reveal>section.gap{order:6}.reveal>.deep{order:7}
+  .reveal>.reveal-title{order:1}.reveal>.verdict,.reveal>.case-line,.reveal>.rank-why,.reveal>.score-how{order:2}.reveal>.reveal-body{order:3}.reveal>.action-note{order:4}.reveal>figure.gap{order:5}.reveal>section.gap{order:6}.reveal>.deep{order:7}
   .reveal>.rev-meta{order:7}.reveal>.deep{order:8}.reveal>.rev-meta .study-card{display:none}
   .sc-phone{display:block;margin-top:14px}.sc-phone .study-card{padding:14px 0 0}
 }
@@ -850,6 +850,8 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .score-how{margin:-8px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:60ch}
 .rp-first{margin:12px 0 0;font-size:16px;line-height:1.4}
 .ed-note+.ed-note{margin-top:12px}   /* two paragraphs on the class edition home, not one block (round 2 review, m1) */
+
+.rank-why{margin:-6px 0 14px;font-size:16px;color:var(--ink-2);line-height:1.45}
 /* Instructor console additions */
 .field{height:46px;border:1px solid var(--rule);border-radius:var(--r-ctl);padding:0 12px;background:var(--surface)}
 .join-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 24px}
@@ -1037,6 +1039,8 @@ body.projector .play-grid>.card:not(:has(.rv)) .count-row b{font-size:clamp(80px
 body.projector .play-grid>.card:not(:has(.rv)) .present-opts li{padding-top:5px;padding-bottom:5px}
 body.projector .play-grid>.card:not(:has(.rv)) .scene{margin-bottom:12px}
 body.projector .play-grid>.card:not(:has(.rv)){padding-top:20px;padding-bottom:20px}body.projector .play-grid>.card:not(:has(.rv)) .present-opts{margin-bottom:10px}
+
+.join-url.join-short{font-size:clamp(28px,3.4vw,46px)}body.projector .join-url.join-short{font-size:clamp(30px,3.6vw,50px)}
 </style></head>
 <body>
 <header class="bar"><div class="bar-in"><a class="brand" href="./">The Human Variable</a><span class="kicker" style="margin-left:auto">Instructor console</span></div></header>
@@ -3546,7 +3550,7 @@ let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
-    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url"><span>${esc(location.host)}</span><wbr><span>${esc(joinPath())}</span></strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
+    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url${S.short ? ' join-short' : ''}">${S.short ? `<span>${esc(S.short)}</span>` : `<span>${esc(location.host)}</span><wbr><span>${esc(joinPath())}</span>`}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
     <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
