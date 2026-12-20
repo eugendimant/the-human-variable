@@ -75,7 +75,7 @@ p,li{text-wrap:pretty}
 body.projector .proj-exit{opacity:0}   /* hidden on the projected screen until hover or keyboard focus (review 29, m9) */
 body.projector .proj-hide{display:none}   /* instructor chrome stays off the projected screen (review 30, m14) */
 /* council loop 1: the projected card shows the room's content only. The instructor's buttons stay in the page for Space, Enter and a clicker's Page Down, and appear on hover or keyboard focus. */
-body.projector .proj-controls{position:fixed;right:14px;bottom:12px;z-index:30;opacity:0;margin:0;padding:6px 8px;border-radius:12px;background:#fff;box-shadow:0 2px 14px rgba(20,32,58,.25);transition:opacity .15s}
+body.projector .proj-controls{position:fixed;right:14px;bottom:12px;z-index:30;opacity:0;margin:0;padding:0;transition:opacity .15s}
 body.projector .proj-controls:hover,body.projector .proj-controls:focus-within{opacity:1}
 /* projector, after the reveal: the join banner shrinks to one slim line and the result fits a 1440×900 screen (review 31, m8) */
 body.projector:has(.rv) .join-banner{padding:8px 20px}
@@ -157,7 +157,7 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
 .sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);text-wrap:pretty}
 .sb-chance{margin:6px 0 0;text-wrap:pretty}
-.sb-sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
+.sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
 .sb-sum>div>b{font-size:56px;letter-spacing:-.03em;line-height:1}
 .sb-top{margin:2px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:18px}

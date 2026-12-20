@@ -1547,7 +1547,7 @@ const stripYN = a => { const m = String(a).match(/^(Yes|No)[.,]\s*([\s\S]*)$/); 
 const TR_STOP = new Set(TR.stop), TR_SYN = {}; for (const [k, ws] of Object.entries(TR.syn)) for (const w of ws.split(' ')) TR_SYN[w] = k.split(' ');
 function trStem(w) { for (const s of TR.suffixes) if (w.endsWith(s) && w.length - s.length >= 4) return w.slice(0, -s.length); return w }
 function trTokens(s) {
-  const out = (String(s).replace(/[\u2018\u2019]/g, "'").normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || []).filter(w => !TR_STOP.has(w) && (w.length > 2 || /^\d+$/.test(w) || w === 'ai')).map(trStem);
+  const out = (String(s).replace(/[\u2018\u2019]/g, "'").replace(/polaris/gi, m => m.slice(0, -1) + 'z').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || []).filter(w => !TR_STOP.has(w) && (w.length > 2 || /^\d+$/.test(w) || w === 'ai')).map(trStem);
   return out.concat(out.flatMap(w => TR_SYN[w] || []));
 }
 const TR_GENERIC = new Set(TR.generic.map(trStem)), TR_COMMON = new Set(TR.common || []);
