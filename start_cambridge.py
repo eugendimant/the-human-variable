@@ -172,6 +172,14 @@ def key_action(line: str):
     return 'new' if word == 'new' else 'console' if word in ('', 'console') else None
 
 
+REOPEN_GAP = 5.0   # seconds: a second Enter inside this window is ignored, so a double press never opens two consoles
+
+
+def reopen_ok(now: float, last: float, gap: float = REOPEN_GAP) -> bool:
+    """True when enough time has passed since the console was last opened for another Enter to open it again."""
+    return now - last >= gap
+
+
 def console_link(public: str, session: dict) -> str:
     """The console reads the session from the #launch= part and removes it from the address bar."""
     blob = base64.urlsafe_b64encode(json.dumps(session).encode()).decode().rstrip('=')
@@ -198,16 +206,16 @@ def main() -> None:
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode, public)
-        webbrowser.open(console_link(public, session)); keep_awake(); disable_quick_edit()
+        webbrowser.open(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
         for line in join_lines(public, session): say(line)
         say(f'  Room code:   {session["code"]}')
-        say('If you close the browser tab, click this window and press Enter twice. The console opens again on the same session.')
+        say('If you close the browser tab, click this window and press Enter once. The console opens again on the same session.')
         say('To start a fresh session instead, type new and press Enter.')
         say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
         def keys():
-            nonlocal session
+            nonlocal session, opened
             try:
                 for line in sys.stdin:
                     what = key_action(line)
@@ -215,7 +223,8 @@ def main() -> None:
                         session = create_session(port, passcode, public); say(f'New session {session["code"]}.')
                         for ln in join_lines(public, session): say(ln)
                     elif what is None: continue   # a stray key and Enter does nothing
-                    webbrowser.open(console_link(public, session))
+                    elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
+                    webbrowser.open(console_link(public, session)); opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
         while all(p.poll() is None for p in procs): time.sleep(2)

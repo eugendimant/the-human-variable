@@ -3024,7 +3024,7 @@
    "track": "Business",
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
-   "title": "Energy bills: feedback for light and heavy users",
+   "title": "Energy use: feedback for light and heavy users",
    "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Households below that average are light users here, and households above it are heavy users. Some households also received a smiley face as a sign of approval.",
    "question": "Which two results did the study find?",
    "options": [
@@ -5697,19 +5697,19 @@
     "truth": true
    },
    "answerTitle": "Fewer than a third of economists thought more money would raise reporting",
-   "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase. Of the 299 laypeople, just 18% predicted an increase.",
-   "implication": "Most economists did not foresee the rise, although they were closer to the result than laypeople. Test honesty controls on a small scale before you scale them.",
+   "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase. Of the 299 other survey respondents, just 18% predicted an increase.",
+   "implication": "Most economists did not foresee the rise, although they were closer to the result than the other survey respondents. Test honesty controls on a small scale before you scale them.",
    "boundary": "Predictions were for US reporting rates. Actual behaviour came from the 40-country field experiment with wallets handed to counter staff.",
    "sources": [
     "cohn19"
    ],
    "follow": [
     {
-     "q": "What did laypeople predict?",
+     "q": "What did the other survey respondents predict?",
      "a": "They expected reporting to fall as money increased, from 73% with no money to 65% with a modest sum and 55% with a substantial sum."
     },
     {
-     "q": "Were economists closer than laypeople?",
+     "q": "Were economists closer than the other respondents?",
      "a": "Their errors were smaller, but they predicted roughly flat rates of 69%, 69% and 66%."
     },
     {
@@ -5719,12 +5719,12 @@
    ],
    "study": {
     "design": "Field experiment plus prediction surveys",
-    "n": "279 economists, 299 laypeople"
+    "n": "279 economists, 299 other survey respondents"
    },
    "theme": "honesty",
    "chart": {
     "labels": [
-     "Laypeople",
+     "Other respondents",
      "Economists"
     ],
     "values": [
@@ -7149,7 +7149,7 @@
    ],
    "answer": 0,
    "answerTitle": "A polarised norm spread contributions towards both ends",
-   "explain": "With 1,203 US adults, Dimant and colleagues find that after seeing others split into two camps, people’s choices differed from one another more than twice as much as after seeing a tight norm. The usual measure of that spread, the variance, was 2.68 against 1.26. When most others gave 0 and the rest gave 4, 46% still gave more than the safe middle option of 2.",
+   "explain": "With 1,203 US adults, Dimant and colleagues find that after seeing others split into two camps, people’s choices differed from one another more than twice as much as after seeing a tight norm. The usual measure of that spread, the variance, was 2.68 against 1.26.",
    "implication": "Report the full spread of team behaviour as well as the average. When a norm is polarised, contributions spread out towards both ends.",
    "boundary": "Two-player contribution game with 1,203 US adults, with the distribution of others’ behaviour set by design.",
    "sources": [

@@ -262,3 +262,4 @@ body.projector .sb-take{border-block:1.5px dashed #e8b23a;padding:8px 2px;margin
 body.projector .sb-take-k{color:#e8b23a;font-weight:800;margin-right:.4em}
 body.projector .sb-take-k::after{content:":"}
 .sb-take-k{font-weight:800;margin-right:.3em}.sb-take-k::after{content:":"}
+body.projector .pr-line em{color:#bdbdbd}

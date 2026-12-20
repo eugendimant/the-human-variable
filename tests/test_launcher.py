@@ -198,3 +198,8 @@ def test_a_stalled_download_ends_in_a_plain_message(monkeypatch, tmp_path):
     monkeypatch.setattr(L.urllib.request, 'urlretrieve', stalled)
     with pytest.raises(SystemExit) as e: L.cloudflared()
     assert 'did not finish' in str(e.value) and 'double-click again' in str(e.value)
+
+
+def test_a_second_enter_within_five_seconds_is_ignored():
+    assert not L.reopen_ok(100.0, 98.0) and not L.reopen_ok(100.0, 95.5)
+    assert L.reopen_ok(100.0, 95.0) and L.reopen_ok(200.0, 100.0)
