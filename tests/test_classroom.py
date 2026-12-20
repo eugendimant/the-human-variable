@@ -253,9 +253,9 @@ def test_class_polls_are_unscored_and_compare_before_and_after(store):
     store.control(code, key, 'open', m2['id'])
     for t, a in zip(toks[:4], [1, 0, 0, 1]): store.submit(code, t, a)   # one person skips the second poll
     store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
-    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1, 'bothBefore': [3, 1], 'bothAfter': [2, 2]}
+    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1, 'bothBefore': [3, 1], 'bothAfter': [2, 2], 'towards': 0}   # the message names option 0 (stay in lane, hit one): nobody moved to it here
     store.control(code, key, 'results'); sb = store.state(code, admin=True)['scoreboard']
-    assert sb['shift'] == {'both': 4, 'moved': 1}   # the closing screen's one line comes from the same before-and-after aggregate
+    assert sb['shift'] == {'both': 4, 'moved': 1, 'towards': 0}   # the closing screen's one line comes from the same before-and-after aggregate
     assert [d['id'] for d in sb['decisions']] == [c['id']] and sb['n_decisions'] == 1   # polls never enter the room's results
     assert all(p['answered'] == 1 and p['average'] == 100 for p in sb['top']) and sb['biggestMiss'] == c['id']
     pub = cl.public_challenge(m2)
@@ -314,3 +314,37 @@ def test_widest_gap_when_no_majority_is_wrong(store):
     store.control(code, key, 'reveal')
     sb = store.control(code, key, 'results')['scoreboard']
     assert sb['misses'] == [] and sb['gaps'] == [ch['id']]
+
+
+def test_message_direction_counts_only_those_who_moved_towards_the_named_option(store):
+    """Loop 4: the before-and-after reveal says how many of those who changed moved towards the message, only because the bank names that option."""
+    m1, m2 = cl.CHALLENGES['mm-class-dilemma-poll'], cl.CHALLENGES['mm-class-dilemma-ai-poll']
+    assert m2['messageTowards'] == 0 and m2['message'] in m2['scene'] + ' ' + m2['message'] and 'message' in cl.public_challenge(m2) and 'messageTowards' not in cl.public_challenge(m2)
+    s = store.create(preset='cambridge-emba-2027'); code, key = s['code'], s['secret']
+    toks = [store.join(code)['token'] for _ in range(5)]
+    store.control(code, key, 'open', m1['id'])
+    for t, a in zip(toks, [1, 1, 1, 0, 0]): store.submit(code, t, a)
+    store.control(code, key, 'open', m2['id'])
+    for t, a in zip(toks, [0, 0, 1, 1, 0]): store.submit(code, t, a)   # two move to option 0, one moves away, two keep
+    store.control(code, key, 'reveal'); cmp = store.state(code)['aggregate']['compare']
+    assert (cmp['both'], cmp['moved'], cmp['towards']) == (5, 3, 2)
+
+
+def test_a_participants_own_average_is_the_integer_on_the_projector(store):
+    """Loop 4, blocking: the phone and the projector's top three show one integer, computed once from the raw total and rounded half up (12.5 is 13, not Python's 12)."""
+    assert cl.half_up(12.5) == 13 and cl.half_up(32.5) == 33 and cl.half_up(32.499) == 32 and cl.half_up(0.5) == 1 and cl.half_up(99.5) == 100
+    s = store.create(); code, key = s['code'], s['secret']
+    a, b = store.join(code), store.join(code)
+    choices = [c for c in cl.CHALLENGES.values() if c['format'] == 'choice'][:8]
+    for k, c in enumerate(choices):
+        store.control(code, key, 'open', c['id'])
+        right, wrong = c['answer'], (c['answer'] + 1) % len(c['options'])
+        store.submit(code, a['token'], right if k == 0 else wrong)   # 1 of 8 right: 12.5
+        store.submit(code, b['token'], right)
+        store.control(code, key, 'reveal')
+    store.control(code, key, 'results'); sb = store.state(code, admin=True)['scoreboard']
+    top = {p['number']: p['average'] for p in sb['top']}
+    mine_a, mine_b = store.mine(code, a['token']), store.mine(code, b['token'])
+    assert top[a['number']] == mine_a['average'] == 13 and top[b['number']] == mine_b['average'] == 100
+    assert (mine_a['answered'], mine_a['matched']) == (8, 1)
+    with pytest.raises(cl.Forbidden): store.mine(code, 'not-a-token')

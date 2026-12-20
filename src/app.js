@@ -133,6 +133,7 @@ async function lock() {
   const c = card(); if (!c || !lockReady(c) || locking) return;
   if (st.room) {  // the server holds the evidence until the instructor reveals it
     st.pending = { response: st.resp, confidence: noConf(c) ? null : st.conf };
+    st.room.answers = st.room.answers || {}; st.room.answers[c.id] = st.resp;   // kept for the before-and-after line: the first poll is never revealed, so its answer is not filed as a record
     st.phase = 'reveal'; render(true); roomSubmit(c, st.pending); return;
   }
   locking = true; const b = qs('#lock-btn'); if (b) { b.disabled = true; b.textContent = PUBLIC ? 'Checking the evidence' : 'Locked' }
@@ -425,14 +426,14 @@ function play() {
   if (st.room && st.room.phase === 'revealed' && !answered().some(r => r.id === c.id && r.room === st.room.code) && c.answerTitle) { st.phase = 'reveal' }
   const rev = st.phase === 'reveal', rec = answered().filter(r => r.id === c.id).slice(-1)[0] || { score: 0, correct: false, confidence: null, response: null, detail: {}, missed: true };
   const steps = st.deck.map((_, k) => `<i class="${k < st.i || (k === st.i && rev) ? 'done' : k === st.i ? 'now' : ''}"></i>`).join('');
-  const top = `<div class="focus-top"><button class="x" data-act="leave" aria-label="${st.room ? 'Leave the live class' : 'Leave the round'}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="steps" aria-hidden="true">${steps}</div>${st.room ? `<span class="count" id="room-conn" aria-live="polite">${st.room.misses ? 'Reconnecting…' : `Live class ${esc(st.room.code || '')}`}</span>` : `<span class="count num" aria-live="polite">${st.i + 1} of ${st.deck.length}</span>`}</div>`;
+  const top = `<div class="focus-top"><button class="x" data-act="leave" aria-label="${st.room ? 'Leave the room' : 'Leave the round'}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="steps" aria-hidden="true">${steps}</div>${st.room ? `<span class="count" id="room-conn" aria-live="polite">${st.room.misses ? 'Reconnecting…' : `Room ${esc(st.room.code || '')}`}</span>` : `<span class="count num" aria-live="polite">${st.i + 1} of ${st.deck.length}</span>`}</div>`;
   const label = c.case ? `<p class="case-line">${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}</p>` : '';
   if (!rev) {
     const ready = lockReady(c);
     const verb = { estimate: 'estimate', allocate: 'split', rank: 'ranking', delegate: 'routing', forecast: 'forecast' }[c.format] || 'answer';
     return `<section class="focus">${top}<article class="focus-card" aria-labelledby="q-h">${CLASS_LOCK && !st.room && !BY_ID[c.id].answerTitle ? '<p class="lock-note" role="note">A live class is running on this server, so results for decisions it has not reached open after it reveals them. You can still make your call now.</p>' : ''}
-      <div class="q-col"><p class="scene">${esc(c.scene)}</p>
-      ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1><p class="hint fc-ask">Did the study find this? Say true or false, then how sure you are.</p>` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>${c.format === 'multi' ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
+      <div class="q-col"><p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}
+      ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1><p class="hint fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>${c.format === 'multi' ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
       </div><div class="a-col">${instrument(c)}</div></article>
       <div class="actionbar"><div class="actionbar-in"><span class="kicker">${lockHint(c)}</span><button class="btn btn-you btn-lg" data-act="lock" id="lock-btn" ${ready ? '' : 'disabled'}>Lock my ${verb}</button></div></div></section>`;
   }
@@ -444,7 +445,7 @@ function play() {
   const nextLabel = st.i >= st.deck.length - 1 ? 'See how you did' : c.case && c.case.step < c.case.of ? 'Next step' : 'Next decision';
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.answerTitle)}</h1>
-      <p class="verdict">${rec.missed ? '<strong>You did not answer this one.</strong>' : c.format === 'poll' ? `<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${rec.correct ? 'Your answer matched the study.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.'}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (st.room || EDITION) ? `<p class="score-how">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
+      <p class="verdict">${rec.missed ? '<strong>You did not answer this one.</strong>' : c.format === 'poll' ? `${c.compare && st.room && st.room.answers && st.room.answers[c.compare] != null ? `<strong>${st.room.answers[c.compare] === rec.response ? 'You kept your answer.' : `Before the message you chose ${esc(c.options[st.room.answers[c.compare]] ?? '')}. After it you chose ${esc(c.options[rec.response] ?? '')}.`}</strong> ` : ''}<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${rec.correct ? 'Your answer matched the study.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.'}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (st.room || EDITION) ? `<p class="score-how">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
       ${rec.missed || c.format === 'poll' ? '' : gapFigure(c, rec)}
       ${st.room && st.room.agg ? classPanel(c, st.room.agg) : ''}
       <p class="reveal-body">${esc(c.explain)}</p>
@@ -452,7 +453,7 @@ function play() {
       <div class="rev-meta">${studyCard(c)}${rec.missed || shortFig(c) || st.room || EDITION ? '' : themeStrip(c, rec)}</div>
       <div class="deep"><div class="tabs" role="tablist" aria-label="Go deeper">${tabs.map(([k, l]) => `<button role="tab" id="tab-${k}" aria-selected="${tab === k}" aria-controls="tabpanel" data-tab="${k}" tabindex="${tab === k ? 0 : -1}">${l}</button>`).join('')}</div><div class="tabpanel" id="tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${panel}</div></div>
     </article>
-    ${st.room ? `<p class="room-next" role="status">Live class ${esc(st.room.code)}. Your instructor opens the next decision.</p>` : `<div class="actionbar"><div class="actionbar-in"><span class="kicker">${st.session.filter(r => r.correct).length} of ${st.session.length} matched the study, average score ${st.session.length ? mn(pct(st.session.reduce((a, r) => a + r.score, 0) / st.session.length)) : 0}</span><button class="btn btn-solid btn-lg" data-act="next" id="next-btn">${nextLabel}</button></div></div>`}</section>`;   // a live class has no button in the bar, so its line sits in the page and never covers the class picture (Cambridge build, item 3)
+    ${st.room ? `<p class="room-next" role="status">Room ${esc(st.room.code)}. Your instructor opens the next decision.</p>` : `<div class="actionbar"><div class="actionbar-in"><span class="kicker">${st.session.filter(r => r.correct).length} of ${st.session.length} matched the study, average score ${st.session.length ? mn(pct(st.session.reduce((a, r) => a + r.score, 0) / st.session.length)) : 0}</span><button class="btn btn-solid btn-lg" data-act="next" id="next-btn">${nextLabel}</button></div></div>`}</section>`;   // a live class has no button in the bar, so its line sits in the page and never covers the class picture (Cambridge build, item 3)
 }
 // ----- tutor -----
 let TUTOR_REMOTE = null; // the server endpoint, when the page is served
@@ -710,7 +711,7 @@ function exportCSV() { const head = ['decision_id', 'title', 'area', 'format', '
 
 
 // ----- live class (room mode) -----
-function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) h['Content-Type'] = 'application/json'; return h }
+function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) h['Content-Type'] = 'application/json'; if (st.room && st.room.token && !json) h['X-Room-Token'] = st.room.token; return h }   // the poll carries the participant's token so the results can hand back their own average, computed on the server
 async function roomName(name) {   // set or clear the name on the room's results; the server cleans it (length, control characters)
   const R = st.room; if (!R) return;
   try { const r = await fetch(`/api/rooms/${R.code}/name`, { method: 'POST', headers: roomHeaders(true), body: JSON.stringify({ token: R.token, name: String(name || '').slice(0, 64) }) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'The name was not saved.');
@@ -735,18 +736,19 @@ async function roomJoin(code, name = '') {
     st.room = { code, token: tok, number: sessionStorage.getItem('thv:room:' + code + ':n'), name: sessionStorage.getItem('thv:room:' + code + ':name') || '', phase: 'lobby', challenge: null, etag: '', agg: null, misses: 0 };
     st.view = 'play'; st.deck = []; closeModal(); render(true); roomPoll();
     if (name && String(name).trim() && !st.room.name) roomName(name);   // rejoining from this tab with a name typed: set it on the stored participant
-  } catch (e) { modal(`<h2>You are not in the class yet</h2><p>${esc(e.message)}</p><p>Ask your instructor to reopen joining or check the code, then open the class link again.</p><button class="btn btn-solid" data-close="1">Close</button>`, 'Could not join the class') }   // stays until closed, unlike a toast
+  } catch (e) { modal(`<h2>You are not in the room yet</h2><p>${esc(e.message)}</p><p>Ask your instructor to reopen joining or check the code, then open the room link again.</p><button class="btn btn-solid" data-close="1">Close</button>`, 'Could not join the room') }   // stays until closed, unlike a toast
 }
 async function roomPoll() {
   if (!st.room) return; const R = st.room;
   try {
     const r = await fetch(`/api/rooms/${R.code}?v=${encodeURIComponent(R.etag)}`, { headers: roomHeaders() });
-    if (r.status === 404) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the class. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Class ended'); return }   // a dialog, so the end is not missed
+    if (r.status === 404) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the session. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Session ended'); return }   // a dialog, so the end is not missed
     if (!r.ok) throw Error('poll ' + r.status);   // a 429 or error body is not class state: keep the current card and answer
-    const d = await r.json(); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = 'Live class ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
+    const d = await r.json(); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = 'Room ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
-      if (d.edition && !EDITION) setEdition(d.edition);
+      const newEdition = !!(d.edition && !EDITION); if (newEdition) setEdition(d.edition);
+      R.mine = d.mine || R.mine || null;
       R.etag = d.etag; R.phase = d.phase; R.agg = d.aggregate || null; R.participants = d.participants; R.responses = d.responses; R.title = d.title;
       if (d.evidence && BY_ID[d.evidence.id]) Object.assign(BY_ID[d.evidence.id], d.evidence);
       if (changed && d.challenge && BY_ID[d.challenge]) { R.challenge = d.challenge; st.view = 'play'; st.deck = [BY_ID[d.challenge]]; st.i = 0; st.pending = null; resetCard(); render(true) }
@@ -756,6 +758,7 @@ async function roomPoll() {
         if (d.phase === 'revealed' && c && st.pending && c.answerTitle && !answered().some(r => r.id === c.id && r.room === R.code)) { const rec = finalize(c, st.pending.response, st.pending.confidence); rec.room = R.code; st.pending = null }
         render(phaseChanged);
       }
+      else if (newEdition && st.view === 'play') render();   // a reloaded phone learns the edition on its first poll: the scoring line is written again (council loop 4)
       else { const live = qs('#room-live'); if (live) live.textContent = roomLine() }
     }
     const f = R.failed;   // a stranded answer: checked on every good poll, including an unchanged room (audit 49, M2)
@@ -764,12 +767,27 @@ async function roomPoll() {
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
-function roomMine() {   // the participant's own record in this class: the same measure as the screen at the front, the average score per answered decision (council loop 1)
-  const R = st.room, mine = st.session.filter(r => r.room === R.code), n = mine.length;
+function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
+  const R = st.room, mine = st.session.filter(r => r.room === R.code), m = R.mine;
+  const n = m ? m.answered : mine.length;
   if (!n) return '<p class="scene"></p>';
-  const avg = Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / n), hits = mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}.</p>
+  const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
+  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}.</p>${confidentMiss(mine)}
     <ul class="hist room-mine">${mine.map(r => `<li><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`;
+}
+// The forecast where this person was surest and wrong, from their own stored answers (the probability is the answer, so the sureness is its distance from 50)
+function confidentMiss(recs) {
+  let best = null;
+  for (const r of recs) {
+    if (r.format !== 'forecast' || r.correct || typeof r.response !== 'number' || r.response === 50 || (r.outcome !== 0 && r.outcome !== 1)) continue;
+    const sure = Math.max(r.response, 100 - r.response); if (!best || sure > best.sure) best = { r, sure, said: r.response > 50 }
+  }
+  return best ? `<p class="scene miss-line"><strong>Your most confident miss.</strong> ${esc(best.r.title || (BY_ID[best.r.id] || {}).title || '')}: you said ${best.said ? 'True' : 'False'} and were ${best.sure}% sure. The study found ${best.r.outcome ? 'True' : 'False'}.</p>` : '';
+}
+// "N of M who answered both changed their answer" in plain words for zero, one and many
+function changedLine(moved, both) {
+  if (both === 1) return moved ? 'The one person who answered both changed their answer.' : 'The one person who answered both kept their answer.';
+  return moved === 0 ? `None of the ${both} who answered both changed their answer.` : `${moved} of the ${both} who answered both changed their answer.`;
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? 0} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }
@@ -791,41 +809,43 @@ async function roomSubmit(c, rec, auto = false) {
   }
   const tries = auto && prev ? prev.tries + 1 : 0;
   R.failed = { c, rec, cid: c.id, tries, next: Date.now() + 1000 * [5, 10, 20, 40, 60][Math.min(tries, 4)] };   // its own decision, with backoff, then the button alone (audit 49, M1 and m1)
-  const msg = busy ? 'The class server is busy. Your answer is kept on this page and goes out again on its own, or send it now.' : 'Your answer did not reach the class. It is kept on this page and goes out again on its own when the connection returns, or send it now.';
+  const msg = busy ? 'The server is busy. Your answer is kept on this page and goes out again on its own, or send it now.' : 'Your answer did not reach the room. It is kept on this page and goes out again on its own when the connection returns, or send it now.';
   if (!auto || R.sentMsg !== msg || !prev) { R.sentMsg = msg; R.sent = true; render() }   // a quiet retry that fails again changes nothing on screen
 }
 function roomFocus() { const h = qs('.room-wait h1'); if (h && (document.activeElement === document.body || !document.activeElement || !document.contains(document.activeElement))) h.focus() }   // focus stays in the card after a re-render (audit 49, m2)
 function roomWait() {
   const R = st.room;
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
-    <h1 class="q" tabindex="-1">${R.phase === 'results' ? 'The room’s results are on the screen at the front.' : R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Live class ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>
+    <h1 class="q" tabindex="-1">${R.phase === 'results' ? 'The room’s results are on the screen at the front.' : R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Room ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>
     ${R.phase === 'results' ? roomMine() : `<p class="scene">Keep this page open. Your answers build the room’s picture.</p>${R.phase === 'lobby' || !R.challenge ? `<p class="scene score-rule">${esc(scoreRule())}</p>` : ''}
     <form data-form="room-name" class="room-name"><label for="room-name-in">Your name on the room’s results, optional</label><span class="tutor-line"><input id="room-name-in" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
-    <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the live class</button></div></section>`;
+    <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></section>`;
 }
 function roomLocked(c) {
   const R = st.room;
   const shut = R.phase === 'closed' && !R.sent && !R.failed && !st.pending;
+  const holds = c.format === 'poll' && BANK.challenges.some(x => x.compare === c.id);   // a later poll compares with this one: its split is never revealed, so the screen promises none (council loop 4)
+  const after = holds ? 'The room’s answers come after the next poll.' : c.format === 'poll' ? 'The room’s answers appear when your instructor reveals them.' : 'The evidence appears for everyone when your instructor reveals it.';
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
-    <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Live class ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>
-    <p class="scene">${shut ? 'Your instructor stopped answers for this decision, so it is not counted. The evidence appears for everyone when it is revealed.' : R.failed && R.phase !== 'open' ? 'Answers closed for this decision before your answer reached the class.' : R.failed ? esc(R.sentMsg) : 'The evidence appears for everyone when your instructor reveals it.'}</p><p class="kicker" id="room-live">${roomLine()}</p><div class="room-acts">${R.failed && R.phase === 'open' ? '<button class="btn btn-solid" data-act="resend">Send my answer again</button>' : ''}<button class="btn btn-quiet" data-act="leave-room">Leave the live class</button></div></div></section>`;   // a failed send gets a short headline and its reason below (review 35, M1)   // no badge above the headline (review 27, rule 2)
+    <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Room ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>
+    <p class="scene">${shut ? `Your instructor stopped answers for this decision, so it is not counted. ${after}` : R.failed && R.phase !== 'open' ? 'Answers closed for this decision before your answer reached the room.' : R.failed ? esc(R.sentMsg) : after}</p><p class="kicker" id="room-live">${roomLine()}</p><div class="room-acts">${R.failed && R.phase === 'open' ? '<button class="btn btn-solid" data-act="resend">Send my answer again</button>' : ''}<button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></div></section>`;   // a failed send gets a short headline and its reason below (review 35, M1)   // no badge above the headline (review 27, rule 2)
 }
 function classPanel(c, a) {
   const f = c.format; let body = '';
   const hbars = (labels, vals, ev, show, tag, mx0 = null, dots = null, ends = null) => { const mx = mx0 || Math.max(1, ...vals); return `<div class="hbars">${labels.map((l, i) => `<div class="hb-row"><span class="hb-label">${esc(l)}${tag && ev && ev.includes(i) ? ` <em class="ev-note">${tag}</em>` : ''}</span>${dots ? `<span class="hb-track efx">${dots[i] == null ? '' : `<i class="dotv${ev && ev.includes(i) ? ' ev' : ''}" style="left:${dots[i]}%"></i>`}</span>` : `<span class="hb-track${ev && ev.includes(i) ? ' ev-row' : ''}"><i class="grow ${ev && ev.includes(i) ? 'ev' : 'room'}" style="width:${Math.max(1.5, vals[i] / mx * 100)}%"></i></span>`}<b class="num">${show ? show[i] : vals[i]}</b></div>`).join('')}${dots ? `<div class="hb-row hb-ends" aria-hidden="true"><span class="hb-scale" style="grid-area:t"><em>${ends ? ends[0] : 1}</em><em>${ends ? ends[1] : labels.length}</em></span></div>` : ''}</div>` };   // bars on a stated scale, or a dot on the rank axis (review 38, m4 and m6)
   if (a.counts && f === 'poll') { const o = optionOrder(c), cmp = a.compare, row = (cnt, n) => hbars(o.map(x => x.t), o.map(x => cnt[x.i]), [], o.map(x => `${cnt[x.i]} of ${n}`), null, Math.max(1, n));
     const pairs = () => { const n = cmp.both, bar = (lab, v, k) => `<div class="pr-line ${k}"><em>${lab}</em><span class="pr-track" aria-hidden="true"><i style="width:${v / Math.max(1, n) * 100}%"></i></span><b class="num">${v}</b></div>`;
-      return `<p class="plate-h pr-total">${n} who answered both polls</p><div class="rv-pairs">${o.map(x => `<div class="pr-opt"><span class="pr-name">${esc(x.t)}</span>${bar('Before', cmp.bothBefore[x.i], 'pr-before')}${bar('After', cmp.bothAfter[x.i], 'pr-after')}</div>`).join('')}</div><p class="gap-caption">${cmp.moved} of the ${cmp.both} who answered both changed their answer.</p>` };
+      return `<p class="plate-h pr-total">${n} who answered both polls</p><div class="rv-pairs">${o.map(x => `<div class="pr-opt"><span class="pr-name">${esc(x.t)}</span>${bar('Before', cmp.bothBefore[x.i], 'pr-before')}${bar('After', cmp.bothAfter[x.i], 'pr-after')}</div>`).join('')}</div><p class="gap-caption">${changedLine(cmp.moved, cmp.both)}</p>` };
     body = cmp ? (cmp.both ? pairs() : `<p class="gap-caption">Nobody has answered both polls yet.</p>${row(a.counts, a.n)}`) : row(a.counts, a.n) }
   else if (a.counts) { const o = optionOrder(c); body = hbars(o.map(x => x.t), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked even when nobody picked it (review 36, M1)
   else if (a.hist && f === 'forecast') { const pts = a.points || [], cnt = fn => pts.filter(([v]) => fn(v)).reduce((x, [, k]) => x + k, 0), t = !!c.forecast.truth, rows = [['Said true', cnt(v => v > 50)], ['Said false', cnt(v => v < 50)]], mid = cnt(v => v === 50); if (mid) rows.push(['Said 50, unsure', mid]);
     body = hbars(rows.map(r => r[0]), rows.map(r => r[1]), [t ? 0 : 1], rows.map(r => `${r[1]} of ${a.n}`), '(the study’s answer)', Math.max(1, a.n)) }   // a claim is true or false: two bars on a phone as on the projector, no median of probabilities (review 46, m-I1)
-  else if (a.hist) { const lo = a.lo, hi = a.hi, w = (hi - lo) / a.hist.length, mx = Math.max(1, ...a.hist), ev = f === 'estimate' ? c.estimate.target : (c.forecast.truth ? 100 : 0), ex = 10 + (ev - lo) / (hi - lo) * 320, u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%', evT = f === 'estimate' ? `Study ${mn(ev)}${u}` : `The claim is ${c.forecast.truth ? 'true' : 'false'}`; body = `<svg viewBox="0 0 340 136" role="img" aria-label="Class distribution, median ${a.median}">${a.hist.map((h, i) => `<rect x="${10 + i * 32}" y="${106 - h / mx * 72}" width="28" height="${h / mx * 72}" rx="3" fill="#5b6b86" fill-opacity=".8"/>${h ? `<text x="${24 + i * 32}" y="${101 - h / mx * 72}" font-size="11" fill="#56617a" text-anchor="middle">${h}</text>` : ''}`).join('')}<line x1="${ex}" y1="18" x2="${ex}" y2="110" stroke="#e0a01c" stroke-width="3"/><text x="10" y="128" font-size="12" fill="#56617a">${mn(lo)}${u}</text><text x="330" y="128" font-size="12" fill="#56617a" text-anchor="end">${mn(hi)}${u}</text><text x="${ex > 170 ? ex - 6 : ex + 6}" y="13" font-size="12" font-weight="700" fill="#7d5200" text-anchor="${ex > 170 ? 'end' : 'start'}">${esc(evT)}</text></svg><p class="gap-caption">Class median ${a.median}${f === 'estimate' ? (c.estimate.unit ?? '%') : '%'}.</p>` }
+  else if (a.hist) { const lo = a.lo, hi = a.hi, w = (hi - lo) / a.hist.length, mx = Math.max(1, ...a.hist), ev = f === 'estimate' ? c.estimate.target : (c.forecast.truth ? 100 : 0), ex = 10 + (ev - lo) / (hi - lo) * 320, u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%', evT = f === 'estimate' ? `Study ${mn(ev)}${u}` : `The claim is ${c.forecast.truth ? 'true' : 'false'}`; body = `<svg viewBox="0 0 340 136" role="img" aria-label="The room’s distribution, median ${a.median}">${a.hist.map((h, i) => `<rect x="${10 + i * 32}" y="${106 - h / mx * 72}" width="28" height="${h / mx * 72}" rx="3" fill="#5b6b86" fill-opacity=".8"/>${h ? `<text x="${24 + i * 32}" y="${101 - h / mx * 72}" font-size="11" fill="#56617a" text-anchor="middle">${h}</text>` : ''}`).join('')}<line x1="${ex}" y1="18" x2="${ex}" y2="110" stroke="#e0a01c" stroke-width="3"/><text x="10" y="128" font-size="12" fill="#56617a">${mn(lo)}${u}</text><text x="330" y="128" font-size="12" fill="#56617a" text-anchor="end">${mn(hi)}${u}</text><text x="${ex > 170 ? ex - 6 : ex + 6}" y="13" font-size="12" font-weight="700" fill="#7d5200" text-anchor="${ex > 170 ? 'end' : 'start'}">${esc(evT)}</text></svg><p class="gap-caption">Room median ${a.median}${f === 'estimate' ? (c.estimate.unit ?? '%') : '%'}.</p>` }
   else if (a.meanPosition) { const o = c.rankAnswer, n = c.options.length, top = (c.rankTies || []).find(g => g.includes(o[0])) || [o[0]], mp = a.meanPosition;   // rows in the study's order, first place at the right end of every track, so the study's first and the room's first read the same way (council round 2)
-    body = '<p class="plate-h">The room’s average place, in the study’s order. A lower number means nearer the top, and first place is at the right</p>' + hbars(o.map(i => c.options[i]), o.map(i => mp[i] == null ? 0 : mp[i]), o.map((i, k) => top.includes(i) ? k : -1).filter(k => k >= 0), o.map(i => mp[i] == null ? 'none yet' : Number(mp[i]).toFixed(1)), 'the study’s first', null, o.map(i => mp[i] == null ? null : (n - mp[i]) / Math.max(1, n - 1) * 100), ['ranked last', 'ranked first']) + firstLine(c, mp) }
+    body = `<p class="plate-h">The room’s average place for each, in the study’s order. 1 is first.</p><ul class="hist">${o.map(i => `<li><span>${esc(c.options[i])}${top.includes(i) ? ' <em class="ev-note">the study’s first</em>' : ''}</span><span class="num">${mp[i] == null ? 'none yet' : Number(mp[i]).toFixed(1) + ' of ' + n}</span></li>`).join('')}</ul>` + firstLine(c, mp) }   // plain rows, no axis: the lower number is nearer the top, said once (council loop 4)
   else if (a.meanShare) body = hbars(c.options, a.meanShare, (c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]), a.meanShare.map(v => v == null ? 'none yet' : Math.round(v) + ' pts'), 'worked best', 100);   // the same unit as the player's own split (review 30, m15)
-  else if (a.taskCounts) body = `<p class="plate-h">Classmates who routed each task as the evidence suggests</p><ul class="hist">${c.delegate.tasks.map((t, i) => `<li><span>${esc(short(t.text, 60))}</span><span class="num">${[t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)} of ${a.n}</span></li>`).join('')}</ul>`;
-  return `<section class="panel gap" aria-labelledby="class-h"><h2 id="class-h">The room, ${a.n} ${a.n === 1 ? 'answer' : 'answers'}</h2>${f === 'poll' ? '<p class="gap-caption" style="margin:0 0 8px">A class poll, with no answer key and no score.</p>' : `<p class="gap-caption" style="margin:0 0 8px">Average score ${a.meanScore === null || a.meanScore === undefined ? 'none yet' : mn(a.meanScore)} out of 100. ${a.shareCorrect ?? 0}% matched the evidence${a.meanConfidence !== null ? `, at ${a.meanConfidence}% average confidence` : ''}.</p>`}${body}</section>`;
+  else if (a.taskCounts) body = `<p class="plate-h">People in the room who routed each task as the evidence suggests</p><ul class="hist">${c.delegate.tasks.map((t, i) => `<li><span>${esc(short(t.text, 60))}</span><span class="num">${[t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)} of ${a.n}</span></li>`).join('')}</ul>`;
+  return `<section class="panel gap" aria-labelledby="class-h"><h2 id="class-h">The room, ${a.n} ${a.n === 1 ? 'answer' : 'answers'}</h2>${f === 'poll' ? '<p class="gap-caption" style="margin:0 0 8px">A poll of the room, with no answer key and no score.</p>' : `<p class="gap-caption" style="margin:0 0 8px">Average score ${a.meanScore === null || a.meanScore === undefined ? 'none yet' : mn(a.meanScore)} out of 100. ${a.shareCorrect ?? 0}% matched the evidence${a.meanConfidence !== null ? `, at ${a.meanConfidence}% average confidence` : ''}.</p>`}${body}</section>`;
 }
 // The room's first place against the study's, in one sentence; the room's first is the lowest average rank (council round 2)
 function firstLine(c, mp) {
@@ -934,7 +954,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-home]')) { e.preventDefault(); closeModal(); st.view = 'home'; st.room = st.room; render(true); return }
   const t = e.target.closest('button,[data-close]'); if (!t) return;
   if (t.dataset.close && (e.target === t || t.classList.contains('close'))) { closeModal(); return }
-  if (t.dataset.nav) { closeModal(); if (st.room && t.dataset.nav === 'home' && st.view === 'play') { if (!confirm('Leave the live class?')) return; clearTimeout(st.room.timer); st.room = null } st.view = t.dataset.nav; st.menu = false; render(true); return }
+  if (t.dataset.nav) { closeModal(); if (st.room && t.dataset.nav === 'home' && st.view === 'play') { if (!confirm('Leave the room?')) return; clearTimeout(st.room.timer); st.room = null } st.view = t.dataset.nav; st.menu = false; render(true); return }
   if (t.dataset.track) { st.track = t.dataset.track; const n = st.track === 'Mixed' ? ALL.length : ALL.filter(c => c.track === st.track).length; if (st.length > n) st.length = 5; render(); return }
   if (t.dataset.length) { st.length = +t.dataset.length; render(); return }
   if (t.dataset.themeRound) { st.seed = (Math.random() * 2 ** 32) >>> 0; const done = new Set(records.map(r => r.id)), cs = ALL.filter(c => c.theme === t.dataset.themeRound), left = cs.filter(c => !done.has(c.id)); start(left.length ? left : cs, 99); return }   // "Play the other N" plays the unplayed ones (audit 31)
@@ -954,7 +974,7 @@ document.addEventListener('click', e => {
   const a = t.dataset.act;
   if (!a) return;
   if (a === 'skip-locked') { next(); return }
-  if (a === 'leave') { if (st.room) { if (!confirm('Leave the live class?')) return; clearTimeout(st.room.timer); st.room = null } st.view = 'home'; render(true); return }
+  if (a === 'leave') { if (st.room) { if (!confirm('Leave the room?')) return; clearTimeout(st.room.timer); st.room = null } st.view = 'home'; render(true); return }
   if (a === 'resume-off') { store.set('thv:resume-off', t.dataset.id); render(); qs('[data-act="go-start"]')?.focus(); return }
   if (a === 'toggle-custom') { st.custom = !st.custom; render(); qs('[data-act="toggle-custom"]')?.focus(); return }
   if (a === 'menu') { st.menu = !st.menu; t.setAttribute('aria-expanded', st.menu); qs('.nav').classList.toggle('open', st.menu); return }

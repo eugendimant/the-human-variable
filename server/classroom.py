@@ -5,7 +5,7 @@ State that every participant polls is cached in memory and versioned, so 50 phon
 every two seconds cost a dictionary lookup, not a database query.
 """
 from __future__ import annotations
-import csv, hashlib, hmac, io, json, os, random, re, secrets, sqlite3, statistics, threading, time, unicodedata
+import csv, hashlib, hmac, io, json, math, os, random, re, secrets, sqlite3, statistics, threading, time, unicodedata
 from pathlib import Path
 from . import scoring
 
@@ -67,6 +67,10 @@ def answer_text(c, a):
         if f == 'estimate': return f"{a}{c['estimate'].get('unit', '%')}"
     except (IndexError, KeyError, TypeError): pass
     return ''
+
+def half_up(x: float) -> int:
+    """Round half up (32.5 is 33), never Python's banker's rounding: the phone and the projector show one integer (council loop 4)."""
+    return int(math.floor(x + 0.5 + 1e-9))
 
 def _num(v, unit='%') -> str: return f"{v:g}".replace('-', '\u2212') + unit
 
@@ -301,15 +305,35 @@ class Store:
         if admin and '_scoreboard' in hit: out['scoreboard'] = hit['_scoreboard']   # names and totals go to the console (and its projector view) only
         return out
 
-    def scoreboard(self, code: str) -> dict:
-        """The room against the evidence, over every decision this session has revealed, from the stored responses.
-        A participant who skipped decisions is scored over the decisions they answered, ranked below everyone who answered more, and the count is reported."""
+    def _tally(self, code: str):
+        """The revealed, scored decisions of a session, their stored responses, the names and each participant's totals: one place, so the room's top three and a participant's own average come from the same raw numbers."""
         db = self.db()
         every = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES]
         revealed = [x for x in every if CHALLENGES[x]['format'] != 'poll']   # a class poll has no answer key: never in the room's score, top three or misses
         names = dict(db.execute('SELECT num, name FROM participants WHERE code=?', (code,)).fetchall())
         rows = [(num, cid, json.loads(a), sc, ok) for num, cid, a, sc, ok in db.execute('SELECT num, challenge, answer, score, correct FROM responses WHERE code=?', (code,)).fetchall() if cid in revealed]
-        decisions, people, all_scores = [], {}, []
+        people = {}
+        for num, cid, a, sc, ok in rows:
+            p = people.setdefault(num, {'number': num, 'name': names.get(num, ''), 'total': 0.0, 'answered': 0, 'matched': 0})
+            p['total'] += sc; p['answered'] += 1; p['matched'] += ok
+        return every, revealed, names, rows, people
+
+    @staticmethod
+    def _average(p: dict) -> int:
+        return half_up(100 * p['total'] / p['answered'])   # computed once from the raw total, rounded half up
+
+    def mine(self, code: str, token: str) -> dict | None:
+        """One participant's own record over the revealed decisions, for their phone at the results: the same integer the projector shows."""
+        num = self._participant(code, token)
+        p = self._tally(code)[4].get(num)
+        if not p: return None
+        return {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched']}
+
+    def scoreboard(self, code: str) -> dict:
+        """The room against the evidence, over every decision this session has revealed, from the stored responses.
+        A participant who skipped decisions is scored over the decisions they answered, ranked below everyone who answered more, and the count is reported."""
+        every, revealed, names, rows, people = self._tally(code)
+        decisions, all_scores = [], [sc for _, _, _, sc, _ in rows]
         for cid in revealed:
             c = CHALLENGES[cid]; rs = [r for r in rows if r[1] == cid]; n = len(rs)
             d = {'id': cid, 'title': c['title'], 'format': c['format'], 'n': n,
@@ -317,12 +341,9 @@ class Store:
                  'meanScore': round(100 * sum(r[3] for r in rs) / n) if n else None}
             d.update(popular(c, [r[2] for r in rs], len(names)))
             decisions.append(d)
-        for num, cid, a, sc, ok in rows:
-            p = people.setdefault(num, {'number': num, 'name': names.get(num, ''), 'total': 0.0, 'answered': 0, 'matched': 0})
-            p['total'] += sc; p['answered'] += 1; p['matched'] += ok; all_scores.append(sc)
         # most decisions answered first, then the average per answered decision: skipping a risky forecast can never lift anyone up the list
         ranked = sorted(people.values(), key=lambda p: (-p['answered'], -p['total'] / p['answered'], p['number']))
-        top = [p | {'total': round(100 * p['total']), 'average': round(100 * p['total'] / p['answered'])} for p in ranked[:3]]
+        top = [p | {'total': round(100 * p['total']), 'average': self._average(p)} for p in ranked[:3]]
         answered = [d for d in decisions if d['n']]
         worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
         misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])
@@ -331,7 +352,7 @@ class Store:
         for cid in every:
             if CHALLENGES[cid]['format'] == 'poll' and CHALLENGES[cid].get('compare') in CHALLENGES:
                 cmp = self.aggregate(code, cid).get('compare')
-                if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']}
+                if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']} | ({'towards': cmp['towards']} if 'towards' in cmp else {})
         return {'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
                 'meanScore': round(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
                 'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
@@ -364,6 +385,8 @@ class Store:
                 if type(before[k]) is int and 0 <= before[k] < len(pb): pb[before[k]] += 1
                 if type(after[k]) is int and 0 <= after[k] < len(pa): pa[after[k]] += 1
             out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k]), 'bothBefore': pb, 'bothAfter': pa}
+            t = c.get('messageTowards')   # the one option the message names (an editorial field): a direction exists only when the bank states it
+            if type(t) is int and 0 <= t < len(c['options']): out['compare']['towards'] = sum(1 for k in both if before[k] != t and after[k] == t)
         elif f in ('estimate', 'forecast'):
             lo, hi = (c['estimate']['min'], c['estimate']['max']) if f == 'estimate' else (0, 100)
             bins = 10; w = (hi - lo) / bins; hist = [0] * bins
@@ -426,7 +449,7 @@ class Store:
 
 def public_challenge(c: dict) -> dict:
     """Everything a participant needs to answer, nothing that reveals the answer."""
-    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare')  # concept can name the result
+    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare', 'message')  # concept can name the result
     out = {k: c[k] for k in keep if k in c}
     if c['format'] == 'estimate':
         out['estimate'] = {k: c['estimate'][k] for k in ('min', 'max', 'label', 'unit', 'step', 'tolerance') if k in c['estimate']}
