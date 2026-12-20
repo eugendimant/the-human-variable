@@ -263,3 +263,10 @@ body.projector .sb-take-k{color:#e8b23a;font-weight:800;margin-right:.4em}
 body.projector .sb-take-k::after{content:":"}
 .sb-take-k{font-weight:800;margin-right:.3em}.sb-take-k::after{content:":"}
 body.projector .pr-line em{color:#bdbdbd}
+/* M2 reveal on the projector (loop 9): it fits 1280x720 at full size, so the QR and every label keep the size of the other reveals.
+   The message was read on the open screen and its words are in the explanation; the source line sits under the lesson; the total of those who answered both is in the headline. */
+body.projector:has(.cmp-head) .play-grid>.card>.claim{display:none}
+body.projector:has(.cmp-head) .rv-cite{display:none}body.projector:has(.cmp-head) .pl-cite{display:block}
+body.projector:has(.cmp-head) .pr-total{display:none}
+body.projector:has(.cmp-head) .cmp-dir{text-wrap:wrap;margin-bottom:6px}body.projector:has(.cmp-head) .rv-pairs{gap:4px}
+body.projector:has(.rv):has(.cmp-head) .cmp-head{font-size:36px}

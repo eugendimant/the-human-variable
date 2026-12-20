@@ -151,7 +151,7 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
         if re.search(r"\b(ethic\w*|unethical|moral\w*|fair to|unfair\w*|allowed|legal(?!\s+(team|department|counsel|staff|work))\w*)\b|\bis (it|this|that) (really )?(fair|right|wrong|ok|okay)\b", ql):
             fe = [f for f in fol if re.search(r"\b(ethic\w*|unethical|moral\w*|fair|unfair\w*|allowed|legal\w*)\b", f['q'], re.I) and jac(f) >= 0.3]   # the item's own ethics follow-up (audit 30)
             if fe: return out(fe[0]['a'], c)
-            return out(f"The study measures what happened, not what is right. That call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)   # an ethics question never gets a follow-up that happens to share its words (review 25, M2)
+            return out(f"The study records what happened. What is right is your call. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)   # an ethics question never gets a follow-up that happens to share its words (review 25, M2)
         openq = is_open(ql)
         fol = [f for f in fol if not openq or not re.match(r'(Yes|No)\b', f['a'])]
         yn = lambda f: strip_yn(f['a'])   # only the stored question, word for word, keeps its Yes or No (review 41, m1)
@@ -272,7 +272,7 @@ def curated(question: str, challenge_id: str | None, exclude=None) -> dict:
                 fy = [f for f in c.get('follow', []) if re.search(r'\b(last|long|persist\w*|fade\w*)\b', f['q'], re.I)]   # "how long did it last?" still gets the item's own "Did it last?" answer, without its Yes or No (review 37)
                 if not fl and fy: return out(strip_yn(fy[0]['a']), c)
                 return out(strip_yn(fl[0]['a']) if fl else ('' if re.search(r'\b(\d+|one|two|three|four|five|six|nine|ten|twelve)[- ](days?|weeks?|months?|years?)\b|\b\d+ (days?|weeks?|months?|years?)\b', st.get('design', '') + ' ' + st.get('n', '') + ' ' + c['boundary'], re.I) else 'The lab’s summary does not record how long the effect lasted. ') + f"Design: {st.get('design', 'see the paper')}." + (f" Sample: {st['n']}." if st.get('n') else '') + f" What the study covers: {c['boundary']}", c)
-            if name == 'ethics': return out(f"The study measures what happened, not what is right. That call is yours. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)
+            if name == 'ethics': return out(f"The study records what happened. What is right is your call. What it covers: {c['boundary']} What a manager can do with it: {c['implication']}", c)
             if name == 'subgroup':
                 fh = [f for f in fol if re.search(R['subgroupFollow'], f['q'], re.I)]
                 if fh: return out(fh[0]['a'], c)

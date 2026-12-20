@@ -300,6 +300,41 @@ def test_a_ranking_opens_on_an_order_that_is_not_the_study_order():
         assert cl.public_challenge(c)['rankStart'] == o   # fixed per decision, so every screen shows the same list
         assert 'rankAnswer' not in p and 'rankTies' not in p
 
+def _one_swaps(o):
+    for i in range(len(o) - 1):
+        x = list(o); x[i], x[i + 1] = x[i + 1], x[i]; yield x
+
+def test_a_room_that_each_moved_one_arrow_has_no_consensus_on_the_wallets():
+    """Loop 9: the lock needs one move, so five laptops each pressing one arrow once must not read as '100% put X first' on the results or the reveal."""
+    rank = cl.CHALLENGES['civic-wallet-rank']; start = cl.rank_start(rank)
+    lazy = list(_one_swaps(start)); assert lazy and all(cl.rank_is_lazy(o, start) for o in lazy) and cl.rank_is_lazy(start, start)
+    r = cl.popular(rank, [lazy[0]] * 5)
+    assert r['popular'] is None and r['miss'] is None and r['gap'] is None
+    r = cl.popular(rank, [lazy[0], lazy[-1], lazy[0], lazy[-1], start])
+    assert r['popular'] is None and r['miss'] is None
+    far = next(o for o in __import__('itertools').permutations(range(3)) if list(o) != start and not cl.rank_is_lazy(list(o), start) and list(o)[0] != rank['rankAnswer'][0])
+    r = cl.popular(rank, [list(far)] * 3 + lazy)   # a real move still counts, and the lazy ones do not dilute what it says about the people who moved
+    assert r['popular'] and r['popular']['text'] == rank['options'][far[0]]
+
+def test_the_lazy_swap_is_left_out_of_the_reveal_averages_too(store):
+    rank = cl.CHALLENGES['civic-wallet-rank']; start = cl.rank_start(rank); lazy = next(_one_swaps(start))
+    s = store.create('x', ''); code, key = s['code'], s['secret']
+    toks = [store.join(code)['token'] for _ in range(3)]; store.control(code, key, 'open', rank['id'])
+    for t in toks: store.submit(code, t, lazy)
+    assert store.aggregate(code, rank['id'])['meanPosition'] == [None, None, None]   # nobody has given a view yet
+
+def test_a_ranking_never_opens_on_a_hint_nor_one_swap_from_full_marks():
+    """Loop 9: the projected list in the start order must not be ascending or descending in the measured value, and the one move the lock demands cannot give 100."""
+    from server import scoring
+    for c in (c for c in cl.CHALLENGES.values() if c['format'] == 'rank'):
+        o = cl.rank_start(c); sc = scoring.score(c, o)['score']
+        assert 0 < sc < 1, (c['id'], o)
+        assert all(scoring.score(c, x)['score'] < 1 for x in _one_swaps(o)), (c['id'], o)
+        assert o != list(reversed(c['rankAnswer'])), (c['id'], o)
+    w = cl.CHALLENGES['civic-wallet-rank']; money = [94.15, 0, 13.45]
+    shown = [money[i] for i in cl.rank_start(w)]
+    assert shown != sorted(shown) and shown != sorted(shown, reverse=True)
+
 def test_widest_gap_when_no_majority_is_wrong(store):
     """Council loop 1: with no majority on one wrong answer the results screen still names the widest gap between the room's most common answer and the study."""
     ch = cl.CHALLENGES['dimant-deviant-choice']; w = [i for i in range(len(ch['options'])) if i != ch['answer']]

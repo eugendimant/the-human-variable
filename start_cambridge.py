@@ -33,14 +33,29 @@ def find_chrome() -> str | None:
     return shutil.which('google-chrome') or shutil.which('google-chrome-stable')
 
 
+NO_CHROME = ('Chrome is not installed, so the console opened in the default browser. If that is Edge, close this window, install Chrome and double-click again. '
+             'Copying the address does not work.')
+
+
 def open_console(url: str) -> None:
-    """Open the console in Chrome when it is installed, otherwise in the default browser (Edge on most Windows laptops)."""
+    """Open the console in Chrome when it is installed, otherwise in the default browser (Edge on most Windows laptops) and say what to do about it."""
     chrome = find_chrome()
     if chrome:
         try:
             subprocess.Popen([chrome, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
         except OSError: pass
+    say(NO_CHROME)
     webbrowser.open(url)
+
+
+def build_id() -> str:
+    """The short git hash of this folder when it is a git checkout, otherwise the number in VERSION, so the day-before check can tell the copies apart."""
+    try:
+        out = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True, timeout=5)
+        if out.returncode == 0 and re.fullmatch(r'[0-9a-f]{4,40}', out.stdout.strip()): return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError): pass
+    try: return (ROOT / 'VERSION').read_text(encoding='utf-8').strip() or 'unknown'
+    except OSError: return 'unknown'
 
 
 def free_port(start: int = 8502) -> int:
@@ -210,6 +225,7 @@ def console_link(public: str, session: dict) -> str:
 
 def main() -> None:
     os.chdir(ROOT)
+    disable_quick_edit()   # first, so a click in the black window during the 30 to 90 seconds before READY cannot pause the launcher
     if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
     port = free_port()
@@ -228,9 +244,9 @@ def main() -> None:
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode, public)
-        open_console(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()
+        open_console(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
         say('')
-        say('READY. The instructor console is open in your browser. Click Projector view.')
+        say(f'READY. Build {build_id()}. The instructor console is open in your browser. Click Projector view.')
         for line in join_lines(public, session): say(line)
         say(f'  Room code:   {session["code"]}')
         say('If you close the browser tab, click this window and press Enter once. The console opens again on the same session.')

@@ -6128,14 +6128,14 @@
    "track": "Culture & Society",
    "concept": "Pluralistic ignorance",
    "title": "Private views in Riyadh",
-   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked them to estimate what share of their peers agreed.",
+   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked each man to guess what share of the other men in their session agreed. Your task is to estimate the share of the men who privately agreed.",
    "question": "What share of the men privately agreed?",
    "estimate": {
     "target": 87,
     "min": 0,
     "max": 100,
     "tolerance": 5,
-    "label": "Share privately supporting women working outside the home",
+    "label": "Per cent of the men who agreed",
     "unit": "%",
     "also": {
      "value": 63,
@@ -6758,25 +6758,25 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "In a lab game, an investor sent money to a second player, who chose how much to send back. A small fine for sending back too little came alone or with a message about what most others do or what most think is right. Avoiding it cost little in some sessions, a lot in others.",
+   "scene": "A second player chose how much money to send back to an investor. A small fine for sending back too little came alone or with a message about what most others do or what most think is right. High stakes: sending back enough to avoid the fine cost a lot. Low stakes: it cost little.",
    "question": "Compared with a game with no fine and no message, which of these made people send more money back?",
    "options": [
-    "Fine plus “most others comply”, when avoiding the fine cost a lot",
+    "Fine plus “most others comply”, high stakes",
     "Small fine alone",
-    "Fine plus “most think it’s right”, when avoiding the fine cost little",
+    "Fine plus “most think it’s right”, low stakes",
     "Norm message alone"
    ],
    "answer": 2,
-   "answerTitle": "Fine plus “most think it’s right”, only when avoiding it cost little",
-   "explain": "Bicchieri, Dimant and Xiao find that, with 418 University of Pennsylvania participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only when avoiding the fine cost little. When it cost a lot, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%.",
-   "implication": "In this lab game, a small fine with “most others comply” cut the share sent back when avoiding the fine cost a lot. With “most think it’s right”, it raised the share when avoiding the fine cost little. Test a message before you pair it with a fine.",
-   "boundary": "A lab money game with a small fine and messages about others, at two levels of cost for sending back enough to avoid the fine.",
+   "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
+   "explain": "Bicchieri, Dimant and Xiao find that, with 418 University of Pennsylvania participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%.",
+   "implication": "In this lab game, a small fine with “most others comply” cut the share sent back with high stakes. With “most think it’s right”, it raised the share with low stakes. Test a message before you pair it with a fine.",
+   "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
     "deviant21"
    ],
    "follow": [
     {
-     "q": "Why did the costly case backfire?",
+     "q": "Why did the high-stakes case backfire?",
      "a": "The authors’ additional experiments attribute it to the fine being seen as unjustified, at least by some people."
     },
     {
@@ -6805,7 +6805,7 @@
     ],
     "unit": "%",
     "highlight": 1,
-    "note": "Share of money sent back, when avoiding the fine cost little."
+    "note": "Share of money sent back, with low stakes."
    }
   },
   {
@@ -8641,7 +8641,7 @@
     "Swerve and hit two people crossing on red"
    ],
    "answerTitle": "The same room, before and after the message",
-   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate: across 40 million decisions, the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives. The bars show the people who answered both times.",
+   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate: across 40 million decisions, the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives.",
    "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [

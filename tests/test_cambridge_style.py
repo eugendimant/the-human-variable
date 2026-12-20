@@ -64,3 +64,39 @@ def test_the_score_rules_say_one_thing():
     assert 'Saying 50% scores 50' in how.replace('saying', 'Saying')
     # loop 5: the join page rule is two sentences and explains the confidence slider in the words a newcomer needs
     assert '50% is a coin flip, 100% is certain' in rule and len(re.findall(r'[.:] ', rule + ' ')) <= 3 and rule.count('. ') == 1, rule
+
+
+# Loop 9: no "X, not Y" antithesis anywhere the room reads, options included
+ANTI = re.compile(r', not |\bnot the same as\b|, rather than |\bnot only\b|\bnot just\b|\bnot a validated\b', re.I)
+
+
+def test_no_antithesis_in_the_class_decisions_their_options_or_the_room_screens():
+    seen = [(w, s) for w, s in texts()] + [(f'{cid}.options.{i}', o) for cid in P['ids'] for i, o in enumerate(C[cid].get('options') or [])]
+    bad = [(w, ANTI.search(s).group(0)) for w, s in seen if ANTI.search(s)]
+    assert not bad, bad
+    for f in ('src/app.js', 'server/tutor.py'):
+        src = (ROOT / f).read_text(encoding='utf-8')
+        assert 'what happened, not what is right' not in src and 'The study records what happened. What is right is your call.' in src, f
+        assert 'not a validated assessment' not in src, f
+
+
+def test_the_join_and_wait_rule_is_plain_and_keeps_the_scoring_words():
+    js = (ROOT / 'src/app.js').read_text(encoding='utf-8')
+    rule = re.search(r"const SCORE_RULE = '([^']+)'", js).group(1)
+    assert 'the more sure you are and wrong' not in js and 'the surer you are of a wrong answer, the less you score' in rule
+    assert '50% is a coin flip, 100% is certain' in rule
+
+
+def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
+    c = C['misperceived-norms-support']
+    assert c['scene'].endswith('Your task is to estimate the share of the men who privately agreed.')
+    assert c['scene'].index('guess what share of the other men') < c['scene'].index('Your task')
+    assert c['estimate']['label'] == 'Per cent of the men who agreed' and c['estimate']['unit'] == '%'
+
+
+def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
+    c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
+    assert c['scene'].count('High stakes:') == 1 and c['scene'].count('Low stakes:') == 1
+    assert c['options'][0] == 'Fine plus “most others comply”, high stakes' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
+    assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
+    assert '28.7' in c['explain'] and '42.7' in c['explain'] and '36.5' in c['explain'] and '22.2' in c['explain']   # every number kept

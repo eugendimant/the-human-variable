@@ -279,7 +279,7 @@ AUDIT29 = [('Should we use joint evaluation when we hire?', 'bz14', 'side by sid
            ('Should we use blind résumés when we hire?', 'social12', 'audits'),
            ('Should we deploy the assistant right now?', 'rollout1', 'newer'),
            ('Should we keep using the model even when it is wrong?', 'ai09', 'error'),
-           ('Should we hire fewer writers?', 'ai01', 'what is right'),
+           ('Should we hire fewer writers?', 'ai01', 'What is right is your call'),
            ('What is polarization?', 'dimant-polarizednorms-choice', 'Tight means')]
 
 
@@ -303,7 +303,7 @@ def test_wide_question_batteries_keep_their_answers():
 
 
 REVIEW25 = [('Did the reminder card help?', 'dimant-opioid-forecast', 'Mas, Moretti'),
-            ('Is it ethical to use a bot to change beliefs?', 'axb15', 'what is right'),
+            ('Is it ethical to use a bot to change beliefs?', 'axb15', 'What is right is your call'),
             ('Did people know they were arguing with GPT-4?', 'axb08', 'three of four')]
 
 
