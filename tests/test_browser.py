@@ -470,7 +470,7 @@ def test_half_right_pick_two_is_not_called_wrong(browser):
     good, bad = c['options'][c['multiAnswers'][0]], next(o for i, o in enumerate(c['options']) if i not in c['multiAnswers'])
     pg.locator('.opt', has_text=good).first.click(); pg.locator('.opt', has_text=bad).first.click()
     pg.click('#lock-btn'); pg.wait_for_selector('#r-h')
-    v = pg.text_content('.verdict strong'); assert v == 'Some right, no better than guessing.', v
+    v = pg.text_content('.verdict strong'); assert v == 'Your answer was partly right, no better than guessing.', v
 
 def test_class_panel_names_the_evidence_row_for_rank_and_allocate(browser, tmp_path):
     """Audit 51, m1 and m2: rank and allocate class bars carry words on the keyed row, as readable text."""
@@ -982,7 +982,7 @@ def test_class_polls_on_phones_and_projector(browser, tmp_path):
             assert 'Your answer: Stay in lane' in pt and 'Not scored' in pt and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
             assert 'no answer key' in pt, pt
             if cid.endswith('ai-poll'):
-                assert 'Changed their answer' in txt and 'Before the message' in txt and 'After the message' in txt, txt
+                assert 'Changed their answer' in txt and 'who answered both polls' in txt and 'Before' in txt and 'After' in txt and 'Before the message' not in txt, txt
                 assert '1 of the 3 who answered both changed their answer' in pt, pt
             if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
             ph.add_script_tag(path=str(AXE))
@@ -1052,11 +1052,63 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
         assert 'Lowest match' not in txt and 'Before you build a rule on a belief about what people do, check what they actually do.' in txt
-        assert 'Room average, score per answered decision' in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match' in txt
+        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match' in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
         assert phs[0].locator('.room-mine li').count() == 3
         assert not inst.errors and not [e for ph in phs for e in getattr(ph, 'errors', [])], inst.errors
         ctx.close()
+    finally: srv.shutdown()
+
+
+def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, tmp_path):
+    """Loop 2: the Cambridge session, all eight scored decisions and both polls answered. Nothing the room reads on the projector is under 20 px
+    on the screen (after the fit zoom), no category jargon shows, the M2 reveal draws one pair of bars per option over those who answered both,
+    and the results card holds the one live 'changed their answer' line, two misses at most, and fits the screen."""
+    import random
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l2.sqlite3'); app.LIMIT = app.Limiter(); S = app.STORE
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    scan = """() => { const z = parseFloat(document.body.style.zoom) || 1, out = [];
+      for (const el of document.querySelectorAll('.join-banner *, .play-grid>.card *, .sb-card *')) {
+        let a = el, hid = false; while (a && a !== document.body) { const c = getComputedStyle(a); if (c.display === 'none' || +c.opacity === 0 || c.visibility === 'hidden') { hid = true; break } a = a.parentElement } if (hid || el.closest('.sr-only')) continue;
+        const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' '); if (!own) continue;
+        const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+        const svg = el.tagName.toLowerCase() === 'text' ? el.ownerSVGElement : null, fs = parseFloat(getComputedStyle(el).fontSize);
+        out.push([svg ? fs * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : fs * z, own.slice(0, 40)]) }
+      return out }"""
+    try:
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'l2'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
+        code = inst.text_content('.join-code').strip(); key = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        assert ph.text_content('.score-rule').startswith('Eight decisions are scored. Two moral polls are not.')   # the join screen states what counts
+        toks = [S.join(code, f'P{i}')['token'] for i in range(6)]; rnd = random.Random(3)
+        inst.locator('[data-act=projector]:visible').first.click()
+        for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+            c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
+            for k, t in enumerate(toks):
+                if cid == 'mm-class-dilemma-ai-poll' and k == 5: continue
+                if f in ('choice', 'poll'): a = rnd.randrange(len(c['options']))
+                elif f == 'forecast': a = rnd.choice([10, 90])
+                elif f == 'rank': a = list(range(len(c['options']))); rnd.shuffle(a)
+                elif f == 'multi': a = rnd.sample(range(len(c['options'])), len(c['multiAnswers']))
+                else: e = c['estimate']; a = e['min'] + e.get('step', 1) * rnd.randrange(int((e['max'] - e['min']) / e.get('step', 1)) + 1)
+                S.submit(code, t, a)
+            inst.reload(); inst.wait_for_selector('.stage-h'); meta = inst.text_content('.stage-meta')
+            assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta)
+            assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
+            S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
+            small = [(round(s, 1), t) for s, t in inst.evaluate(scan) if s < 19.9]
+            assert not small, (cid, small)
+            if cid == 'mm-class-dilemma-ai-poll':
+                assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
+                assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
+        S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
+        txt = inst.text_content('.sb-card'); assert re.search(r'After the message, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
+        assert inst.locator('.sb-misses li').count() <= 2
+        assert not [s for s in inst.evaluate(scan) if s[0] < 19.9]
+        assert inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1")
+        assert not inst.errors, inst.errors
     finally: srv.shutdown()

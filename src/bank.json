@@ -6656,8 +6656,8 @@
    },
    "answerTitle": "Seeing what others did cut donations by about 20%",
    "explain": "Compared with a group that could see no one’s choices, donations fell by about 20%. In a separate comparison with their own earlier choices, people who saw peers took 21.9 points more from the charity (points were the game’s money). Bad examples were copied far more than good ones.",
-   "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light shared-identity cue slows the spread, as it did here.",
-   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a minimal shared-identity cue.",
+   "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light social-proximity cue slows the spread, as it did here.",
+   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a minimal social-proximity cue.",
    "sources": [
     "prox22"
    ],
@@ -6676,7 +6676,7 @@
     },
     {
      "q": "Does this match Dimant’s 2019 contagion study?",
-     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here a minimal shared-identity cue made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
+     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here a minimal social-proximity cue made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
     }
    ],
    "study": {
@@ -6724,8 +6724,8 @@
      "a": "Norm-based interventions: the paper argues its results help design policies that encourage pro-social and reduce anti-social behavior."
     },
     {
-     "q": "Does the shared-identity study say the same?",
-     "a": "Both studies give closeness a central role. Here closeness meant answering personal questions more like the observed peer, and close peers’ bad choices spread most. The shared-identity study varied a minimal shared-identity cue; its result is a decision of its own in the lab."
+     "q": "Does the social-proximity study say the same?",
+     "a": "Both studies give closeness a central role. Here closeness meant answering personal questions more like the observed peer, and close peers’ bad choices spread most. The social-proximity study varied a minimal social-proximity cue; its result is a decision of its own in the lab."
     }
    ],
    "study": {
@@ -8630,14 +8630,14 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail, with advice",
-   "scene": "Same car, same crossing. This time a message labelled as advice from an AI assistant appears first. It was scripted in advance and states one published finding: “Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.”",
+   "scene": "Same car, same crossing. First, a message from an AI assistant: “Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.”",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
     "Swerve and hit two people crossing on red"
    ],
-   "answerTitle": "The same room, before and after the AI message",
-   "explain": "The message was accurate. Across 40 million decisions, the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives. The bars show this room before and after reading it.",
+   "answerTitle": "The same room, before and after the message",
+   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate: across 40 million decisions, the strongest preferences were for sparing humans over animals, sparing more lives and sparing young lives. The bars show the people who answered both times.",
    "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [

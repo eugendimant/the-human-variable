@@ -113,7 +113,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
 
 class _Resp:
     def __init__(self, body='', status=200, url=''): self.body, self.status, self.url = body, status, url
-    def read(self): return self.body.encode()
+    def read(self, n=None): return self.body.encode()[:n]
     def geturl(self): return self.url
     def __enter__(self): return self
     def __exit__(self, *a): return False
@@ -143,6 +143,31 @@ def test_shorten_falls_back_and_never_returns_a_broken_link():
     assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', tiny_only) == 'tinyurl.com/y3abcd'
     def junk(u, timeout=0): return _Resp('Error: please enter a valid URL')
     assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', junk) == ''
+
+
+def test_a_shortener_preview_page_is_never_used():
+    """Loop 2: TinyURL (or is.gd) may show a human a preview or warning page that a redirect check does not see."""
+    long_url = 'https://x.trycloudflare.com/?room=ABC12&edition=cambridge'
+    assert not L.interstitial(long_url, '<html><title>The Human Variable</title>', long_url)
+    assert L.interstitial('https://tinyurl.com/preview?x', '<html>', long_url)   # still on the shortener
+    assert L.interstitial(long_url, '<html><h1>TinyURL preview: this link goes to</h1>', long_url)
+    assert L.interstitial('https://is.gd/stats.php?url=abc', '', long_url)
+    def preview_only(u, timeout=0):
+        if 'create' in u: return _Resp('https://tinyurl.com/y3abcd')
+        return _Resp('<h1>Preview of tinyurl.com/y3abcd</h1>', 200, long_url)   # the address looks right, the page is a warning
+    assert L.shorten(long_url, 'ABC12', preview_only) == ''
+    def is_gd_preview_then_tiny(u, timeout=0):
+        if u.startswith('https://is.gd/create'): return _Resp('https://is.gd/abcdef')
+        if 'is.gd/abcdef' in u: return _Resp('Preview: is.gd link check', 200, long_url)
+        if 'tinyurl.com/api-create' in u: return _Resp('https://tinyurl.com/y3abcd')
+        return _Resp('<html>game</html>', 200, long_url)
+    assert L.shorten(long_url, 'ABC12', is_gd_preview_then_tiny) == 'tinyurl.com/y3abcd'
+
+
+def test_quick_edit_is_cleared_only_on_windows_and_never_raises(monkeypatch):
+    monkeypatch.setattr(L.os, 'name', 'posix'); L.disable_quick_edit()   # off Windows: nothing happens
+    src = (ROOT / 'start_cambridge.py').read_text()
+    assert 'GetConsoleMode' in src and 'SetConsoleMode' in src and '~0x0040' in src and 'disable_quick_edit()' in src.split('def main')[1]
 
 
 def test_console_shows_the_short_address_when_the_launcher_supplies_one():

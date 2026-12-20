@@ -305,7 +305,8 @@ class Store:
         """The room against the evidence, over every decision this session has revealed, from the stored responses.
         A participant who skipped decisions is scored over the decisions they answered, ranked below everyone who answered more, and the count is reported."""
         db = self.db()
-        revealed = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES and CHALLENGES[x]['format'] != 'poll']   # a class poll has no answer key: never in the room's score, top three or misses
+        every = [x for x in json.loads(db.execute('SELECT revealed FROM sessions WHERE code=?', (code,)).fetchone()[0]) if x in CHALLENGES]
+        revealed = [x for x in every if CHALLENGES[x]['format'] != 'poll']   # a class poll has no answer key: never in the room's score, top three or misses
         names = dict(db.execute('SELECT num, name FROM participants WHERE code=?', (code,)).fetchall())
         rows = [(num, cid, json.loads(a), sc, ok) for num, cid, a, sc, ok in db.execute('SELECT num, challenge, answer, score, correct FROM responses WHERE code=?', (code,)).fetchall() if cid in revealed]
         decisions, people, all_scores = [], {}, []
@@ -326,7 +327,12 @@ class Store:
         worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
         misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])
         gaps = sorted([d for d in answered if d.get('gap')], key=lambda d: (-d['gap']['pct'], revealed.index(d['id'])))   # the most common wrong answer, whether or not it was a majority
-        return {'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
+        shift = None   # the before-and-after poll, once revealed: how many of those who answered both changed their answer (no fixed number is ever written)
+        for cid in every:
+            if CHALLENGES[cid]['format'] == 'poll' and CHALLENGES[cid].get('compare') in CHALLENGES:
+                cmp = self.aggregate(code, cid).get('compare')
+                if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']}
+        return {'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
                 'meanScore': round(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
                 'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
 
@@ -352,7 +358,12 @@ class Store:
             for a in before.values():
                 if type(a) is int and 0 <= a < len(prior): prior[a] += 1
             both = [k for k in after if k in before]
-            out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k])}
+            # one pair of counts over the same people: those who answered both times, so before and after share one total
+            pb, pa = [0] * len(c['options']), [0] * len(c['options'])
+            for k in both:
+                if type(before[k]) is int and 0 <= before[k] < len(pb): pb[before[k]] += 1
+                if type(after[k]) is int and 0 <= after[k] < len(pa): pa[after[k]] += 1
+            out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k]), 'bothBefore': pb, 'bothAfter': pa}
         elif f in ('estimate', 'forecast'):
             lo, hi = (c['estimate']['min'], c['estimate']['max']) if f == 'estimate' else (0, 100)
             bins = 10; w = (hi - lo) / bins; hist = [0] * bins
