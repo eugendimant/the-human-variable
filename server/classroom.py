@@ -278,7 +278,14 @@ class Store:
             db.execute('UPDATE sessions SET touched=? WHERE code=?', (time.time(), code))
             db.commit(); accepted = cur.rowcount == 1
             if accepted: self.cache.pop(code, None)
-        return {'accepted': accepted, 'message': 'Recorded' if accepted else 'You already answered this decision'}
+        if accepted: return {'accepted': True, 'message': 'Recorded', 'answer': answer}
+        return {'accepted': False, 'message': 'You already answered this decision', 'answer': self.my_answer(code, token, c['id'])}   # the stored answer comes back, so a second lock never shows a different answer from the one the room scored (council loop 6, M-5)
+
+    def my_answer(self, code: str, token: str, cid: str):
+        """This participant's own stored answer to a decision, or None: a reloaded laptop shows the answer the room holds."""
+        num = self._participant(code, token)
+        r = self.db().execute('SELECT answer FROM responses WHERE code=? AND num=? AND challenge=?', (code, num, cid)).fetchone()
+        return json.loads(r[0]) if r else None
 
     # ---- reads ----
     def heartbeat(self, code: str):

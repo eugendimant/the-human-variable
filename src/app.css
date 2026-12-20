@@ -859,3 +859,6 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .claim.pull{font-size:clamp(20px,5.2vw,26px);line-height:1.35;margin:4px 0 16px;font-style:italic}   /* a message the room must read is set as a pull quote on a phone (council loop 4) */
 .miss-line{margin-top:-6px;text-wrap:pretty}
 
+
+/* council loop 6: on a phone the last option clears the sticky Lock bar with room to spare, so nobody answers from three */
+@media (max-width:640px){.focus{padding-bottom:164px}}

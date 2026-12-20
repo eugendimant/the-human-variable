@@ -205,3 +205,60 @@ body.projector:has(.rv) .cmp-head{font-size:40px;margin-bottom:8px}body.projecto
 .rv-rule,.cmp-dir{text-wrap:balance}
 
 .rv-def{margin:4px 0 6px;text-transform:none;letter-spacing:0}
+
+/* ===== Projector skin (council loop 6): the presenter's keynote look. Black ground, amber accent, white bold titles, dark-grey cards with thin borders.
+   Colour only: no size, no layout and no behaviour changes here. The laptop and phone screens keep their own light look. ===== */
+body.projector{
+  --paper:#000;--surface:#1b1c1f;--sunk:#34363c;--ink:#fff;--ink-2:#e6e6e6;--muted:#bdbdbd;--rule:#3d3f45;--rule-strong:#74777f;
+  --ev:#e8b23a;--ev-soft:#2b2410;--ev-ink:#f0c25a;--you:#e8b23a;--you-soft:#2b2410;--you-ink:#f0c25a;
+  color-scheme:dark;background:#000;color:#fff}
+body.projector .panel,body.projector .play-grid>.card{background:#1b1c1f;border:1px solid #3d3f45;color:#fff}
+body.projector .join-banner{background:#1b1c1f;border:1px solid #3d3f45;color:#fff}
+body.projector .join-banner .kicker{color:#e8b23a}
+body.projector .join-code{color:#e8b23a}
+body.projector .join-url,body.projector .join-url span{color:#fff}
+body.projector .qr{background:#fff;padding:8px;border-radius:8px}   /* the QR stays on a white tile: scanners need the contrast */
+body.projector .kicker{color:#e8b23a}
+body.projector .stage-h,body.projector .claim-h,body.projector .rv-lead,body.projector .cmp-head,body.projector .sb-title{color:#fff;font-weight:800}
+body.projector h1,body.projector h2,body.projector h3{color:#fff}
+body.projector .play-grid>.card h3,body.projector .sb-h3{color:#e8b23a}
+body.projector .scene,body.projector .pl-explain,body.projector .lesson p,body.projector .sb-take,body.projector .sb-plain,body.projector .sb-line,body.projector .sb-shift,body.projector .rp-first{color:#fff}
+body.projector .stage-meta,body.projector .cmp-dir,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-rk,body.projector .seq-pos,body.projector .rp-cap,body.projector .rp-room,body.projector .rp-name small,body.projector .sb-name small,body.projector .sb-axis,body.projector .rv-unit{color:#c9c9c9}
+body.projector .rv{border-color:#3d3f45}
+body.projector .rv-chip,body.projector .rv-head b,body.projector .rv-row b,body.projector .rp-room b,body.projector .sb-top .num,body.projector .sb-rows b,body.projector .sb-sum>div>b,body.projector .hb-row>b{color:#fff}
+body.projector .rv-tag,body.projector .ev-note,body.projector .rv-row .ev-note{color:#e8b23a}
+body.projector .rv-track,body.projector .hb-track,body.projector .meter-bar,body.projector .pr-track{background:#34363c}
+body.projector .rv-track i,body.projector .meter-bar i,body.projector .pr-track i{background:#a8abb3}
+body.projector .rv-track i.ev,body.projector .hb-track i.ev{background:#e8b23a}
+body.projector .rv-track.ev-row{box-shadow:inset 0 0 0 2px #e8b23a}
+body.projector .pr-after .pr-track i{background:#e8b23a}
+body.projector .count-row b,body.projector .play-grid>.card:not(:has(.rv)) .count-row b{color:#e8b23a}
+body.projector .play-grid>.card:not(:has(.rv)) .count-row{border-left-color:#3d3f45}
+body.projector ul.present-opts li{border-top-color:#3d3f45;color:#fff}
+body.projector .rank-proj li{border-top-color:#3d3f45}
+body.projector .rp-badge{border-color:#fff;color:#fff}
+body.projector .rp-badge.top{background:#e8b23a;border-color:#e8b23a;color:#000}
+body.projector .rp-name{color:#fff}
+body.projector .dot-strip .ds-dot{fill:#c9c9c9}body.projector .dot-strip .ds-band{fill:rgba(232,178,58,.2)}
+body.projector .dot-strip .ds-axis{stroke:#8d9099}body.projector .dot-strip .ds-ev{stroke:#e8b23a}body.projector .dot-strip .ds-evl{fill:#e8b23a}
+body.projector .dot-strip .ds-med{stroke:#fff}body.projector .dot-strip .ds-also{stroke:#fff}body.projector .dot-strip .ds-alsol{fill:#fff}
+body.projector .dot-strip .ds-medl,body.projector .dot-strip .ds-tick{fill:#d0d0d0}
+body.projector .proj-dag rect{fill:#2a2c31;stroke:#74777f;stroke-width:1.5}
+body.projector .proj-dag line:not([stroke-dasharray]){stroke:#e6e6e6}body.projector .proj-dag line[stroke-dasharray]{stroke:#e8b23a}
+body.projector .proj-dag #pa path{fill:#e6e6e6}body.projector .proj-dag #pq path{fill:#e8b23a}
+body.projector .claim.pull{color:#fff}
+body.projector .sb-misses li,body.projector .sb-rows li,body.projector .sb-sum{border-top-color:#3d3f45}
+body.projector .sb-track{background:#74777f}body.projector .sb-track i{background:#c9c9c9}body.projector .sb-track i.ev,body.projector .sb-track i.study{background:#e8b23a}
+body.projector .btn-solid{background:#e8b23a;color:#000;border-color:#e8b23a}
+body.projector .btn-quiet{background:#2a2c31;color:#fff;border:1px solid #5a5d65}
+body.projector .proj-exit{background:#e8b23a;color:#000}
+body.projector .conn-note{background:#e8b23a;color:#000}
+body.projector a{color:#f0c25a}
+body.projector :focus-visible{outline-color:#e8b23a}
+body.projector:has(.rv) .pl-explain,body.projector .play-grid>.card .claim.pull{color:#fff}
+/* the decision's title, as the kicker above its question on the projector: the results rows carry the same words (council loop 6) */
+.stage-kick{display:none;margin:0 0 6px}body.projector .stage-kick{display:block}
+body.projector .sb-take{border-block:1.5px dashed #e8b23a;padding:8px 2px;margin-top:12px;color:#fff}   /* the keynote's dashed amber takeaway, as rules above and below (a full box inside the card would be a card in a card, rule 3) */
+body.projector .sb-take-k{color:#e8b23a;font-weight:800;margin-right:.4em}
+body.projector .sb-take-k::after{content:":"}
+.sb-take-k{font-weight:800;margin-right:.3em}.sb-take-k::after{content:":"}

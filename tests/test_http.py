@@ -351,3 +351,21 @@ def test_results_hand_each_phone_its_own_average_and_no_one_elses(base):
         r = urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'own-poll', 'X-Room-Token': token}); return json.loads(urllib.request.urlopen(r, timeout=10).read())
     assert poll(a['token'])['mine'] == {'average': 100, 'answered': 1, 'matched': 1} and poll(b['token'])['mine'] == {'average': 0, 'answered': 1, 'matched': 0}
     assert 'mine' not in poll('forged') and 'mine' not in req(base, f'/api/rooms/{code}')[1] and 'mine' not in req(base, f'/api/rooms/{code}', key=key)[1]
+
+def test_a_second_lock_returns_the_stored_answer_and_the_poll_names_it(base):
+    """Loop 6, M-5: a second answer is ignored, the server hands back the first one, and a reloaded laptop's poll carries it."""
+    s, room, _ = req(base, '/api/rooms', {'title': 'Reload'}); code, key = room['code'], room['secret']
+    c = next(x for x in cl.CHALLENGES.values() if x['format'] == 'rank'); n = len(c['options'])
+    first, second = list(range(n)), list(reversed(range(n)))
+    t = req(base, f'/api/rooms/{code}/join', {}, client='rl1')[1]['token']; poll = lambda cl_='rl1': json.loads(urllib.request.urlopen(urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': cl_, 'X-Room-Token': t}), timeout=10).read())
+    req(base, f'/api/rooms/{code}/control', {'action': 'open', 'challenge': c['id']}, key=key, client='rl-i')
+    assert 'my_answer' in poll() and poll()['my_answer']['answer'] is None   # nothing stored yet
+    d = req(base, f'/api/rooms/{code}/responses', {'token': t, 'challenge': c['id'], 'answer': first}, client='rl1')[1]
+    assert d['accepted'] and d['answer'] == first
+    d = req(base, f'/api/rooms/{code}/responses', {'token': t, 'challenge': c['id'], 'answer': second}, client='rl1')[1]
+    assert not d['accepted'] and d['answer'] == first and d['message'] == 'You already answered this decision'
+    assert poll()['my_answer']['answer'] == first
+    other = req(base, f'/api/rooms/{code}/join', {}, client='rl2')[1]['token']
+    r = urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'rl2', 'X-Room-Token': other})
+    assert json.loads(urllib.request.urlopen(r, timeout=10).read())['my_answer']['answer'] is None   # one person's answer never reaches another
+    assert 'my_answer' not in json.loads(urllib.request.urlopen(urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'rl3'}), timeout=10).read())   # no token, no answer
