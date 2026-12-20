@@ -5252,7 +5252,7 @@
     "claim": "Late collections rose after the fine began and were still higher after it was removed.",
     "truth": true
    },
-   "answerTitle": "Late parents a week: 7.25, then 12.5 under the fine, 15.25 after",
+   "answerTitle": "At one of six fined centres, late parents a week: 7.25, then 12.5 under the fine, 15.25 after",
    "explain": "In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.",
    "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
@@ -6659,16 +6659,16 @@
     "unit": "%"
    },
    "answerTitle": "Donations fell by about 20% against the group that saw no choices",
-   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that the effect of seeing violations was significantly larger than the effect of seeing compliance.",
-   "implication": "If you publish how peers behave, examples of rule-breaking can pull harder than examples of compliance. Test whether a light social-proximity cue softens it, as it did here.",
-   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.",
+   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
+   "implication": "If you publish how peers behave, seeing others break the rule can pull harder than seeing others follow it. Test whether showing each person something personal about the others, such as a quiz answer, softens it, as it did here.",
+   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw each member’s answer to a baseball question, shown with the group’s choices.",
    "sources": [
     "prox22"
    ],
    "follow": [
     {
-     "q": "Did a social-proximity cue help?",
-     "a": "Yes. With a minimal social-proximity cue, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given."
+     "q": "Did showing each member’s answer help?",
+     "a": "Yes. When each member’s answer to a baseball question was shown, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given."
     },
     {
      "q": "How strongly did people copy bad behaviour?",
@@ -6680,7 +6680,7 @@
     },
     {
      "q": "Does this match Dimant’s 2019 contagion study?",
-     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here a minimal social-proximity cue made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
+     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here, showing each member’s answer to a baseball question made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
     }
    ],
    "study": {
@@ -6759,7 +6759,7 @@
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
    "scene": "A second player chose how much money to send back to an investor. A small fine for sending back too little came alone or with a message about what most others do or what most think is right. High stakes: sending back enough to avoid the fine cost a lot. Low stakes: it cost little.",
-   "question": "Compared with a game with no fine and no message, which of these made people send more money back?",
+   "question": "Compared with a game with no fine and no message, which of these clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, high stakes",
     "Small fine alone",
@@ -6768,7 +6768,7 @@
    ],
    "answer": 2,
    "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
-   "explain": "Bicchieri, Dimant and Xiao find that, with 418 University of Pennsylvania participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%.",
+   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%. The small fine alone gave 36.8%, no increase.",
    "implication": "In this lab game, a small fine with “most others comply” cut the share sent back with high stakes. With “most think it’s right”, it raised the share with low stakes. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
@@ -7138,7 +7138,7 @@
    "format": "choice",
    "track": "Culture & Society",
    "concept": "Polarised norms",
-   "title": "Pick the middle or a side?",
+   "title": "Two camps: what do people do?",
    "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4 to a shared pot. First they saw others’ choices. A tight norm had choices close together, a loose norm widely spread and a polarised norm two camps. A contribution of 2 was the safe middle option.",
    "question": "After seeing a polarised norm, with others in two camps, how did people contribute?",
    "options": [
@@ -8657,8 +8657,8 @@
      "a": "No. The message was written in advance, and every screen in the room showed the same words."
     },
     {
-     "q": "Does one room’s shift prove anything?",
-     "a": "One room is an illustration. With so few people, a shift, no shift or a shift the other way can all arise by chance."
+     "q": "What does the room’s shift show?",
+     "a": "It shows how many people in this room changed their answer after the scripted message, and in which direction. The reveal screen gives both counts."
     }
    ],
    "study": {

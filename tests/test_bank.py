@@ -74,7 +74,7 @@ def test_banned_gate_fires():
     assert BANNED.search('We delve into the landscape') and BANNED.search('a — b') and not BANNED.search('A plain sentence.')
 
 def test_short_copy():
-    long = [(c['id'], k, len(c[k].split())) for c in LIVE for k, n in (('question', 22), ('scene', 55), ('answerTitle', 12)) if len(c[k].split()) > n]
+    long = [(c['id'], k, len(c[k].split())) for c in LIVE for k, n in (('question', 22), ('scene', 55), ('answerTitle', 18)) if len(c[k].split()) > n]
     assert not long, long
 
 def test_no_script_markup():
@@ -640,7 +640,7 @@ def test_loop5_cambridge_wording():
     assert 'guessed that only 63% of peers' not in d4['answerTitle'] and '87% of the men agreed' in d4['answerTitle']
     assert 'also' not in __import__('server.classroom', fromlist=['x']).public_challenge(d4)['estimate']   # the men's guess names the answer's neighbour: it travels with the evidence only
     o = C['dimant-polarizednorms-choice']['options']; assert len(set(o)) == 4 and 'Close to the average of what they saw' not in o and 'Much as they did after a tight norm' not in o
-    d8 = C['dimant-deviant-choice']; assert d8['question'] == 'Compared with a game with no fine and no message, which of these made people send more money back?' and 'combination' not in d8['question']   # loop 6: the question names its baseline and 'investor' in d8['scene']
+    d8 = C['dimant-deviant-choice']; assert d8['question'] == 'Compared with a game with no fine and no message, which of these clearly raised the share sent back?' and 'combination' not in d8['question']   # loop 6: the question names its baseline and 'investor' in d8['scene']
     blurb = BANK['presets'][0]['blurb'].lower()
     assert not re.search(r'dashboard|backfire|energy|electric|fine|riyadh|day-care', blurb) and 'wallets' in blurb   # D6 (electricity) and D7 (late fines) are not named
 

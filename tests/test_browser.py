@@ -946,12 +946,12 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         agg = app.STORE.aggregate(code, seq[0]); assert agg['nMoved'] == 0 and all(v is not None for v in agg['meanPosition'])   # loop 10: the average counts every answer, and the count of answers that moved more than one pair is kept apart
         app.STORE.submit(code, app.STORE.join(code)['token'], list(cl.CHALLENGES[seq[0]]['rankAnswer']))   # a laptop that really ordered the wallets
         inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.rv')
-        first = inst.text_content('.rp-first'); assert first.strip() == '1 of 2 answers moved more than one neighbouring pair from the starting order.', first
-        assert 'The room put' not in inst.inner_text('.rv-col') and 'none yet' not in inst.inner_text('.rv-col')   # loop 10: the reveal never names what the room put first, and no row reads none yet beside answers
+        first = inst.text_content('.rp-first'); assert first.strip() == '1 of 2 answers changed the starting order by more than one swap.', first
+        assert 'The room put' not in inst.inner_text('.rv-col') and 'none yet' not in inst.inner_text('.rv-col') and 'average place' not in inst.inner_text('.rv-col').lower() and 'neighbouring' not in inst.inner_text('body') and inst.locator('.rp-room').count() == 0   # loop 11: no average place on the wall, because the lowest average is the room's first place
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
-        assert ph.text_content('.rp-first').strip() == '1 of 2 answers moved more than one neighbouring pair from the starting order.' and '1 is first' in ph.text_content('.panel.gap') and 'The room put' not in ph.text_content('.panel.gap')
+        assert ph.text_content('.rp-first').strip() == '1 of 2 answers changed the starting order by more than one swap.' and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
@@ -1057,7 +1057,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
         assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people.' in txt
-        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Takeaway' in txt
+        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Closing line' in txt and 'Takeaway' not in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
@@ -1112,7 +1112,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
                 rvt = inst.text_content('.play-grid'); assert 'The brakes fail, with advice' in rvt and 'Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the poll's title and the message the room saw stay on the reveal
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
-        txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
+        txt = inst.text_content('.sb-card'); assert re.search(r'After the scripted message in the second brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
         assert not [s for s in inst.evaluate(scan) if s[0] < 19.9]
         assert inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1")
