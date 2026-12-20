@@ -3024,18 +3024,18 @@
    "track": "Business",
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
-   "title": "Feedback for low-use homes",
-   "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Some households were already more efficient than that average. For some of these, the card also carried a smiley face as a sign of approval.",
+   "title": "Feedback for light and heavy users",
+   "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Households below that average are light users here, and households above it are heavy users. For some light users, the card also carried a smiley face as a sign of approval.",
    "question": "Which two results did the study find?",
    "options": [
-    "Some already-efficient households raised usage",
-    "The smiley made above-average households use more",
-    "Above-average homes raised their usage",
-    "A smiley face kept efficient homes steady"
+    "Some light users raised their use",
+    "The smiley made heavy users use more",
+    "Heavy users raised their use",
+    "A smiley face kept light users at their earlier level"
    ],
    "answerTitle": "A norm message can backfire",
-   "explain": "Schultz and colleagues gave electricity feedback to 290 households in San Marcos, California. Efficient homes shown only the neighbourhood average raised their daily use from 10.15 to 11.13 kWh over the longer term. Adding the smiley face kept them at baseline.",
-   "implication": "Any comparison with others should come with explicit approval if you want to praise customers who already do better than average. It is also worth piloting whether those below the norm drift upwards.",
+   "explain": "Schultz and colleagues gave electricity feedback to 290 households in San Marcos, California. Light users shown only the neighbourhood average raised their daily use from 10.15 to 11.13 kWh over the longer term. Adding the smiley face kept them at baseline.",
+   "implication": "Any comparison with others should come with explicit approval if you want to praise light users who already do better than average. It is also worth piloting whether those below the norm drift upwards.",
    "boundary": "Cards hung on the doors of 290 California homes, with electricity read from meters over about four weeks.",
    "sources": [
     "energy07"
@@ -3054,11 +3054,11 @@
     },
     {
      "q": "How large was the boomerang?",
-     "a": "Among the below-average households measured in the first week, those that saw only the neighbourhood average rose from 10.38 to 11.27 kWh per day, and they stayed higher three weeks later."
+     "a": "Among light users measured in the first week, those that saw only the neighbourhood average rose from 10.38 to 11.27 kWh per day, and they stayed higher three weeks later."
     },
     {
      "q": "Did heavy users keep saving?",
-     "a": "Above-average households given only the average cut 1.22 kWh per day in the first week. Over the longer term their use was 21.29 kWh per day against a 22.32 baseline, a drop that was not statistically significant."
+     "a": "Heavy users given only the average cut 1.22 kWh per day in the first week. Over the longer term their use was 21.29 kWh per day against a 22.32 baseline, a drop that was not statistically significant."
     }
    ],
    "format": "multi",
@@ -3088,7 +3088,7 @@
     ],
     "unit": "",
     "highlight": 1,
-    "note": "Daily electricity use of below-average homes, kWh."
+    "note": "Daily electricity use of light users, kWh."
    }
   },
   {
@@ -5643,7 +5643,7 @@
    ],
    "answerTitle": "The more cash in a wallet, the more often it was reported",
    "explain": "The share of wallets reported to the owner rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. Across the 40 countries studied, money in the wallet raised reporting from 40% to 51%.",
-   "implication": "When designing controls, make the owner and what is at stake visible. People are less willing to take more when it would clearly feel like theft.",
+   "implication": "When designing controls, make the owner and what is at stake visible. Wallets that held more money were reported to the owner more often.",
    "boundary": "Wallets handed to counter staff at banks, hotels, post offices, cultural venues and public offices in 355 cities across 40 countries.",
    "sources": [
     "cohn19"
@@ -5698,7 +5698,7 @@
    },
    "answerTitle": "Fewer than a third of economists thought more money would raise reporting",
    "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase. Of the 299 laypeople, just 18% predicted an increase.",
-   "implication": "Pilot honesty controls on a small scale before scaling them. Most economists did not foresee the rise, although they were less miscalibrated than laypeople.",
+   "implication": "Most economists did not foresee the rise, although they were less miscalibrated than laypeople. Test honesty controls on a small scale before you scale them.",
    "boundary": "Predictions were for US reporting rates. Actual behaviour came from the 40-country field experiment with wallets handed to counter staff.",
    "sources": [
     "cohn19"
@@ -6128,7 +6128,7 @@
    "track": "Culture & Society",
    "concept": "Pluralistic ignorance",
    "title": "Private views in Riyadh",
-   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Saudi Arabia whether women should be allowed to work outside the home. They also asked them to estimate what share of their peers agreed.",
+   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked them to estimate what share of their peers agreed.",
    "question": "What share of the men privately agreed?",
    "estimate": {
     "target": 87,
@@ -6162,7 +6162,7 @@
    ],
    "study": {
     "design": "Survey and field experiment",
-    "n": "500 Saudi men"
+    "n": "500 men in Riyadh"
    },
    "theme": "norms"
   },
@@ -6765,7 +6765,7 @@
    "answer": 2,
    "answerTitle": "Penalty plus “most think it’s right”, only when complying is cheap",
    "explain": "Bicchieri, Dimant and Xiao find that, with 418 University of Pennsylvania participants, the small penalty plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only when complying was cheap. When complying was costly, the penalty plus “most others comply” cut the share sent back from 36.5% with neither to 22.2%.",
-   "implication": "When complying is costly, do not pair a small penalty with “most others comply”. When it is cheap, pair the penalty with the reason the rule is right.",
+   "implication": "In this lab game, a small penalty with “most others comply” cut the share sent back when complying was costly. With “most think it’s right”, it raised the share when complying was cheap. Test a message before you pair it with a penalty.",
    "boundary": "A lab money game with a small penalty and messages about others, at two levels of cost for complying.",
    "sources": [
     "deviant21"
@@ -6773,7 +6773,7 @@
    "follow": [
     {
      "q": "Why did the costly case backfire?",
-     "a": "Additional experiments attribute it to the punishment being perceived as unjustified, at least by some people."
+     "a": "The authors’ additional experiments attribute it to the penalty being seen as unjustified, at least by some people."
     },
     {
      "q": "Did the penalty work on its own?",
@@ -7133,7 +7133,7 @@
    "id": "dimant-polarizednorms-choice",
    "format": "choice",
    "track": "Culture & Society",
-   "concept": "Polarized norms",
+   "concept": "Polarised norms",
    "title": "Pick the middle or a side?",
    "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4. First they saw how others had contributed: close together, widely spread or split between two extremes. Choosing 2 was the safe middle option.",
    "question": "After seeing a split, two-camp pattern, how did people contribute?",
@@ -7145,20 +7145,20 @@
    ],
    "answer": 0,
    "answerTitle": "Contributions split towards the two extremes",
-   "explain": "With 1,203 US adults, Dimant and colleagues find that a polarized norm, with others split into two camps, produced far more spread-out contributions than a tight norm. The spread, measured as variance, was 2.68 against 1.26. People contributed either a lot or very little. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the safe middle option of two.",
-   "implication": "Report the full spread of team behaviour, not only the average. When others are split into two camps, most people pick an extreme rather than the middle.",
+   "explain": "With 1,203 US adults, Dimant and colleagues find that a polarised norm, with others split into two camps, produced far more spread-out contributions than a tight norm. The spread, measured as variance, was 2.68 against 1.26. People contributed either a lot or very little. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the safe middle option of two.",
+   "implication": "Report the full spread of team behaviour as well as the average. When others split into two camps, contributions spread out towards both ends.",
    "boundary": "Two-player contribution game with 1,203 US adults, with the distribution of others’ behaviour set by design.",
    "sources": [
     "norms24"
    ],
    "follow": [
     {
-     "q": "What do tight, loose and polarized mean?",
-     "a": "Tight means others’ choices sat close together, loose means they were widely spread, and polarized means u-shaped behaviour clustered at two extremes."
+     "q": "What do tight, loose and polarised mean?",
+     "a": "Tight means others’ choices sat close together, loose means they were widely spread, and polarised means they sat in two camps at the extremes."
     },
     {
      "q": "Whose behaviour is hardest to predict?",
-     "a": "In loose and polarized environments, personal traits and values played a larger role in what people actually did."
+     "a": "In loose and polarised environments, personal traits and values played a larger role in what people actually did."
     },
     {
      "q": "Why look beyond the average?",
@@ -9001,7 +9001,7 @@
   {
    "id": "norms",
    "title": "Norms and polarization",
-   "principle": "The average opinion hides the distribution behind it. Misread norms, polarized expectations and visible bad examples drive behaviour in teams and societies, and correcting beliefs can move it."
+   "principle": "The average opinion hides the distribution behind it. Misread norms, polarised expectations and visible bad examples drive behaviour in teams and societies, and correcting beliefs can move it."
   },
   {
    "id": "forecasting",

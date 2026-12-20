@@ -37,12 +37,18 @@ function joinURL() { return location.origin + joinPath() }   // a room run from 
 function seq() {
   const q = state && state.sequence; if (!q || !q.length) return null;
   const done = new Set(state.revealed || []), cur = q.indexOf(state.challenge);
-  const next = cur >= 0 ? (state.phase === 'open' || state.phase === 'closed' ? null : q[cur + 1] || null) : q.find(id => !done.has(id)) || null;
+  const after = q[cur + 1] || null, skipsOn = state.phase === 'closed' && after && BY[after] && BY[after].compare === state.challenge;   // a before-and-after poll may open as soon as answers are stopped, so the room does not see its own split first
+  const next = cur >= 0 ? (state.phase === 'open' || (state.phase === 'closed' && !skipsOn) ? null : after) : q.find(id => !done.has(id)) || null;
   return { q, cur, next, done, title: (PRESETS[state.preset] || {}).title || 'Session sequence' };
 }
-function nextButton() {
+// Where a decision stands in the running order: scored decisions and class polls are counted apart, so "of 8" is the number the room was told
+function posOf(id) {
+  const q = (state && state.sequence) || [], poll = x => !!BY[x] && BY[x].format === 'poll', same = q.filter(x => poll(x) === poll(id));
+  return same.length ? `${poll(id) ? 'Poll' : 'Decision'} ${same.indexOf(id) + 1} of ${same.length}` : '';
+}
+function nextButton(quiet) {
   const s = seq(); if (!s) return '';
-  if (s.next) return `<button class="btn btn-solid" data-open="${esc(s.next)}">Next: ${esc(BY[s.next].title)}</button><span class="seq-pos">${s.q.indexOf(s.next) + 1} of ${s.q.length}</span>`;
+  if (s.next) return `<button class="btn ${quiet ? 'btn-quiet' : 'btn-solid'}" data-open="${esc(s.next)}">Next: ${esc(BY[s.next].title)}</button><span class="seq-pos">${posOf(s.next)}</span>`;
   return s.done.size && state.phase !== 'results' ? `<button class="btn btn-solid" data-act="results">Show the room’s results</button>` : '';
 }
 function qr(text, cell = 6) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c * cell} ${r * cell}h${cell}v${cell}h-${cell}z`; const s = n * cell; return `<svg viewBox="-${cell * 2} -${cell * 2} ${s + cell * 4} ${s + cell * 4}" role="img" aria-label="QR code for the join link" class="qr"><rect x="-${cell * 2}" y="-${cell * 2}" width="${s + cell * 4}" height="${s + cell * 4}" fill="#fff"/><path d="${p}" fill="#14203a"/></svg>` }
@@ -53,8 +59,7 @@ function setup() {
     <label class="kicker" for="title">Session name (shown to students)</label><input id="title" class="field" maxlength="80" placeholder="For example: Leading with AI, week 3">
     ${Object.keys(PRESETS).length ? `<label class="kicker" for="preset">Session sequence (optional)</label><select id="preset" class="field"><option value="">None, pick decisions as you go</option>${Object.values(PRESETS).map(p => `<option value="${esc(p.id)}">${esc(p.title)}, ${p.ids.length} decisions</option>`).join('')}</select>` : ''}
     <label class="kicker" for="pass">Instructor passcode (only if your server requires one)</label><input id="pass" class="field" type="password" autocomplete="off">
-    <button class="btn btn-solid">Create the session</button>
-    <p class="kicker" style="margin:0">Data stays on this server, is identified only by participant numbers, and is deleted when you end the session or after 48 hours.</p></form></section>`;
+    <button class="btn btn-solid">Create the session</button></form></section>`;
 }
 
 function picker() {
@@ -68,6 +73,14 @@ function picker() {
     <ul class="hist pick-list" id="pick-list">${list.map(c => `<li><span><strong>${esc(c.title)}</strong>${played.has(c.id) ? ' <span class="tag">played</span>' : ''}<br><small>${esc(c.track)}, ${FORMAT_NAME[c.format]}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}. ${esc(c.question)}</small></span><button class="btn btn-quiet" data-open="${c.id}">Open</button></li>`).join('') || '<li>No decision matches.</li>'}</ul></div>`;
 }
 
+// The projected list of a ranking's options: the order the phones start on (named by the server, never the study's), else a shuffle that is not the study's order
+function rankList(c) {
+  if (Array.isArray(c.rankStart) && c.rankStart.length === c.options.length) return c.rankStart;
+  const R = rng(hash(c.id + (hash(S.code) >>> 0)));
+  let o = shuffle(c.options.map((_, i) => i), R);
+  for (let k = 0; k < 20 && c.rankAnswer && o.join() === c.rankAnswer.join(); k++) o = shuffle(o, R);
+  return o;
+}
 function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
   if (s.phase === 'results' && s.scoreboard) return results(s.scoreboard);
@@ -77,15 +90,15 @@ function stage() {
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
   const projRv = s.phase === 'revealed' && !!s.aggregate && !!c.answerTitle && document.body.classList.contains('projector');
   const controls = s.phase === 'open' ? `<button class="btn btn-quiet" data-act="close">Stop answers</button><button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
-    : s.phase === 'closed' ? `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>`
+    : s.phase === 'closed' ? `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>${sq && sq.next ? nextButton(true) : ''}`
       : `${sq ? nextButton() : nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
   return `<div class="panel card">
-    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `Decision ${sq.cur + 1} of ${sq.q.length}. ` : ''}${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
+    <p class="scene">${esc(c.scene)}</p><h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2><p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `${posOf(s.challenge)}. ` : ''}${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</p>
     ${c.format === 'forecast' ? `<blockquote class="claim">${esc(c.forecast.claim)}</blockquote>` : ''}
     ${c.format === 'allocate' && s.phase !== 'revealed' ? `<p class="kicker">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
     ${c.format === 'causal' && c.dag ? `<p class="kicker proj-factors">Factors in play: ${c.dag.nodes.map(n => n.mask && s.phase !== 'revealed' ? '?' : esc(n.label)).join(', ')}</p>` : ''}
     ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
-    ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${shuffle(c.options.map((_, i) => i), rng(hash(c.id + (hash(S.code) >>> 0)))).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
+    ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${rankList(c).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
     ${c.format === 'delegate' ? `<p class="kicker proj-prelist">Route each task to: ${c.delegate.choices.map(esc).join(', ')}</p><ul class="present-opts proj-prelist">${c.delegate.tasks.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>` : ''}
     <div class="count-row"><b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} participants answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
     ${projRv ? '' : `<div class="next-row proj-controls">${controls}</div>`}
@@ -105,7 +118,7 @@ function projDag(d) {
 }
 function reveal(c, a) {
   const f = c.format; let chart = '';
-  const bars = (labels, vals, ev, suffix = '', show = null, scale = null, chips = null, tag = null) => { const mx = scale || Math.max(1, ...vals); return `<div class="rv-bars">${labels.map((l, i) => `<div class="rv-row"><span>${esc(l)}${tag && ev.includes(i) ? ` <em class="rv-tag">${tag}</em>` : ''}${chips ? `<em class="rv-chip">${esc(chips[i])}</em>` : ''}</span><span class="rv-track${ev.includes(i) ? ' ev-row' : ''}"><i style="width:${(vals[i] || 0) / mx * 100}%" class="${ev.includes(i) ? 'ev' : ''}"></i></span><b class="num">${show ? show[i] : vals[i] == null ? '–' : vals[i] + suffix}</b></div>`).join('')}</div>` };
+  const bars = (labels, vals, ev, suffix = '', show = null, scale = null, chips = null, tag = null) => { const mx = scale || Math.max(1, ...vals); return `<div class="rv-bars">${labels.map((l, i) => `<div class="rv-row"><span>${esc(l)}${tag && ev.includes(i) ? ` <em class="rv-tag">${tag}</em>` : ''}${chips ? `<em class="rv-chip">${esc(chips[i])}</em>` : ''}</span><span class="rv-track${ev.includes(i) ? ' ev-row' : ''}"><i style="width:${(vals[i] || 0) / mx * 100}%" class="${ev.includes(i) ? 'ev' : ''}"></i></span><b class="num">${show ? show[i] : vals[i] == null ? 'none yet' : vals[i] + suffix}</b></div>`).join('')}</div>` };
   if (a.counts && f === 'poll') { const o = order(c), cmp = a.compare, row = (cnt, n) => bars(o.map(x => x.t), o.map(x => cnt[x.i]), [], '', o.map(x => `${cnt[x.i]} of ${n}`), Math.max(1, n));   // the room's own choice: no answer marked
     chart = cmp ? `<p class="kicker">Before the message</p>${row(cmp.counts, cmp.n)}<p class="kicker">After the message</p>${row(a.counts, a.n)}` : row(a.counts, a.n) }
   else if (a.counts) { const o = order(c); chart = bars(o.map(x => x.t), o.map(x => a.counts[x.i]), o.map((x, k) => (f === 'multi' ? c.multiAnswers.includes(x.i) : x.i === c.answer) ? k : -1).filter(k => k >= 0), '', o.map(x => `${a.counts[x.i]} of ${a.n}`), Math.max(1, a.n), null, f === 'multi' ? 'in the study' : 'the study’s answer') }   // marked in words and outline even at 0 picks (review 36, M1)
@@ -126,13 +139,13 @@ function reveal(c, a) {
   else if (a.hist) { const ev = f === 'estimate' ? c.estimate.target : c.forecast.truth ? 100 : 0, w = (a.hi - a.lo) / a.hist.length; const u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%'; const eb = Math.min(a.hist.length - 1, Math.floor((ev - a.lo) / w)), used = a.hist.map((h, i) => h || i === eb ? i : -1).filter(i => i >= 0), b0 = Math.min(...used), b1 = Math.max(...used), H = a.hist.slice(b0, b1 + 1);   // only the span of bins between the lowest and highest answer (and the evidence), so three answers are not ten rows (review 39, I-5)
     chart = bars(H.map((_, k) => `${Math.round(a.lo + (b0 + k) * w)} to ${Math.round(a.lo + (b0 + k + 1) * w) - (w >= 2 && b0 + k < a.hist.length - 1 ? 1 : 0)}${u}`), H,   /* bins do not share an end: 0 to 9, 10 to 19, and the last one to 100 (review 40) */ [eb - b0], '', null, Math.max(1, a.n), null, f === 'estimate' ? `the study, ${c.estimate.target}${u}` : c.forecast.truth ? 'the claim is true' : 'the claim is false') + `<p class="kicker">Class median ${a.median}${u}.</p>` }   // the unit on every bin and the evidence named on its own row (review 38, m7)
   if (a.meanPosition) { const tieOf = i => (c.rankTies || []).find(t => t.includes(i)), place = k => { const g = tieOf(c.rankAnswer[k]); return g ? Math.min(...g.map(x => c.rankAnswer.indexOf(x))) : k };   // tied options share the higher place, "1=" (review 29, m8)
-    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? '–' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}${firstLine(c, a.meanPosition)}`;
+    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span><span class="rp-room"><span class="sr-only">Room’s average rank </span><b class="num">${a.meanPosition[i] == null ? 'none yet' : Number(a.meanPosition[i]).toFixed(1)}</b></span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}${firstLine(c, a.meanPosition)}`;
     chart = '<p class="rp-cap" aria-hidden="true"><span>Study’s order, 1 is first</span><span>Room’s average rank, 1 is first</span></p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
   if (a.meanShare) { const o = order(c), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; chart = bars(o.map(x => x.t), o.map(x => a.meanShare[x.i]), o.map((x, k) => best.includes(x.i) ? k : -1).filter(k => k >= 0), ' pts', null, 100, null, 'worked best') + `<p class="kicker">Average share of the budget. Reported effects: ${c.options.map((o, i) => { const v = String(c.allocate.valueLabels ? c.allocate.valueLabels[i] : c.allocate.values[i]); return esc(o) + (/^baseline$/i.test(v) ? ' (baseline)' : ' ' + esc(v.replace('(n.s.)', ', not significant').replace(' ,', ','))) }).join('; ')}.</p>` }
   if (a.taskCounts) { const right = c.delegate.tasks.map((t, i) => [t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)), tot = a.taskCounts.map(r => Object.values(r).reduce((x, y) => x + (y || 0), 0)), n = Math.max(1, ...tot);
     chart = '<p class="kicker rp-cap" style="text-align:left">In the room: routed as the evidence suggests</p>' + bars(c.delegate.tasks.map(t => t.text), right, [], '', right.map((r, i) => `${r} of ${tot[i]}`), n, c.delegate.tasks.map(t => 'Evidence: ' + [t.answer, ...(t.also || [])].map(j => c.delegate.choices[j]).join(' or '))) }   // the bars' measure is stated (review 38, m8)
   const s = BANK.sources[c.sources[0]];
-  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div>${f === 'poll' ? (a.compare ? `<div><span class="kicker">Changed their answer</span><b class="num">${a.compare.moved}<small class="rv-unit"> of ${a.compare.both} who answered both</small></b></div>` : '<div><span class="kicker">Class poll</span><b class="num">No key<small class="rv-unit">, not scored</small></b></div>') : `<div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? '–' : String(a.meanScore).replace(/^-/, '\u2212')}<small class="rv-unit"> out of 100</small></b></div>`}${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
+  return `<div class="rv"><h3 class="reveal-title rv-lead">${esc(c.answerTitle)}</h3><div class="rv-head"><div><span class="kicker">The room</span><b class="num">${a.n}<small class="rv-unit"> ${a.n === 1 ? 'answer' : 'answers'}</small></b></div>${f === 'poll' ? (a.compare ? `<div><span class="kicker">Changed their answer</span><b class="num">${a.compare.moved}<small class="rv-unit"> of ${a.compare.both} who answered both</small></b></div>` : '<div><span class="kicker">Class poll</span><b class="num">No key<small class="rv-unit">, not scored</small></b></div>') : `<div><span class="kicker">${({ allocate: 'Most points on the best option', delegate: 'Every task routed right', rank: 'Exact order' })[c.format] || 'Matched the evidence'}</span><b class="num">${a.shareCorrect ?? 0}%</b></div><div><span class="kicker">Average score</span><b class="num">${a.meanScore === null || a.meanScore === undefined ? 'none yet' : String(a.meanScore).replace(/^-/, '\u2212')}<small class="rv-unit"> out of 100</small></b></div>`}${a.meanConfidence !== null && a.meanConfidence !== undefined ? `<div><span class="kicker">Average confidence</span><b class="num">${a.meanConfidence}%</b></div>` : ''}</div>${chart ? `<div class="rv-chart">${chart}</div>` : ''}
     <p class="reveal-body">${esc(c.explain)}</p>
     <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker rv-cite">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
 }
@@ -146,29 +159,43 @@ function firstLine(c, mp) {
   return `<p class="rp-first">The room put <strong>${esc(list(room))}</strong> first. The study found <strong>${esc(list(study))}</strong> first.</p>`;
 }
 
+// What guessing alone would match, in plain words, for the decisions on this screen: the chance differs by format
+function chanceNote(sb) {
+  const fact = n => n <= 1 ? 1 : n * fact(n - 1), choose = (n, k) => fact(n) / (fact(k) * fact(n - k)), seen = new Map();
+  for (const d of sb.decisions) {
+    const c = BY[d.id]; if (!c) continue; const n = (c.options || []).length; let x = null, label = null;
+    if (c.format === 'rank' && n) { x = fact(n); label = 'a ranking' } else if (c.format === 'multi' && n) { x = choose(n, c.pick || (c.multiAnswers || []).length || 2); label = 'a pick of two' }
+    else if (c.format === 'forecast') { x = 2; label = 'a forecast' } else if ((c.format === 'choice' || c.format === 'causal') && n) { x = n; label = 'a pick of one' }
+    if (x && !seen.has(label)) seen.set(label, Math.round(x));
+  }
+  return seen.size ? `Guessing alone would match ${[...seen].map(([l, x]) => `${l} 1 in ${x}`).join(', ')}.` : '';
+}
 // The closing picture: the room against the evidence, over every revealed decision (computed on the server from stored answers).
 function results(sb) {
   const D = Object.fromEntries(sb.decisions.map(d => [d.id, d]));
   const line = parts => parts.map(([b, t], i) => { const prev = parts[i - 1]; if (!b && prev && prev[0] && /[.?!]$/.test(prev[1]) && t.startsWith('.')) t = t.slice(1); return b ? `<strong>${esc(t)}</strong>` : esc(t) }).join('');
-  const misses = sb.misses.slice(0, 3).map(id => D[id]), worst = D[sb.biggestMiss];
-  const pc = v => v == null ? '–' : v + '%', sign = v => v == null ? '–' : String(v).replace(/^-/, '\u2212');
+  const misses = sb.misses.slice(0, 3).map(id => D[id]), gaps = (sb.gaps || []).slice(0, 2).map(id => D[id]);
+  const pc = v => v == null ? 'none yet' : v + '%', sign = v => v == null ? 'none yet' : String(v).replace(/^-/, '\u2212');
   const rows = sb.decisions.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
   const who = p => esc(p.name || 'Participant ' + p.number);
-  const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3><ol class="sb-misses">${misses.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d.miss.parts)}</p></li>`).join('')}</ol>`
-    : `<h3 class="sb-h3">No decision drew a majority to the same wrong answer</h3>`;
-  const low = worst && !misses.includes(worst) ? `<p class="sb-low"><strong>Lowest match: ${esc(worst.title)}, ${pc(worst.share)} of the room.</strong> The study found: ${esc(worst.evidence)}${/[.?!]$/.test(worst.evidence) ? '' : '.'}</p>` : '';
+  const list = (ds, key) => `<ol class="sb-misses">${ds.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d[key].parts)}</p></li>`).join('')}</ol>`;
+  // a decision where most of the room gave one wrong answer; else the widest gap between the most common answer and the study; else a plain line
+  const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3>${list(misses, 'miss')}`
+    : gaps.length ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">The widest gap between the room’s most common answer and the study:</p>${list(gaps, 'gap')}`
+      : `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">On every decision, the room’s most common answer matched the study.</p>`;
+  const take = '<p class="sb-take"><strong>Before you build a rule on a belief about what people do, check what they actually do.</strong></p>';
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
-    <div class="sb-grid"><div class="sb-main">${lead}${low}</div>
-    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><div class="sb-sum"><div><span class="kicker">Room average score</span><b class="num">${sign(sb.meanScore)}<small class="rv-unit"> out of 100</small></b></div>
-      <div><span class="kicker">Top three by average score, out of 100</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
+    <div class="sb-grid"><div class="sb-main">${lead}${take}</div>
+    <div class="sb-list"><h3 class="sb-h3">Share of those who answered who matched the evidence</h3><ol class="sb-rows">${rows.map(d => `<li><span class="sb-name">${esc(d.title)}</span>${d.share == null ? '<span class="sb-track" aria-hidden="true"></span>' : `<span class="sb-track" role="img" aria-label="${d.share}% matched the evidence"><i style="left:${d.share}%"></i></span>`}<b class="num">${pc(d.share)}</b></li>`).join('')}</ol><p class="sb-axis" aria-hidden="true"><span><span>0%</span><span>100%</span></span></p><p class="kicker sb-chance">${esc(chanceNote(sb))}</p><div class="sb-sum"><div><span class="kicker">Room average, score per answered decision</span><b class="num">${sign(sb.meanScore)}<small class="rv-unit"> out of 100</small></b></div>
+      <div><span class="kicker">Top three, average score per answered decision</span><ol class="sb-top">${sb.top.map((p, i) => `<li><span class="sb-rk num" aria-hidden="true">${i + 1}</span><strong>${who(p)}</strong><span class="num">${sign(p.average)}</span><span class="sb-n">${p.answered} of ${sb.n_decisions} answered</span></li>`).join('') || '<li>No answers yet.</li>'}</ol></div></div><div class="next-row proj-controls">${nextButton()}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div></div></div>`;   // the room's totals and the controls close the right-hand column, so a long list of misses on the left keeps its size (council round 2); the join banner leaves the projected results, so the way out sits there too
 }
 
 let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
-    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url${S.short ? ' join-short' : ''}">${S.short ? `<span>${esc(S.short)}</span>` : `<span>${esc(location.host)}</span><wbr><span>${esc(joinPath())}</span>`}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
+    <div class="join-banner panel"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url${S.short ? ' join-short' : ''}">${S.short ? `<span>${esc(S.short)}</span>` : `<span>${esc(location.host)}</span><wbr><span>${esc('/?room=' + S.code)}</span>`}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
     <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
@@ -242,6 +269,7 @@ document.addEventListener('click', async e => {
 // A focused button, field or list keeps its own keys, and a held key does not repeat the action.
 let busy = false;
 document.addEventListener('keydown', async e => {
+  if (e.key === 'Escape' && S && document.body.classList.contains('projector')) { qs('[data-act=projector]')?.click(); return }   // the way out of the projected view when its buttons are out of sight
   if (!S || !state || busy || e.repeat || e.altKey || e.ctrlKey || e.metaKey || ![' ', 'Enter', 'PageDown'].includes(e.key)) return;
   const t = e.target; if (t && t.closest && t.closest('button, a, input, select, textarea, summary, [contenteditable]')) return;
   const b = qs('.play-grid .proj-controls .btn-solid'); if (!b) return;

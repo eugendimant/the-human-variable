@@ -196,17 +196,17 @@ def test_room_results_over_revealed_decisions_with_skips(store):
     assert not store.db().execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]   # names go with the session
 
 def test_skipping_a_forecast_never_tops_the_room(store):
-    """Round 2 review B1: a confident wrong forecast can score below zero, so the top three put everyone who answered more
+    """Round 2 review B1: a confident wrong forecast scores 0, so the top three put everyone who answered more
     decisions first and then rank by the average per answered decision, which is what the projector shows."""
     s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
     full, skip = store.join(code, 'Full'), store.join(code, 'Skip')
     ch = cl.CHALLENGES['dimant-deviant-choice']; store.control(code, key, 'open', ch['id'])
     store.submit(code, full['token'], ch['answer']); store.submit(code, skip['token'], ch['answer']); store.control(code, key, 'reveal')
     fc = cl.CHALLENGES['bz08']; store.control(code, key, 'open', fc['id'])
-    store.submit(code, full['token'], 0 if fc['forecast']['truth'] else 100); store.control(code, key, 'reveal')   # sure and wrong: -100
+    store.submit(code, full['token'], 0 if fc['forecast']['truth'] else 100); store.control(code, key, 'reveal')   # sure and wrong: 0
     sb = store.control(code, key, 'results')['scoreboard']
     assert [p['name'] for p in sb['top']] == ['Full', 'Skip']
-    assert sb['top'][0]['average'] == 0 and sb['top'][1]['average'] == 100 and sb['top'][0]['answered'] == 2
+    assert sb['top'][0]['average'] == 50 and sb['top'][1]['average'] == 100 and sb['top'][0]['answered'] == 2
 
 def test_consensus_miss_for_each_format_in_the_sequence():
     """A miss line is written only when more than half the room gave the same answer and the evidence says otherwise."""
@@ -258,3 +258,56 @@ def test_class_polls_are_unscored_and_compare_before_and_after(store):
     pub = cl.public_challenge(m2)
     assert pub['classOnly'] is True and pub['compare'] == m1['id'] and 'answerTitle' not in pub
     assert 'P001' in store.export_csv(code, key) and 'Stay in lane' in store.export_csv(code, key)
+
+
+# ---- council loop 1: one plain scale, rank start order, the widest gap ----
+
+def test_every_score_is_between_zero_and_one_hundred():
+    """Forecasts and point splits are clamped at 0, so no screen ever shows a negative score."""
+    from server import scoring
+    for c in cl.CHALLENGES.values():
+        f = c['format']
+        if f == 'poll': continue
+        n = len(c.get('options') or [])
+        tries = {'choice': range(n), 'causal': range(n), 'multi': [[0, 1], [n - 2, n - 1]], 'estimate': [c.get('estimate', {}).get('min'), c.get('estimate', {}).get('max')],
+                 'forecast': [0, 25, 50, 75, 100], 'rank': [list(range(n)), list(reversed(range(n)))],
+                 'allocate': [[c['allocate']['total'] if i == k else 0 for i in range(n)] for k in range(n)] if f == 'allocate' else [],
+                 'delegate': [[0] * len(c['delegate']['tasks']), [len(c['delegate']['choices']) - 1] * len(c['delegate']['tasks'])] if f == 'delegate' else []}[f]
+        for r in tries: assert 0 <= scoring.score(c, r)['score'] <= 1, (c['id'], r)
+
+def test_forecast_score_is_fifty_at_fifty_and_zero_when_surely_wrong():
+    from server import scoring
+    for truth in (True, False):
+        c = {'format': 'forecast', 'forecast': {'truth': truth}}
+        assert scoring.score(c, 50)['score'] == 0.5
+        assert scoring.score(c, 0 if truth else 100)['score'] == 0.0 and scoring.score(c, 100 if truth else 0)['score'] == 1.0
+        assert scoring.score(c, 10 if truth else 90)['score'] == 0.0   # a confident wrong call earns 0 (the rule is clamped)
+        assert 0 < scoring.score(c, 60 if truth else 40)['score'] < 1
+
+def test_a_ranking_opens_on_an_order_that_is_not_the_study_order():
+    """Council loop 1, blocking: the room's phones and the projected list start on the server's order, which is never the answer."""
+    from server import scoring
+    ranks = [c for c in cl.CHALLENGES.values() if c['format'] == 'rank']
+    assert ranks
+    for c in ranks:
+        p = cl.public_challenge(c); o = p['rankStart']
+        assert sorted(o) == list(range(len(c['options']))) and scoring.score(c, o)['score'] < 1 and o != c['rankAnswer'], c['id']
+        assert cl.public_challenge(c)['rankStart'] == o   # fixed per decision, so every screen shows the same list
+        assert 'rankAnswer' not in p and 'rankTies' not in p
+
+def test_widest_gap_when_no_majority_is_wrong(store):
+    """Council loop 1: with no majority on one wrong answer the results screen still names the widest gap between the room's most common answer and the study."""
+    ch = cl.CHALLENGES['dimant-deviant-choice']; w = [i for i in range(len(ch['options'])) if i != ch['answer']]
+    r = cl.popular(ch, [w[0], w[0], ch['answer'], w[1], ch['answer']])   # 40% on one wrong option, 40% right
+    assert r['gap'] is None and r['miss'] is None   # a tie with the right answer is not a gap
+    r = cl.popular(ch, [w[0], w[0], w[0], ch['answer'], w[1], ch['answer'], w[1]])   # 3 of 7 wrong together, 2 right
+    assert r['miss'] is None and r['gap'] and r['gap']['pct'] == 43 and ch['options'][w[0]] in ''.join(t for _, t in r['gap']['parts'])
+    r = cl.popular(ch, [w[0]] * 4 + [ch['answer']] * 3)
+    assert r['miss'] and r['miss'] is r['gap']
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+    ps = [store.join(code) for _ in range(7)]
+    store.control(code, key, 'open', ch['id'])
+    for p, a in zip(ps, [w[0], w[0], w[0], ch['answer'], w[1], ch['answer'], w[1]]): store.submit(code, p['token'], a)
+    store.control(code, key, 'reveal')
+    sb = store.control(code, key, 'results')['scoreboard']
+    assert sb['misses'] == [] and sb['gaps'] == [ch['id']]

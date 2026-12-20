@@ -5,7 +5,7 @@ State that every participant polls is cached in memory and versioned, so 50 phon
 every two seconds cost a dictionary lookup, not a database query.
 """
 from __future__ import annotations
-import csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, statistics, threading, time, unicodedata
+import csv, hashlib, hmac, io, json, os, random, re, secrets, sqlite3, statistics, threading, time, unicodedata
 from pathlib import Path
 from . import scoring
 
@@ -74,7 +74,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
     """The room's most common answer to one decision, and, when more than half the room gave the same answer and the
     evidence says otherwise, a consensus miss written as text parts (plain, bold) for the results screen."""
     f, o, n = c['format'], c.get('options') or [], len(answers)
-    out = {'evidence': c.get('answerTitle', ''), 'popular': None, 'miss': None}
+    out = {'evidence': c.get('answerTitle', ''), 'popular': None, 'miss': None, 'gap': None}
     if not n: return out
     room = 'this room' if joined is None or n >= joined else f'the {n} who answered'   # a majority of respondents is not a majority of the room when some skipped
     def tally(keys):
@@ -85,6 +85,11 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         k = max(counts, key=lambda x: (counts[x], -list(counts).index(x)))
         return k, counts[k]
     pct = lambda k: round(100 * k / n)
+    def wrong_most(g, m, right_n):
+        """The most common answer is wrong (it beats the right answer outright): a gap, and a miss when more than half the room gave it."""
+        if m <= right_n: return
+        out['gap'] = g
+        if 2 * m > n: out['miss'] = g
     if f in ('choice', 'causal', 'multi'):
         key = (lambda a: a) if f != 'multi' else (lambda a: tuple(sorted(a)))
         k, m = tally(key(a) for a in answers)
@@ -92,31 +97,31 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         right = (k == c['answer']) if f != 'multi' else set(k) == set(c['multiAnswers'])
         out['popular'] = {'label': 'Most chose', 'text': text, 'pct': pct(m)}
         bold = lambda idx: [x for j, i in enumerate(idx) for x in ([[0, ' and ']] if j else []) + [[1, o[i]]]]   # each option on its own, joined in plain words
-        if not right and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}
+        if not right: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}, m, sum(1 for a in answers if key(a) == (c['answer'] if f != 'multi' else tuple(sorted(c['multiAnswers'])))))
     elif f == 'forecast':
         k, m = tally(('true' if a > 50 else 'false' if a < 50 else None) for a in answers)
         if k:
             truth = 'true' if c['forecast']['truth'] else 'false'
             out['popular'] = {'label': 'Most said', 'text': k, 'pct': pct(m)}
-            if k != truth and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}
+            if k != truth: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}, m, sum(1 for a in answers if (a > 50) == (truth == 'true') and a != 50))
     elif f == 'estimate':
         e = c['estimate']; u = e.get('unit', '%'); lo, hi = e['target'] - e['tolerance'], e['target'] + e['tolerance']
         out['popular'] = {'label': 'Room median', 'text': _num(statistics.median(answers), u), 'pct': None}
         gap = _num(e['tolerance'], '') + (' percentage points' if u == '%' else ' ' + u.strip() if u.strip() else '')
         k, m = tally(f'more than {gap} below' if a < lo else f'more than {gap} above' if a > hi else None for a in answers)
-        if k and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, ' the study’s '], [1, _num(e['target'], u)], [0, '.']]}   # says how far off, not a band edge (round 2 review, m10)
+        if k: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, ' the study’s '], [1, _num(e['target'], u)], [0, '.']]}, m, sum(1 for a in answers if lo <= a <= hi))   # says how far off, not a band edge (round 2 review, m10)
     elif f == 'rank':
         top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
         k, m = tally(a[0] for a in answers if a)
         if k is not None:
             out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
-            if k not in top and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}
+            if k not in top: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
     elif f == 'allocate':
         v = c['allocate']['values']; best = c['allocate'].get('best') or [v.index(max(v))]
         k, m = tally((a.index(max(a)) if a.count(max(a)) == 1 else None) for a in answers)
         if k is not None:
             out['popular'] = {'label': 'Most put the most points on', 'text': o[k], 'pct': pct(m)}
-            if k not in best and 2 * m > n: out['miss'] = {'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}
+            if k not in best: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}, m, sum(1 for a in answers if a.count(max(a)) == 1 and a.index(max(a)) in best))
     return out
 
 class Store:
@@ -320,9 +325,10 @@ class Store:
         answered = [d for d in decisions if d['n']]
         worst = min(answered, key=lambda d: (d['share'], revealed.index(d['id']))) if answered else None
         misses = sorted([d for d in answered if d.get('miss')], key=lambda d: -d['miss']['pct'])
+        gaps = sorted([d for d in answered if d.get('gap')], key=lambda d: (-d['gap']['pct'], revealed.index(d['id'])))   # the most common wrong answer, whether or not it was a majority
         return {'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
                 'meanScore': round(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
-                'top': top, 'misses': [d['id'] for d in misses], 'biggestMiss': worst['id'] if worst else None}
+                'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
 
     def aggregate(self, code: str, cid: str) -> dict:
         c = CHALLENGES[cid]; f = c['format']
@@ -425,5 +431,15 @@ def public_challenge(c: dict) -> dict:
         out['dag']['nodes'] = [{k: v for k, v in n.items() if k not in ('label', 'id')} | {'id': ren[n['id']], 'label': '?' if n.get('mask') else n['label']} for n in d['nodes']]
         out['dag']['edges'] = []   # links narrow the options; they arrive with the evidence
     if c['format'] == 'multi': out['pick'] = len(c['multiAnswers'])
-    if c['format'] == 'rank': out['nRank'] = len(c['rankAnswer'])
+    if c['format'] == 'rank': out['nRank'] = len(c['rankAnswer']); out['rankStart'] = rank_start(c)
     return out
+
+def rank_start(c: dict) -> list:
+    """The order a ranking opens on, on every phone and on the projector list: fixed per decision and never the study's order,
+    so locking without touching anything cannot score full marks and the projected list never shows the answer.
+    Only the exact answer is excluded, so the start order says nothing else about it."""
+    rnd = random.Random('rank-start:' + c['id']); n = len(c['rankAnswer'])
+    for _ in range(200):
+        o = list(range(n)); rnd.shuffle(o)
+        if scoring.score(c, o)['score'] < 1: return o
+    return list(reversed(c['rankAnswer']))

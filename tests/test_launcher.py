@@ -95,7 +95,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
             pg = ctx.new_page(); pg.goto(opened[0]); pg.wait_for_selector('.join-url')
             assert pg.url == PUBLIC + '/classroom'   # the instructor key leaves the address bar
             code = pg.inner_text('.join-code').strip()
-            assert pg.inner_text('.join-url').replace('\n', '') == f'{PUBLIC[8:]}/?room={code}&edition=cambridge'
+            assert pg.inner_text('.join-url').replace('\n', '') == f'{PUBLIC[8:]}/?room={code}'   # no '&edition=...' on the projected screen
             pg.click('[data-act=projector]:not(.proj-exit)')
             h, q = pg.eval_on_selector('.join-url', 'e => [...e.querySelectorAll(":scope > span")].map(s => [...s.getClientRects()].map(r => Math.round(r.top)))')
             assert len(h) == 1 and len(q) == 1, (h, q)   # neither the host nor /?room=... is broken inside (at most one break, before /?room)
@@ -148,3 +148,28 @@ def test_shorten_falls_back_and_never_returns_a_broken_link():
 def test_console_shows_the_short_address_when_the_launcher_supplies_one():
     src = (ROOT / 'src' / 'classroom.js').read_text()
     assert 'S.short ?' in src and 'S.short' in src
+
+
+def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
+    """Round 1 council: when both shorteners fail the room must type the long address, so the black window says that in one clear line."""
+    session = {'code': 'AB2CD'}
+    lines = L.join_lines(PUBLIC, session)
+    text = '\n'.join(lines)
+    assert lines[0].lstrip().startswith('NO SHORT LINK') and 'type the long address' in lines[0]
+    assert f'{PUBLIC}/?room=AB2CD' in text and 'instructor console' in text
+    ok = L.join_lines(PUBLIC, session | {'short': 'is.gd/thvab2cd'})
+    assert ok == ['  Join link:   is.gd/thvab2cd'] and 'NO SHORT LINK' not in '\n'.join(ok)
+
+
+def test_only_enter_or_console_reopens_the_console():
+    assert L.key_action('') == 'console' and L.key_action('  \n') == 'console' and L.key_action('Console') == 'console'
+    assert L.key_action('new') == 'new' and L.key_action(' NEW ') == 'new'
+    assert L.key_action('x') is None and L.key_action('hello there') is None
+
+
+def test_a_stalled_download_ends_in_a_plain_message(monkeypatch, tmp_path):
+    monkeypatch.setattr(L, 'BIN', tmp_path / 'bin'); monkeypatch.setattr(L.shutil, 'which', lambda n: None)
+    def stalled(*a, **k): raise TimeoutError('timed out')
+    monkeypatch.setattr(L.urllib.request, 'urlretrieve', stalled)
+    with pytest.raises(SystemExit) as e: L.cloudflared()
+    assert 'did not finish' in str(e.value) and 'double-click again' in str(e.value)
