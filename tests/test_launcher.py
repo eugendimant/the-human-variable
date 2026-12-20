@@ -78,6 +78,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
     monkeypatch.setattr(L, 'shorten', lambda *a, **k: '')   # no real shortener in the test run
     monkeypatch.setattr(L.subprocess, 'Popen', popen)
     monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
+    monkeypatch.setattr(L, 'find_chrome', lambda: None)   # the test run opens nothing on this computer
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
     threading.Thread(target=L.main, daemon=True).start()
     try:
@@ -203,3 +204,14 @@ def test_a_stalled_download_ends_in_a_plain_message(monkeypatch, tmp_path):
 def test_a_second_enter_within_five_seconds_is_ignored():
     assert not L.reopen_ok(100.0, 98.0) and not L.reopen_ok(100.0, 95.5)
     assert L.reopen_ok(100.0, 95.0) and L.reopen_ok(200.0, 100.0)
+
+
+def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatch):
+    """Loop 8: Chrome when installed, the default browser otherwise."""
+    started, opened = [], []
+    monkeypatch.setattr(L.subprocess, 'Popen', lambda cmd, *a, **k: started.append(cmd))
+    monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    monkeypatch.setattr(L, 'find_chrome', lambda: '/x/chrome')
+    L.open_console('https://x.example/classroom'); assert started == [['/x/chrome', 'https://x.example/classroom']] and not opened
+    monkeypatch.setattr(L, 'find_chrome', lambda: None)
+    L.open_console('https://y.example/classroom'); assert opened == ['https://y.example/classroom']

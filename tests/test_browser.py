@@ -135,7 +135,7 @@ def test_lock_needs_an_answer_and_no_confidence_slider_exists(browser):
     assert not pg.is_enabled('#lock-btn') and pg.locator('#conf').count() == 0
     pg.keyboard.press('1'); assert pg.is_enabled('#lock-btn')
     r = next(x for x in LIVE if x['format'] == 'rank'); pg.goto(URL + '?play=' + r['id'])
-    assert pg.is_enabled('#lock-btn') and 'lock it as it is' in pg.text_content('.actionbar')   # loop 3: a ranking opens on a full order, so it can be locked as it stands
+    assert not pg.is_enabled('#lock-btn') and 'Move at least one item with the arrows, then lock.' in pg.text_content('.actionbar')   # loop 8: the fixed starting order cannot be locked untouched
     pg.click('[data-rank="0"][data-dir="1"]'); assert pg.is_enabled('#lock-btn')
 
 def test_causal_diagram_hides_answer_until_reveal(browser):
@@ -1218,7 +1218,7 @@ def test_loop5_room_screens(browser, tmp_path):
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         inst.reload(); inst.wait_for_selector('.stage-h')
-        assert 'click Join a class' in inst.inner_text('body') and 'wallets' in inst.inner_text('body').lower() and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open the link')[0], re.I), inst.inner_text('.panel.card')[:400]
+        assert 'press Join the live class' in inst.inner_text('body') and 'wallets' in inst.inner_text('body').lower() and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open the link')[0], re.I), inst.inner_text('.panel.card')[:400]
         assert not banned.search(chrome(inst, PJ)), chrome(inst, PJ)
         assert 'reported to its owner by the staff who found it' not in inst.inner_text('body')
         others = [S.join(code, f'P{i}')['token'] for i in range(8)]

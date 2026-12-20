@@ -182,7 +182,7 @@ def test_room_results_over_revealed_decisions_with_skips(store):
     D = {d['id']: d for d in sb['decisions']}
     assert D[ch['id']]['share'] == 33 and D[ch['id']]['n'] == 3 and D[fc['id']]['n'] == 2 and D[est['id']]['n'] == 1
     m = D[ch['id']]['miss']; assert m and m['pct'] == 67
-    text = ''.join(t for _, t in m['parts']); assert text.startswith('67% of this room chose ' + ch['options'][wrong]) and ('The study found ' + ch['options'][ch['answer']]) in text
+    text = ''.join(t for _, t in m['parts']); assert text.startswith('67% of this room chose ' + cl._q(ch['options'][wrong])) and ('The study found ' + cl._q(ch['options'][ch['answer']])) in text   # options set off in quotation marks (loop 8)
     assert D[fc['id']]['miss'] is None and D[fc['id']]['share'] == 100
     assert sb['misses'][0] in (ch['id'], est['id']) and sb['biggestMiss'] == est['id'] and D[est['id']]['evidence'] == est['answerTitle']
     top = {p['number']: p for p in sb['top']}
@@ -214,6 +214,8 @@ def test_consensus_miss_for_each_format_in_the_sequence():
     r = cl.popular(rank, [[wrong_first] + [i for i in range(3) if i != wrong_first]] * 3 + [rank['rankAnswer']])
     assert r['miss'] and 'first. The study ranked ' in ''.join(t for _, t in r['miss']['parts'])
     kept = cl.popular(rank, [start] * 4)   # a room that keeps the opening order has made no pick: the default is never reported as the room's consensus miss (loop 3)
+    assert cl.popular(rank, [start] * 3 + [rank['rankAnswer']])['popular']['text'] == rank['options'][rank['rankAnswer'][0]]   # unmoved opening orders are not a pick: only the moved order is counted (loop 8)
+    assert cl.popular(rank, [start] * 5)['popular'] is None
     assert kept['miss'] is None and kept['gap'] is None
     fc = cl.CHALLENGES['civic-wallet-experts']; bad = 10 if fc['forecast']['truth'] else 90
     assert cl.popular(fc, [bad, bad, 50])['miss']['pct'] == 67 and cl.popular(fc, [bad, 100 - bad])['miss'] is None   # half is not most
@@ -253,7 +255,7 @@ def test_class_polls_are_unscored_and_compare_before_and_after(store):
     store.control(code, key, 'open', m2['id'])
     for t, a in zip(toks[:4], [1, 0, 0, 1]): store.submit(code, t, a)   # one person skips the second poll
     store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
-    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1, 'bothBefore': [3, 1], 'bothAfter': [2, 2], 'towards': 0}   # the message names option 0 (stay in lane, hit one): nobody moved to it here
+    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1, 'bothBefore': [3, 1], 'bothAfter': [2, 2], 'towards': 0, 'target': m1['options'][0]}   # the message names option 0 (stay in lane, hit one): nobody moved to it here
     store.control(code, key, 'results'); sb = store.state(code, admin=True)['scoreboard']
     assert sb['shift'] == {'both': 4, 'moved': 1, 'towards': 0}   # the closing screen's one line comes from the same before-and-after aggregate
     assert [d['id'] for d in sb['decisions']] == [c['id']] and sb['n_decisions'] == 1   # polls never enter the room's results

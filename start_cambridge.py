@@ -21,6 +21,28 @@ def say(msg: str) -> None:
     print(msg, flush=True)
 
 
+def find_chrome() -> str | None:
+    """Google Chrome when this computer has it, so the console opens where the presenter wants it; None otherwise."""
+    if os.name == 'nt':
+        for env in ('ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'):
+            base = os.environ.get(env)
+            if base and (Path(base) / 'Google/Chrome/Application/chrome.exe').exists(): return str(Path(base) / 'Google/Chrome/Application/chrome.exe')
+        return None
+    mac = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    if mac.exists(): return str(mac)
+    return shutil.which('google-chrome') or shutil.which('google-chrome-stable')
+
+
+def open_console(url: str) -> None:
+    """Open the console in Chrome when it is installed, otherwise in the default browser (Edge on most Windows laptops)."""
+    chrome = find_chrome()
+    if chrome:
+        try:
+            subprocess.Popen([chrome, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
+        except OSError: pass
+    webbrowser.open(url)
+
+
 def free_port(start: int = 8502) -> int:
     for port in range(start, start + 50):
         with socket.socket() as s:
@@ -206,7 +228,7 @@ def main() -> None:
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode, public)
-        webbrowser.open(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()
+        open_console(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
         for line in join_lines(public, session): say(line)
@@ -224,7 +246,7 @@ def main() -> None:
                         for ln in join_lines(public, session): say(ln)
                     elif what is None: continue   # a stray key and Enter does nothing
                     elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
-                    webbrowser.open(console_link(public, session)); opened = time.time()
+                    open_console(console_link(public, session)); opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
         while all(p.poll() is None for p in procs): time.sleep(2)

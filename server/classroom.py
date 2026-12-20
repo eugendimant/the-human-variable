@@ -76,6 +76,11 @@ def half_up(x: float) -> int:
     """Round half up (32.5 is 33), never Python's banker's rounding: the phone and the projector show one integer (council loop 4)."""
     return int(math.floor(x + 0.5 + 1e-9))
 
+def _q(t: str) -> str:
+    """An option set off in quotation marks inside a sentence, single marks outside when the option already holds a quotation (loop 8)."""
+    t = t.rstrip('. ')
+    return f'\u2018{t}\u2019' if '\u201c' in t else f'\u201c{t}\u201d'
+
 def _num(v, unit='%') -> str: return f"{v:g}".replace('-', '\u2212') + unit
 
 def popular(c: dict, answers: list, joined: int | None = None) -> dict:
@@ -104,7 +109,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         text = o[k] if f != 'multi' else ' + '.join(o[i] for i in k)
         right = (k == c['answer']) if f != 'multi' else set(k) == set(c['multiAnswers'])
         out['popular'] = {'label': 'Most chose', 'text': text, 'pct': pct(m)}
-        bold = lambda idx: [x for j, i in enumerate(idx) for x in ([[0, ' and ']] if j else []) + [[1, o[i]]]]   # each option on its own, joined in plain words
+        bold = lambda idx: [x for j, i in enumerate(idx) for x in ([[0, ' and ']] if j else []) + [[1, _q(o[i])]]]   # each option on its own, joined in plain words
         if not right: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} chose ']] + bold(k if f == 'multi' else [k]) + [[0, '. The study found ']] + bold(sorted(c['multiAnswers']) if f == 'multi' else [c['answer']]) + [[0, '.']]}, m, sum(1 for a in answers if key(a) == (c['answer'] if f != 'multi' else tuple(sorted(c['multiAnswers'])))))
     elif f == 'forecast':
         k, m = tally(('true' if a > 50 else 'false' if a < 50 else None) for a in answers)
@@ -120,16 +125,17 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
         if k: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, ' the study’s '], [1, _num(e['target'], u)], [0, '.']]}, m, sum(1 for a in answers if lo <= a <= hi))   # says how far off, not a band edge (round 2 review, m10)
     elif f == 'rank':
         top = next((g for g in (c.get('rankTies') or []) if c['rankAnswer'][0] in g), [c['rankAnswer'][0]])
-        k, m = tally(a[0] for a in answers if a)
+        start = rank_start(c)
+        k, m = tally(a[0] for a in answers if a and a != start)   # only orders somebody moved count as a pick (loop 8)
         if k is not None:
             out['popular'] = {'label': 'Most put first', 'text': o[k], 'pct': pct(m)}
-            if k not in top and k != rank_start(c)[0]: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, o[k]], [0, ' first. The study ranked '], [1, ' or '.join(o[i] for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
+            if k not in top and k != rank_start(c)[0]: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put '], [1, _q(o[k])], [0, ' first. The study ranked '], [1, ' or '.join(_q(o[i]) for i in top)], [0, ' first.']]}, m, sum(1 for a in answers if a and a[0] in top))
     elif f == 'allocate':
         v = c['allocate']['values']; best = c['allocate'].get('best') or [v.index(max(v))]
         k, m = tally((a.index(max(a)) if a.count(max(a)) == 1 else None) for a in answers)
         if k is not None:
             out['popular'] = {'label': 'Most put the most points on', 'text': o[k], 'pct': pct(m)}
-            if k not in best: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put the most points on '], [1, o[k]], [0, '. The study found '], [1, ' or '.join(o[i] for i in best)], [0, ' worked best.']]}, m, sum(1 for a in answers if a.count(max(a)) == 1 and a.index(max(a)) in best))
+            if k not in best: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} put the most points on '], [1, _q(o[k])], [0, '. The study found '], [1, ' or '.join(_q(o[i]) for i in best)], [0, ' worked best.']]}, m, sum(1 for a in answers if a.count(max(a)) == 1 and a.index(max(a)) in best))
     return out
 
 class Store:
@@ -397,7 +403,7 @@ class Store:
                 if type(after[k]) is int and 0 <= after[k] < len(pa): pa[after[k]] += 1
             out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k]), 'bothBefore': pb, 'bothAfter': pa}
             t = c.get('messageTowards')   # the one option the message names (an editorial field): a direction exists only when the bank states it
-            if type(t) is int and 0 <= t < len(c['options']): out['compare']['towards'] = sum(1 for k in both if before[k] != t and after[k] == t)
+            if type(t) is int and 0 <= t < len(c['options']): out['compare']['towards'] = sum(1 for k in both if before[k] != t and after[k] == t); out['compare']['target'] = c['options'][t]   # named on the reveal, so a direction points at an answer (loop 8)
         elif f in ('estimate', 'forecast'):
             lo, hi = (c['estimate']['min'], c['estimate']['max']) if f == 'estimate' else (0, 100)
             bins = 10; w = (hi - lo) / bins; hist = [0] * bins
@@ -407,9 +413,10 @@ class Store:
             out.update({'points': sorted([v, k] for v, k in pts.items()), 'hist': hist, 'lo': lo, 'hi': hi, 'median': statistics.median(ans) if ans else None, 'mean': round(statistics.mean(ans), 1) if ans else None})
         elif f == 'rank':
             k = len(c['options']); pos = [0.0] * k
-            for a in ans:
+            moved = [a for a in ans if a != rank_start(c)]   # the unmoved starting order is not a view
+            for a in moved:
                 for p, item in enumerate(a): pos[item] += p + 1
-            out['meanPosition'] = [round(p / n, 2) if n else None for p in pos]
+            out['meanPosition'] = [round(p / len(moved), 2) if moved else None for p in pos]
         elif f == 'allocate':
             k = len(c['options']); out['meanShare'] = [round(sum(a[i] for a in ans) / n, 1) if n else None for i in range(k)]
         elif f == 'delegate':
