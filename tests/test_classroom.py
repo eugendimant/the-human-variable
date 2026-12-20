@@ -251,8 +251,9 @@ def test_class_polls_are_unscored_and_compare_before_and_after(store):
     store.control(code, key, 'open', m2['id'])
     for t, a in zip(toks[:4], [1, 0, 0, 1]): store.submit(code, t, a)   # one person skips the second poll
     store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
-    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1}
+    assert agg['counts'] == [2, 2] and agg['compare'] == {'id': m1['id'], 'n': 5, 'counts': [3, 2], 'both': 4, 'moved': 1, 'bothBefore': [3, 1], 'bothAfter': [2, 2]}
     store.control(code, key, 'results'); sb = store.state(code, admin=True)['scoreboard']
+    assert sb['shift'] == {'both': 4, 'moved': 1}   # the closing screen's one line comes from the same before-and-after aggregate
     assert [d['id'] for d in sb['decisions']] == [c['id']] and sb['n_decisions'] == 1   # polls never enter the room's results
     assert all(p['answered'] == 1 and p['average'] == 100 for p in sb['top']) and sb['biggestMiss'] == c['id']
     pub = cl.public_challenge(m2)

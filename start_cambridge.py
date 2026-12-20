@@ -46,7 +46,7 @@ def cloudflared() -> str:
     if exe.exists(): return str(exe)
     BIN.mkdir(exist_ok=True)
     name = asset_name()
-    say('Downloading cloudflared once (about 40 MB) from github.com/cloudflare ...')
+    say('Downloading cloudflared once (about 55 MB) from github.com/cloudflare ...')
     tmp = BIN / (name + '.part')
     try:
         socket.setdefaulttimeout(60)   # a stalled download ends in a plain message instead of waiting for ever
@@ -92,6 +92,19 @@ def keep_awake() -> None:
         except Exception: pass
 
 
+def disable_quick_edit() -> None:
+    """Windows console: a click in the black window starts QuickEdit text selection, which pauses the program and swallows the next Enter.
+    Clearing the flag makes the click harmless, so the first Enter reopens the console. Guarded: it does nothing off Windows and never raises."""
+    if os.name != 'nt': return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32; h = k.GetStdHandle(-10)   # standard input
+        mode = ctypes.c_uint32()
+        if h in (0, -1, None) or not k.GetConsoleMode(h, ctypes.byref(mode)): return   # no console attached (a redirected run)
+        k.SetConsoleMode(h, (mode.value & ~0x0040) | 0x0080)   # clear ENABLE_QUICK_EDIT_MODE, set ENABLE_EXTENDED_FLAGS
+    except Exception: pass
+
+
 def get_ok(url: str, timeout: float) -> bool:
     end = time.time() + timeout
     while time.time() < end:
@@ -103,11 +116,21 @@ def get_ok(url: str, timeout: float) -> bool:
     return False
 
 
+def interstitial(final_url: str, body: str, long_url: str) -> bool:
+    """True when the page a short link ends on is a shortener's own preview or warning page and not the game.
+    A person opening the link in a browser could see such a page where a server-side redirect check does not, so the final address must be on the
+    tunnel host and the start of the page must carry no 'preview' notice from the shortener."""
+    host = lambda u: urllib.parse.urlsplit(u).netloc.lower()
+    if host(final_url) != host(long_url): return True
+    head = body.lower()
+    return 'preview' in head and ('tinyurl' in head or 'is.gd' in head)
+
+
 def shorten(long_url: str, code: str, opener=urllib.request.urlopen) -> str:
     """A short, typable address for the join link, from a free shortener that needs no account. Returns '' when none answers.
 
     is.gd first, with a readable alias (thv plus the room code), then is.gd with its own alias, then TinyURL. The result is only used
-    when it redirects to the join page, so a refused or broken short link never reaches the projector."""
+    when it redirects to the join page and that page is not a preview or warning page, so a refused or broken short link never reaches the projector."""
     q = urllib.parse.quote(long_url, safe='')
     alias = 'thv' + ''.join(c for c in code.lower() if c.isalnum())
     tries = [f'https://is.gd/create.php?format=simple&url={q}&shorturl={alias}', f'https://is.gd/create.php?format=simple&url={q}',
@@ -119,7 +142,7 @@ def shorten(long_url: str, code: str, opener=urllib.request.urlopen) -> str:
         if not re.fullmatch(r'https://(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', short): continue
         try:
             with opener(short, timeout=10) as r:
-                if r.status == 200 and f'room={code}' in r.geturl(): return short[len('https://'):]
+                if r.status == 200 and f'room={code}' in r.geturl() and not interstitial(r.geturl(), r.read(4096).decode('utf-8', 'replace'), long_url): return short[len('https://'):]
         except Exception: continue
     return ''
 
@@ -175,12 +198,12 @@ def main() -> None:
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode, public)
-        webbrowser.open(console_link(public, session)); keep_awake()
+        webbrowser.open(console_link(public, session)); keep_awake(); disable_quick_edit()
         say('')
         say('READY. The instructor console is open in your browser. Click Projector view.')
         for line in join_lines(public, session): say(line)
         say(f'  Room code:   {session["code"]}')
-        say('If you close the browser tab, click this window and press Enter: the console opens again on the same session.')
+        say('If you close the browser tab, click this window and press Enter twice. The console opens again on the same session.')
         say('To start a fresh session instead, type new and press Enter.')
         say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
         def keys():

@@ -114,10 +114,10 @@ body.projector:has(.rv) .rv{border-top:0;padding-top:0}body.projector:has(.rv) .
 body.projector .conn-note{display:none}   /* the room never sees the instructor's connection note (review 39, I-6) */
 body.projector:has(.rv) .wrap,body.projector .wrap{padding-bottom:20px !important}
 
-body.projector .join-banner .kicker,body.projector .btn,body.projector .stage-meta,body.projector .kicker.proj-factors{font-size:17px}   /* review 44, m-2: the chrome was 11 px after the fit zoom */
-body.projector:has(.rv) .rv-tag{font-size:.95em}body.projector:has(.rv) .play-grid>.card h3,body.projector:has(.rv) .kicker{font-size:17px}
-/* Projector: no label under 17 px before the zoom, the small units on the reveal too (review 50, m-3). */
-body.projector .kicker,body.projector .rv-unit,body.projector .rv-tag{font-size:17px}
+body.projector .join-banner .kicker,body.projector .btn,body.projector .stage-meta,body.projector .kicker.proj-factors{font-size:20px}   /* review 44, m-2: the chrome was 11 px after the fit zoom */
+body.projector:has(.rv) .rv-tag{font-size:20px}body.projector:has(.rv) .play-grid>.card h3,body.projector:has(.rv) .kicker{font-size:20px}
+/* Projector: no label under 20 px before the zoom, the small units on the reveal too (review 50, m-3). */
+body.projector .kicker,body.projector .rv-unit,body.projector .rv-tag{font-size:20px}
 
 /* a short projected screen: secondary lines go, the question, the options and the lesson keep their size (review 56, m-5) */
 body.projector.proj-tight .stage-meta,body.projector.proj-tight .proj-factors,body.projector.proj-tight .join-line:first-child .kicker:nth-child(3),body.projector.proj-tight .proj-left .lesson:last-of-type{display:none}
@@ -131,7 +131,7 @@ body.projector .rp-first{font-size:23px}body.projector:has(.rv) .rp-name{font-si
 body.projector .seq-pos{font-size:20px}
 body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-take,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
 body.projector .sb-h3{font-size:22px}
-body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-sum>div:first-child{display:flex;align-items:baseline;gap:16px}body.projector .sb-sum>div>b{font-size:44px}
+body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-shift{font-size:22px;line-height:1.3;margin:0}
 body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
 body.projector .sb-card{position:relative;padding:18px 30px 14px}body.projector .sb-card .proj-exit{position:absolute;top:14px;right:18px}body.projector .sb-card .next-row:not(:has(.btn-solid)){margin:0;padding:0;min-height:0}   /* no Next left: the hidden exit costs no height */
 body.projector .sb-misses{gap:8px}body.projector .sb-misses li{padding-top:6px}body.projector .sb-h3{margin-bottom:6px}body.projector .sb-top{gap:0}body.projector .sb-sum{margin-top:10px;padding-top:8px;gap:4px}   /* a name in a list row, not a heading (lint R01 reads 20 px bold as a heading) */body.projector .sb-rows li{padding:3px 0}
@@ -190,3 +190,8 @@ body.projector .play-grid>.card:not(:has(.rv)) .scene{margin-bottom:12px}
 body.projector .play-grid>.card:not(:has(.rv)){padding-top:20px;padding-bottom:20px}body.projector .play-grid>.card:not(:has(.rv)) .present-opts{margin-bottom:10px}
 
 .join-url.join-short{font-size:clamp(28px,3.4vw,46px)}body.projector .join-url.join-short{font-size:clamp(30px,3.6vw,50px)}
+
+body.projector .rv-pairs{gap:10px}body.projector .pr-name,body.projector .pr-line{font-size:22px}body.projector .pr-track{height:16px}
+.sb-shift{margin:0;font-size:18px;line-height:1.35}.sb-shift strong{font-weight:750}
+.rp-room{display:grid;justify-items:end;line-height:1.1}.rp-room small{font-size:13px;font-weight:500}
+body.projector .rp-room small,body.projector .rp-cap{font-size:20px}
