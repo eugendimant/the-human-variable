@@ -244,7 +244,7 @@ def test_a_zip_prints_the_same_hash_as_a_checkout(monkeypatch, tmp_path):
 
 def test_git_archive_fills_the_build_file_with_the_commit_hash(tmp_path):
     import subprocess as sp, zipfile
-    z = tmp_path / 'x.zip'; r = sp.run(['git', 'archive', '--format=zip', '-o', str(z), 'HEAD:'], cwd=ROOT, capture_output=True, text=True)
+    z = tmp_path / 'x.zip'; r = sp.run(['git', 'archive', '--format=zip', '-o', str(z), 'HEAD'], cwd=ROOT, capture_output=True, text=True)
     if r.returncode != 0: pytest.skip('not a git checkout')
     head = sp.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     attrs = (ROOT / '.gitattributes').read_text(); assert 'BUILD export-subst' in attrs and (ROOT / 'BUILD').read_text().strip() == '$Format:%h$'

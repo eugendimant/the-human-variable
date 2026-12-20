@@ -1110,7 +1110,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
             if cid == 'mm-class-dilemma-ai-poll':
                 assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
-                rvt = inst.text_content('.rv'); assert 'The brakes fail, with advice' in rvt and 'The message: “Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the poll's title and the message the room saw stay on the reveal
+                rvt = inst.text_content('.play-grid'); assert 'The brakes fail, with advice' in rvt and 'Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the poll's title and the message the room saw stay on the reveal
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
         txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
@@ -1432,8 +1432,8 @@ def test_m2_reveal_names_message_and_cancelling_changes_and_fits_the_projector(b
         S.control(code, key, 'close'); S.control(code, key, 'reveal')
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom#launch=' + __import__('base64').urlsafe_b64encode(json.dumps({'code': code, 'secret': key, 'title': 'x'}).encode()).decode().rstrip('='))
         inst.wait_for_selector('.join-code'); inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
-        t = inst.text_content('.rv')
-        assert 'The brakes fail, with advice' in t and 'The message: “Across the world' in t and '2 of 3 who answered both changed their answer' in t, t
+        t = inst.text_content('.play-grid'); assert inst.evaluate("document.body.style.zoom") in ('', '1', '1.000')   # no shrink
+        assert 'The brakes fail, with advice' in t and 'Across the world, sparing more lives' in t and '2 of 3 who answered both changed their answer' in t, t
         assert 'Changes in both directions cancel in the totals' in t
         assert not inst.evaluate('document.documentElement.scrollHeight > innerHeight + 1') and not inst.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
         assert not inst.errors and not plain.errors, (inst.errors, plain.errors)

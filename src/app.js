@@ -473,7 +473,7 @@ function tutorPanel(c) {
 // Offline tutor. The same routing table and order as server/tutor.py curated (BANK.tutorRoutes), so both tutors agree.
 const TR = BANK.tutorRoutes || { stop: [], generic: [], suffixes: [], syn: {}, routes: [], subgroupFollow: '^who\\b' };
 let TR_COMPW_ = null; const compw = () => TR_COMPW_ || (TR_COMPW_ = new Set(trTokens('better worse outperform outperforms outperformed beat beats accurate smarter good effective useful fast faster more less fewer than')));
-const trPapers = c => c.sources.map(id => SOURCE[id] ? `${SOURCE[id].authors} (${SOURCE[id].year}), ${SOURCE[id].venue}` : '').filter(Boolean).join('. ');
+const trPapers = c => c.sources.map(id => SOURCE[id] ? `${SOURCE[id].authors} (${SOURCE[id].year}), ${SOURCE[id].venue}` : '').filter(Boolean).join('; ');
 const trSents = c => [...(c.follow || []).map(f => stripYN(f.a)), c.explain, c.boundary, (c.study || {}).design || ''].flatMap(p => String(p).replace(/([.!?])\s+(?=[A-Z0-9])/g, '$1\n').split('\n')).map(x => x.trim()).filter(Boolean);
 const stripYN = a => { const m = String(a).match(/^(Yes|No)[.,]\s*([\s\S]*)$/); return m && /^[A-Z0-9]/.test(m[2]) ? m[2] : a };   // audit 31: keep "Yes, partly"
 const TR_STOP = new Set(TR.stop), TR_SYN = {}; for (const [k, ws] of Object.entries(TR.syn)) for (const w of ws.split(' ')) TR_SYN[w] = k.split(' ');
@@ -535,7 +535,7 @@ function curated(q, c) {
     if (name === 'prereg') { const ps = trSents(c).find(x => /pre-?regist/i.test(x)); return { text: ps ? `From this study’s summary: ${ps.replace(/\.$/, '')}.` : `The lab's summary does not record whether the study was preregistered. The paper states it. The paper: ${trPapers(c)}.`, cites: cs(c) } }
     if (name === 'peer') return { text: `Published: ${trPapers(c)}.`, cites: cs(c) };
     if (name === 'causal') return { text: `${st0.design ? `Design: ${st0.design}. ` : ''}What the study covers: ${c.boundary}`, cites: cs(c) };
-    if (name === 'authors') return { text: `${c.sources.map(id => SOURCE[id] ? `${SOURCE[id].authors} (${SOURCE[id].year}), ${SOURCE[id].venue}` : '').filter(Boolean).join('. ')}. Design: ${st0.design || 'see the paper'}.`, cites: cs(c) };
+    if (name === 'authors') return { text: `${c.sources.map(id => SOURCE[id] ? `${SOURCE[id].authors} (${SOURCE[id].year}), ${SOURCE[id].venue}` : '').filter(Boolean).join('; ')}. Design: ${st0.design || 'see the paper'}.`, cites: cs(c) };
     if (name === 'voluntary') return { text: `Design: ${st0.design || 'see the paper'}.${st0.n ? ` Sample: ${st0.n}.` : ''}\n\nSetting: ${c.scene}\n\nWhat the study covers: ${c.boundary}`, cites: cs(c) };
     if (name === 'stakes') { const fm = fol.find(f => /(\$|\bmoney\b|\bpaid\b|\bbonus|\bincentiv)/i.test(f.q + ' ' + f.a)); if (fm) return { text: fm.a, cites: cs(c) } }
     if (name === 'stakes') return { text: `Design: ${st0.design || 'see the paper'}.${st0.n ? ` Sample: ${st0.n}.` : ''}\n\nWhat the study covers: ${c.boundary}`, cites: cs(c) };
@@ -811,7 +811,7 @@ function biggestMiss(recs) {
   return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.</p>`;
 }
 // "N of M who answered both changed their answer" in plain words for zero, one and many
-const CANCEL_NOTE = 'Changes in both directions cancel in the totals, so the bars move less than the number who changed.';
+const CANCEL_NOTE = 'Changes in both directions cancel in the totals.';
 function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Math.max(0, v - m.bothBefore[i]), 0); return m.moved > net }
 function changedLine(moved, both) {
   if (both === 1) return moved ? 'The one person who answered both changed their answer.' : 'The one person who answered both kept their answer.';

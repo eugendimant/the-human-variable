@@ -265,11 +265,16 @@ body.projector .sb-take-k::after{content:":"}
 body.projector .pr-line em{color:#bdbdbd}
 /* M2 reveal on the projector (loop 9): it fits 1280x720 at full size, so the QR and every label keep the size of the other reveals.
    The message was read on the open screen and its words are in the explanation; the source line sits under the lesson; the total of those who answered both is in the headline. */
-body.projector:has(.cmp-head) .play-grid>.card>.claim{display:none}
 body.projector:has(.cmp-head) .rv-cite{display:none}body.projector:has(.cmp-head) .pl-cite{display:block}
 body.projector:has(.cmp-head) .pr-total{display:none}
 body.projector:has(.cmp-head) .cmp-dir{text-wrap:wrap;margin-bottom:6px}body.projector:has(.cmp-head) .rv-pairs{gap:4px}
 body.projector:has(.rv):has(.cmp-head) .cmp-head{font-size:36px}
-.cmp-msg{margin:0 0 10px;font-size:clamp(17px,1.4vw,22px);line-height:1.35;color:var(--ink-2);text-wrap:balance}.cmp-note{margin:6px 0 0;font-size:16px;line-height:1.35;color:var(--muted)}.rv-poll{margin:0 0 2px}
-body.projector:has(.cmp-head) .cmp-msg{font-size:21px;margin:0 0 6px;color:#fff}body.projector:has(.cmp-head) .cmp-note{font-size:20px;color:#c9c9c9;margin:4px 0 0}body.projector:has(.cmp-head) .rv-poll{margin:0}
+.cmp-note{margin:6px 0 0;font-size:16px;line-height:1.35;color:var(--muted)}
+body.projector:has(.cmp-head) .cmp-note{font-size:20px;color:#c9c9c9;margin:4px 0 0}
+body.projector:has(.cmp-head) .play-grid>.card>.stage-kick{margin:0 0 4px}
+body.projector:has(.cmp-head) .play-grid>.card>.claim.pull{margin:0 0 8px;padding:6px 12px;font-size:20px;line-height:1.3}
 .sb-rule{margin:0 0 6px;font-size:15px;line-height:1.35;color:var(--muted);text-wrap:pretty}body.projector .sb-card .sb-rule{font-size:20px;color:#c9c9c9}
+body.projector:has(.cmp-head) .pr-line,body.projector:has(.cmp-head) .pr-name{line-height:1.15}
+body.projector:has(.cmp-head) .proj-left{margin-top:0}body.projector:has(.cmp-head) .play-grid>.card>.claim.pull{padding:2px 12px;margin:0 0 4px}
+body.projector:has(.cmp-head) .play-grid>.card>.stage-kick{line-height:1.1;margin:0 0 2px}body.projector:has(.cmp-head) .play-grid>.card>.claim.pull{line-height:1.2}body.projector:has(.cmp-head) .play-grid>.card>.stage-h{font-size:26px;line-height:1.15;margin-bottom:2px}
+body.projector:has(.cmp-head) .proj-left{gap:4px}body.projector:has(.cmp-head) .proj-left .lesson p{line-height:1.3}
