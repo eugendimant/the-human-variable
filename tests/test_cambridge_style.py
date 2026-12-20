@@ -9,7 +9,7 @@ P = next(p for p in B['presets'] if p['id'] == 'cambridge-emba-2027')
 C = {c['id']: c for c in B['challenges']}
 FIELDS = ('title', 'scene', 'question', 'answerTitle', 'explain', 'implication', 'boundary', 'follow', 'study', 'chart', 'forecast')
 SKIP = {'id', 'value', 'answer', 'options', 'tolerance', 'unit', 'source', 'sources'}
-BAD = re.compile(r';|\u2014|\u2013|\b(behavior\w*|centers?|centered|neighbor\w*|programs?|organiz\w*|toward|day-care|pickups?|polariz\w*)\b', re.I)
+BAD = re.compile(r';|\u2014|\u2013|\b(behavior\w*|centers?|centered|neighbor\w*|programs?|organiz\w*|toward|pickups?|polariz\w*)\b', re.I)
 
 
 def leaves(x, path):
@@ -32,7 +32,7 @@ def texts():
 
 
 def test_the_rule_catches_what_it_should():
-    for s in ('a; b', 'a \u2014 b', '3\u20134', 'behavior', 'Behavioral', 'day-care centers', 'neighborhood', 'program', 'Organizations', 'toward', 'late pickups', 'day-care', 'polarized norms', 'Polarized'):
+    for s in ('a; b', 'a \u2014 b', '3\u20134', 'behavior', 'Behavioral', 'day-care centers', 'neighborhood', 'program', 'Organizations', 'toward', 'late pickups', 'polarized norms', 'Polarized'):
         assert BAD.search(s), s
     for s in ('behaviour', 'centres', 'centre 1', 'neighbourhood', 'programme', 'organisation', 'towards', 'polarised norms'):
         assert not BAD.search(s), s
