@@ -16,7 +16,7 @@ CHALLENGES = {c['id']: c for c in BANK['challenges'] if all(s in LIVE_SOURCES fo
 # Session sequences: an ordered list of decisions an instructor loads in the console (bank key `presets`).
 # They live beside the curated paths, not among them, so the home page, path counts and path gates are unchanged.
 PRESETS = {p['id']: p | {'ids': [i for i in p['ids'] if i in CHALLENGES]} for p in BANK.get('presets', [])}
-NAME_MAX = 16
+NAME_MAX = 24   # a full name fits on the projected results (loop 13: 16 cut "Alexandria Konst")
 
 def clean_name(raw) -> str:
     """A display name for the room's results: untrusted text, so no control, format (bidi) or private-use characters,

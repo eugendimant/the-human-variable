@@ -150,7 +150,7 @@ def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
 def test_d1_reveal_shows_no_average_place_and_no_jargon():
     for name in ('app.js', 'classroom.js'):
         src = (ROOT / 'src' / name).read_text(encoding='utf-8')
-        assert 'neighbouring pair' not in src and 'changed the starting order by more than one swap' in src, name
+        assert 'neighbouring pair' not in src and 'more than one swap' not in src.replace('// How many', '') and 'close to the starting order' in src, name   # loop 13
     cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8'); ap = (ROOT / 'src/app.js').read_text(encoding='utf-8')
     assert 'Room’s average place' not in cr and 'class="rp-room"' not in cr and 'average place for each' not in ap and 'Number(mp[i])' not in ap
 

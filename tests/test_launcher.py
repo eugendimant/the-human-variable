@@ -369,5 +369,93 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 98 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 99 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
+
+
+# Loop 13 (D_executor F2, F4, C5)
+def test_stale_data_folders_from_earlier_launches_are_removed_and_a_running_one_is_not(tmp_path):
+    import os
+    old, fresh, other = tmp_path / 'thv_data_old', tmp_path / 'thv_data_fresh', tmp_path / 'keep_me'
+    for d in (old, fresh, other): d.mkdir(); (d / 'thv.sqlite3').write_text('x')
+    long_ago = time.time() - 5 * 3600
+    for f in (old / 'thv.sqlite3', old, other / 'thv.sqlite3', other): os.utime(f, (long_ago, long_ago))
+    assert L.clean_stale_data_dirs(base=tmp_path) == 1
+    assert not old.exists() and fresh.exists() and other.exists()   # only thv_data_ folders, only the stale ones
+    assert L.clean_stale_data_dirs(base=tmp_path / 'missing') == 0   # never raises
+    body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
+    assert body.index('clean_stale_data_dirs()') < body.index('fresh_data_dir()')
+
+
+def test_the_notes_no_longer_say_closing_the_window_deletes_the_answers_folder():
+    t, src = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text(), (ROOT / 'start_cambridge.py').read_text()
+    assert 'deletes that folder when the black window closes' not in t and 'with its X' in t
+    assert 'Close this window to stop everything.' not in src.split('"""')[1] and 'Ctrl+C' in src.split('"""')[1]
+
+
+def test_build_id_reads_git_head_directly_when_git_and_the_build_file_give_nothing(monkeypatch, tmp_path):
+    h40 = 'ab12cd3' + 'e' * 33
+    (tmp_path / 'VERSION').write_text('99\n'); (tmp_path / 'BUILD').write_text('$Format:%h$\n'); monkeypatch.setattr(L, 'ROOT', tmp_path)
+    def no_git(*a, **k): raise FileNotFoundError('git')
+    monkeypatch.setattr(L.subprocess, 'run', no_git)
+    assert L.build_id() == '99'   # no .git at all: the number alone
+    g = tmp_path / '.git'; (g / 'refs' / 'heads').mkdir(parents=True)
+    (g / 'HEAD').write_text('ref: refs/heads/main\n'); (g / 'refs' / 'heads' / 'main').write_text(h40 + '\n')
+    assert L.build_id() == '99 ab12cd3'   # a branch whose ref file holds the hash
+    (g / 'refs' / 'heads' / 'main').unlink(); (g / 'packed-refs').write_text(f'# pack-refs with: peeled fully-peeled sorted\n{h40} refs/heads/main\n')
+    assert L.build_id() == '99 ab12cd3'   # a branch that lives only in packed-refs
+    (g / 'HEAD').write_text(h40 + '\n'); assert L.build_id() == '99 ab12cd3'   # a detached HEAD
+    (g / 'HEAD').write_text('ref: refs/heads/gone\n'); assert L.build_id() == '99'
+    (tmp_path / 'BUILD').write_text('ac040ef\n'); assert L.build_id() == '99 ac040ef'   # an expanded BUILD file still comes first
+
+
+def test_build_id_of_this_checkout_has_a_hash_even_with_git_off_the_path(monkeypatch):
+    if not (ROOT / '.git').exists(): pytest.skip('not a git checkout')
+    def no_git(*a, **k): raise FileNotFoundError('git')
+    monkeypatch.setattr(L.subprocess, 'run', no_git)
+    if (ROOT / 'BUILD').read_text().strip() != '$Format:%h$': pytest.skip('BUILD already expanded')
+    assert re.fullmatch(r'\d+ [0-9a-f]{7}', L.build_id()), L.build_id()
+
+
+def test_quit_is_a_key_and_new_sessions_wait_for_the_link():
+    assert L.key_action('quit\n') == 'quit' and L.key_action(' QUIT ') == 'quit' and L.key_action('q') is None
+    lines = '\n'.join(L.tunnel_down_lines('http://127.0.0.1:8502'))
+    assert 'PUBLIC LINK IS DOWN' in lines and 'no answer has been lost' in lines and 'http://127.0.0.1:8502/classroom' in lines and 'quit' in lines
+
+
+def test_when_only_the_tunnel_stops_the_server_and_the_answers_stay(tmp_path, monkeypatch, capsys):
+    """Loop 13 (C5): cloudflared exits, the server keeps running, the data folder is still there and the window says the link is down."""
+    stub = tmp_path / 'cloudflared_stub.py'
+    stub.write_text('import sys, time\n' + ''.join(f'print({line!r}, flush=True)\n' for line in BANNER) + 'time.sleep(6)\n')   # alive long enough to be READY, then gone
+    monkeypatch.setattr(L.tempfile, 'gettempdir', lambda: str(tmp_path))
+    port, procs, opened = {}, [], []
+    real_free, real_ok, real_popen = L.free_port, L.get_ok, subprocess.Popen
+    def popen(cmd, *a, **k):
+        if cmd[0] == 'STUB': cmd = [sys.executable, str(stub)] + cmd[1:]
+        p = real_popen(cmd, *a, **k)
+        if cmd[0] != 'git': procs.append(p)   # build_id() runs git through the same Popen
+        return p
+    monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8650)))
+    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); monkeypatch.setattr(L, 'shorten', lambda *a, **k: '')
+    monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'find_chrome', lambda: None)
+    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
+    monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    threading.Thread(target=L.main, daemon=True).start()
+    try:
+        seen = ''
+        for _ in range(80):
+            seen += capsys.readouterr().out
+            if len(procs) == 2 and procs[1].poll() is not None and 'PUBLIC LINK IS DOWN' in seen: break
+            time.sleep(0.5)
+        else:
+            pytest.fail('the launcher never reported the dead tunnel: ' + seen[-600:])
+        time.sleep(3)
+        assert procs[0].poll() is None, 'the game server was stopped with the tunnel'
+        with urllib.request.urlopen(f'http://127.0.0.1:{port["p"]}/api/health', timeout=5) as r: assert r.status == 200
+        data_dirs = list(tmp_path.glob('thv_data_*')); assert len(data_dirs) == 1 and data_dirs[0].is_dir(), data_dirs
+    finally:
+        for p in procs: p.terminate()
+    for _ in range(40):
+        if not list(tmp_path.glob('thv_data_*')): break   # the end of the server is the end of the class: now the folder goes
+        time.sleep(0.5)
+    assert not list(tmp_path.glob('thv_data_*'))

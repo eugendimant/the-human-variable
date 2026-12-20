@@ -129,12 +129,12 @@ body.projector:has(.rv) .stage-meta{display:none}
 .rp-first{margin:8px 0 0;font-size:1.05em;line-height:1.35}
 body.projector .rp-first{font-size:23px}body.projector:has(.rv) .rp-name{font-size:23px}body.projector:has(.rv) .rp-name small{font-size:20px}
 body.projector .seq-pos{font-size:20px}
-body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-take,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
+body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
 body.projector .sb-h3{font-size:22px}
 body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-shift{font-size:20px;line-height:1.3;margin:0}
 body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
 body.projector .sb-card{position:relative;padding:18px 30px 14px}body.projector .sb-card .proj-exit{position:absolute;top:14px;right:18px}body.projector .sb-card .next-row:not(:has(.btn-solid)){margin:0;padding:0;min-height:0}   /* no Next left: the hidden exit costs no height */
-body.projector .sb-misses{gap:8px}body.projector .sb-misses li{padding-top:6px}body.projector .sb-h3{margin-bottom:6px}body.projector .sb-top{gap:0}body.projector .sb-sum{margin-top:4px;padding-top:4px;gap:2px}   /* a name in a list row, not a heading (lint R01 reads 20 px bold as a heading) */body.projector .sb-rows li{padding:3px 0}
+body.projector .sb-misses{gap:8px}body.projector .sb-misses li{padding-top:6px}body.projector .sb-h3{margin-bottom:6px}body.projector .sb-top{gap:0}body.projector .sb-sum{margin-top:4px;padding-top:4px;gap:14px}   /* a name in a list row, not a heading (lint R01 reads 20 px bold as a heading) */body.projector .sb-rows li{padding:3px 0}
 body.projector:has(.rv) .rv-head{grid-template-columns:repeat(4,auto);justify-content:start;column-gap:44px;margin-bottom:12px}body.projector:has(.rv) .rv-head>div>span{min-height:0;white-space:nowrap}
 body.projector:has(.rv) .rv-row{grid-template-columns:minmax(0,2.6fr) minmax(48px,.6fr) 3.4em}
 .pl-cite{display:none;margin:4px 0 0}body.projector.cite-left:has(.rv) .rv-cite{display:none}body.projector.cite-left:has(.rv) .pl-cite{display:block}   /* projected, the source line sits under the lesson, where the left column has room (council round 2) */
@@ -147,7 +147,7 @@ body.projector:has(.rv) .join-banner{padding:8px 20px}
 .sb-card{padding:26px 30px 22px}
 .sb-title{margin:0}
 .sb-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px 44px;margin-top:6px}
-body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   /* side by side on the projected screen; stacked in the console's narrower column */
+body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}   /* side by side on the projected screen; stacked in the console's narrower column */
 .sb-h3{font-size:19px;letter-spacing:-.01em;margin:0 0 10px;line-height:1.25}
 .sb-misses{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .sb-misses li{border-top:1px solid var(--rule);padding-top:10px}
@@ -155,7 +155,7 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-line{margin:2px 0 0;font-size:clamp(19px,1.7vw,24px);line-height:1.32;letter-spacing:-.01em;text-wrap:pretty}
 .sb-line strong{font-weight:750}
 .sb-plain{margin:0 0 10px;font-size:16px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}
-.sb-take{margin:16px 0 0;font-size:clamp(18px,1.5vw,22px);line-height:1.35;color:var(--ink);font-weight:600;text-wrap:pretty}   /* under 650, so the design lint does not read the takeaway as a heading below its label */
+.sb-take{margin:16px 0 0;font-size:32px;line-height:1.25;color:var(--ink);font-weight:600;text-wrap:pretty}   /* under 650, so the design lint does not read the takeaway as a heading below its label */
 .sb-chance{margin:6px 0 0;text-wrap:pretty}
 .sb-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
 .sb-sum>div{display:grid;align-content:start;gap:4px}
@@ -166,14 +166,17 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}   
 .sb-rk{color:var(--muted)}
 .sb-top .num{font-weight:750}
 .sb-n{color:var(--muted);font-size:15px;white-space:nowrap}
+.sb-list{--sb-cols:minmax(0,1.7fr) minmax(90px,1fr) 92px}   /* one set of columns for the rows and the axis under them */
+body.projector .sb-list{--sb-cols:minmax(0,2.5fr) minmax(90px,1fr) 92px}   /* the names get the width, so fewer wrap and the column is shorter (loop 13) */
 .sb-rows{list-style:none;margin:0;padding:0}
-.sb-rows li{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 4.9em;gap:14px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
+.sb-rows li{display:grid;grid-template-columns:var(--sb-cols);gap:14px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
 .sb-name{font-size:17px;font-weight:650;line-height:1.25}
 .sb-name small{display:block;font-weight:500;font-size:15px;color:var(--muted);line-height:1.3}
 .sb-track{position:relative;height:2px;background:var(--rule-strong)}
 .sb-track i{position:absolute;top:-6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#5b6b86}
 .sb-rows b{font-size:20px;text-align:right;white-space:nowrap}   /* "none yet" stays on one line (loop 12) */
-.sb-axis{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(90px,1fr) 4.9em;gap:14px;margin:2px 0 0;font-size:13px;color:var(--muted)}
+/* the axis uses the same fixed value column as .sb-rows, not em: the projector gave the two different font sizes, which left the 100% label 44 px short of the track end (loop 13) */
+.sb-axis{display:grid;grid-template-columns:var(--sb-cols);gap:14px;margin:2px 0 0;font-size:13px;color:var(--muted)}
 .sb-axis>span{grid-column:2;display:flex;justify-content:space-between}
 body.projector .sb-card{padding:22px 30px 18px}
 body.projector:has(.sb-card) .join-banner{display:none}   /* everyone has joined by the end: the results take the whole screen */
@@ -258,7 +261,7 @@ body.projector :focus-visible{outline-color:#e8b23a}
 body.projector:has(.rv) .pl-explain,body.projector .play-grid>.card .claim.pull{color:#fff}
 /* the decision's title, as the kicker above its question on the projector: the results rows carry the same words (council loop 6) */
 .stage-kick{display:none;margin:0 0 6px}body.projector .stage-kick{display:block}
-body.projector .sb-take{border-block:1.5px dashed #e8b23a;padding:6px 2px;margin-top:8px;color:#fff}   /* the keynote's dashed amber takeaway, as rules above and below (a full box inside the card would be a card in a card, rule 3) */
+body.projector .sb-take{border-block:1.5px dashed #e8b23a;padding:4px 2px;margin-top:8px;color:#fff}   /* the keynote's dashed amber takeaway, as rules above and below (a full box inside the card would be a card in a card, rule 3) */
 body.projector .sb-take-k{color:#e8b23a;font-weight:800;margin-right:.4em}
 body.projector .sb-take-k::after{content:":"}
 .sb-take-k{font-weight:800;margin-right:.3em}.sb-take-k::after{content:":"}
