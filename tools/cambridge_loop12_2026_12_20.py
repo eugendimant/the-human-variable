@@ -23,7 +23,7 @@ SET = [
     ('bz08', 'chart.note', 'Late-coming parents per week at day-care centre 1, one of the six fined centres.'),
     ('dimant-deviant-choice', 'explain', 'Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut it from 36.5% with neither to 22.2%, while the small fine alone gave 36.8%, no increase.'),
     ('dimant-polarizednorms-choice', 'options.0', 'Far more spread out, towards both ends'),
-    ('mm-class-dilemma-ai-poll', 'explain', 'The message was scripted in advance and no AI model wrote it. It was accurate: it restates a finding from the 40 million decisions the platform collected.'),
+    ('mm-class-dilemma-ai-poll', 'explain', 'The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.'),
 ]
 def put(c, path, val):
     o = c; parts = path.split('.')

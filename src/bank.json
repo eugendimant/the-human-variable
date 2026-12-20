@@ -8641,7 +8641,7 @@
     "Swerve and hit two people crossing on red"
    ],
    "answerTitle": "The same room, before and after the message",
-   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate: it restates a finding from the 40 million decisions the platform collected.",
+   "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
    "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [

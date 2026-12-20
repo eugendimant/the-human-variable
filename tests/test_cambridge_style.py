@@ -204,7 +204,7 @@ def test_d6_lock_hint_counts_the_picks_and_d5_options_are_named_by_words_on_the_
 
 def test_m2_says_which_number_counts_what():
     e = C['mm-class-dilemma-ai-poll']['explain']; m1 = C['mm-class-dilemma-poll']['explain']
-    assert '40 million decisions the platform collected' in e
+    assert 'from the platform’s 40 million decisions' in e
     assert '40 million decisions' in m1 and 'over 2.3 million people in 233 countries and territories' in m1
 
 

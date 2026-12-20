@@ -1340,7 +1340,7 @@ def test_loop7_room_screens(browser, tmp_path):
         ph.wait_for_selector('.locked-echo'); assert 'You chose: Clustered at the safe middle option' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
         labels = inst.eval_on_selector_all('.rv-row > span:first-child', 'es=>es.map(e=>e.textContent.trim())')
-        assert labels and all(re.match(rf'{k + 1}\. ', l) for k, l in enumerate(labels)), labels
+        assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
         assert '46%' not in inst.inner_text('body')
         assert not inst.evaluate(contrast), inst.evaluate(contrast)
         S.control(code, key, 'open', 'misperceived-norms-support'); S.control(code, key, 'reveal', 'misperceived-norms-support')
