@@ -485,7 +485,7 @@ def test_class_panel_names_the_evidence_row_for_rank_and_allocate(browser, tmp_p
             ph.wait_for_selector('text=Your answer is in', timeout=10000); assert _count(inst, '1')
             inst.click("text=Reveal to the room"); ph.wait_for_selector('#class-h', timeout=10000)
             assert ph.locator('.hbars:not(.alloc-cmp)[role="img"]').count() == 0
-            assert ph.locator('.hb-row', has=ph.locator('.ev-note', has_text=word)).count() >= 1, f
+            assert ph.locator('.hb-row, .hist li', has=ph.locator('.ev-note', has_text=word)).count() >= 1, f
         ctx.close()
     finally:
         srv.shutdown()
@@ -947,7 +947,7 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
-        assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and 'ranked first' in ph.text_content('.hb-scale')
+        assert 'The study found US$94.15 in cash first.' in ph.text_content('.rp-first') and '1 is first' in ph.text_content('.panel.gap')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES[seq[1]]['question'])
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:

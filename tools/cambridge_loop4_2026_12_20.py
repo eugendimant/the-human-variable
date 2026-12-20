@@ -16,7 +16,7 @@ D1, D3, D5, D6, D7, M2 = 'civic-wallet-rank', 'dimant-proximity-estimate', 'dima
 SET = [
     (D1, 'question', 'Rank the wallets. Put first the one whose owner staff contacted most often.'),
     (D3, 'answerTitle', 'Donations fell by about 20% against the group that saw no choices'),
-    (D3, 'explain', 'The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones. The deck shows the same finding in points.'),
+    (D3, 'explain', 'The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones. The deck shows the same finding in points, the game’s money.'),
     (D3, 'follow.0.a', 'Yes. With a minimal social-proximity cue, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given.'),
     (D5, 'scene', 'A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4. First they saw how others had chosen. A tight norm had choices close together, a loose norm widely spread and a polarised norm two camps. Choosing 2 was the safe middle option.'),
     (D5, 'question', 'After seeing a polarised norm, with others in two camps, how did people contribute?'),
