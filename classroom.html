@@ -3674,7 +3674,7 @@ function results(sb) {
   const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3>${list(misses, 'miss')}`
     : gaps.length ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">The widest gap between the room’s most common answer and the study:</p>${list(gaps, 'gap')}`
       : `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">On every decision, the room’s most common answer matched the study.</p>`;
-  const take = '<p class="sb-take"><span class="sb-take-k">Takeaway</span> <strong>Before you launch a fix, ask what it tells people.</strong></p>';
+  const take = '<p class="sb-take"><strong><span class="sb-take-k">Takeaway</span> Before you launch a fix, ask what it tells people.</strong></p>';
   return `<div class="panel sb-card"><h2 class="stage-h sb-title" tabindex="-1">This room against the evidence</h2>
     <p class="stage-meta">${sb.participants} ${sb.participants === 1 ? 'participant' : 'participants'}, ${sb.n_decisions} ${sb.n_decisions === 1 ? 'decision' : 'decisions'}, each scored out of 100.</p>
     <div class="sb-grid"><div class="sb-main">${lead}${take}</div>
