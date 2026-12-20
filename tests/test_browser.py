@@ -381,7 +381,7 @@ def test_stranded_room_answer_can_be_sent_again(browser, tmp_path):
         inst.click(f'[data-open="{ch[0]["id"]}"]'); ph.wait_for_selector('.opt', timeout=10000)
         ph.route('**/responses', lambda r: r.abort()); _lock(ph)
         ph.wait_for_selector('[data-act="resend"]', timeout=40000)
-        assert 'Not sent yet' in ph.text_content('.room-wait h1') and 'did not reach the class' in ph.text_content('.room-wait')
+        assert 'Not sent yet' in ph.text_content('.room-wait h1') and 'did not reach the room' in ph.text_content('.room-wait')
         ph.unroute('**/responses'); ph.click('[data-act="resend"]')
         ph.wait_for_selector('text=Your answer is in', timeout=10000)
         assert ph.locator('[data-act="resend"]').count() == 0 and _count(inst, '1')
