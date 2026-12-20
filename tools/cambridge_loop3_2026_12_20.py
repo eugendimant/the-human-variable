@@ -16,6 +16,7 @@ SET = [
     (D3, 'answerTitle', 'Donations fell by about 20% against the group that saw nothing'),
     (D3, 'explain', 'The paper reports that donations in the group that saw its peers’ choices fell by about 20% compared with the group that saw no one’s choices. A separate comparison uses each person’s own earlier choices: people who saw peers took on average an additional 21.9 points from the charity, against 7.5 with a social-proximity cue (points were the game’s money). Bad examples were copied far more than good ones.'),
     (D3, 'follow.0.q', 'Did a social-proximity cue help?'),
+    (D3, 'boundary', 'Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.'),
     (D7, 'scene', 'Ten day-care centres in Israel recorded late collections for 20 weeks. From week 5, parents at six of the centres paid a fine of NIS 10 (new Israeli shekels) per child if they arrived 10 or more minutes late. The fine was dropped in week 17.'),
     (D7, 'explain', 'In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.'),
     (D7, 'boundary', 'Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.'),

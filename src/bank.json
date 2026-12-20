@@ -6657,7 +6657,7 @@
    "answerTitle": "Donations fell by about 20% against the group that saw nothing",
    "explain": "The paper reports that donations in the group that saw its peers’ choices fell by about 20% compared with the group that saw no one’s choices. A separate comparison uses each person’s own earlier choices: people who saw peers took on average an additional 21.9 points from the charity, against 7.5 with a social-proximity cue (points were the game’s money). Bad examples were copied far more than good ones.",
    "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light social-proximity cue slows the spread, as it did here.",
-   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a minimal social-proximity cue.",
+   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.",
    "sources": [
     "prox22"
    ],
