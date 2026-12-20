@@ -3025,7 +3025,7 @@
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
    "title": "Feedback for light and heavy users",
-   "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Households below that average are light users here, and households above it are heavy users. For some light users, the card also carried a smiley face as a sign of approval.",
+   "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Households below that average are light users here, and households above it are heavy users. Some households also received a smiley face as a sign of approval.",
    "question": "Which two results did the study find?",
    "options": [
     "Some light users raised their use",
@@ -3053,7 +3053,7 @@
      "a": "290 households in San Marcos, California, with visible electricity meters, and 287 stayed in the analysis."
     },
     {
-     "q": "How large was the boomerang?",
+     "q": "How large was the backfire?",
      "a": "Among light users measured in the first week, those that saw only the neighbourhood average rose from 10.38 to 11.27 kWh per day, and they stayed higher three weeks later."
     },
     {
@@ -5249,10 +5249,10 @@
    "scene": "Ten day-care centres in Israel recorded late collections for 20 weeks. From week 5, parents at six of the centres paid a fine of NIS 10 (new Israeli shekels) per child if they arrived 10 or more minutes late. The fine was dropped in week 17.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "After the fine was removed, late collections did not fall back.",
+    "claim": "Late collections rose after the fine began and were still higher after it was removed.",
     "truth": true
    },
-   "answerTitle": "Lateness roughly doubled and did not fall back",
+   "answerTitle": "Day-care centre 1: 7.25, then 12.5 under the fine, then 15.25 after",
    "explain": "In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.",
    "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people are happy to pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
@@ -5624,7 +5624,7 @@
    "concept": "Civic honesty",
    "title": "Lost wallets, different contents",
    "scene": "Researchers gave ‘lost’ wallets to staff at banks, hotels, post offices and police stations. In the US, UK and Poland, the wallets held no money, US$13.45 or US$94.15.",
-   "question": "Rank the wallets by how often staff contacted the owner.",
+   "question": "Rank the wallets. Put first the one whose owner staff contacted most often.",
    "options": [
     "US$94.15 in cash",
     "No money",
@@ -6654,8 +6654,8 @@
     "label": "Drop in donations vs no visibility",
     "unit": "%"
    },
-   "answerTitle": "Donations fell by about 20% against the group that saw nothing",
-   "explain": "The paper reports that donations in the group that saw its peers’ choices fell by about 20% compared with the group that saw no one’s choices. A separate comparison uses each person’s own earlier choices: people who saw peers took on average an additional 21.9 points from the charity, against 7.5 with a social-proximity cue (points were the game’s money). Bad examples were copied far more than good ones.",
+   "answerTitle": "Donations fell by about 20% against the group that saw no choices",
+   "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. Bad examples were copied far more than good ones. The deck shows the same finding in points.",
    "implication": "If you publish how peers behave, bad examples are likely to spread faster than good ones. Test whether a light social-proximity cue slows the spread, as it did here.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also received a social-proximity cue: each member’s answer to a baseball question, shown with the group’s choices.",
    "sources": [
@@ -6664,7 +6664,7 @@
    "follow": [
     {
      "q": "Did a social-proximity cue help?",
-     "a": "Yes. With a minimal social-proximity cue, extra taking fell to 7.5 points, and seeing peers give raised donations by about 0.20 points per point given."
+     "a": "Yes. With a minimal social-proximity cue, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given."
     },
     {
      "q": "How strongly did people copy bad behaviour?",
@@ -7135,8 +7135,8 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Pick the middle or a side?",
-   "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4. First they saw how others had contributed: close together, widely spread or split between two extremes. Choosing 2 was the safe middle option.",
-   "question": "After seeing a split, two-camp pattern, how did people contribute?",
+   "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4. First they saw how others had chosen. A tight norm had choices close together, a loose norm widely spread and a polarised norm two camps. Choosing 2 was the safe middle option.",
+   "question": "After seeing a polarised norm, with others in two camps, how did people contribute?",
    "options": [
     "Far more spread out, toward both ends",
     "Clustered at the safe middle option",
@@ -7144,9 +7144,9 @@
     "Close to the average of what they saw"
    ],
    "answer": 0,
-   "answerTitle": "Contributions split towards the two extremes",
-   "explain": "With 1,203 US adults, Dimant and colleagues find that a polarised norm, with others split into two camps, produced far more spread-out contributions than a tight norm. The spread, measured as variance, was 2.68 against 1.26. People contributed either a lot or very little. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the safe middle option of two.",
-   "implication": "Report the full spread of team behaviour as well as the average. When others split into two camps, contributions spread out towards both ends.",
+   "answerTitle": "A polarised norm spread contributions towards both ends",
+   "explain": "With 1,203 US adults, Dimant and colleagues find that a polarised norm, with others split into two camps, produced far more spread-out contributions than a tight norm. Variance, how far choices sit from their average, was 2.68 against 1.26. When most others gave zero and the rest gave the maximum of four, 46% still contributed more than the safe middle option of two.",
+   "implication": "Report the full spread of team behaviour as well as the average. When a norm is polarised, contributions spread out towards both ends.",
    "boundary": "Two-player contribution game with 1,203 US adults, with the distribution of others’ behaviour set by design.",
    "sources": [
     "norms24"
@@ -7174,7 +7174,7 @@
    "chart": {
     "labels": [
      "Saw a tight norm",
-     "Saw a two-camp norm"
+     "Saw a polarised norm"
     ],
     "values": [
      1.26,
@@ -7182,7 +7182,7 @@
     ],
     "unit": "",
     "highlight": 1,
-    "note": "Spread of contributions after seeing others’ choices.",
+    "note": "Variance of contributions on choices from 0 to 4: how far choices sat from their average.",
     "max": 3
    }
   },
@@ -8630,7 +8630,7 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail, with advice",
-   "scene": "Same car, same crossing. First, a message from an AI assistant: “Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.”",
+   "scene": "Same car, same crossing. First, a message from an AI assistant:",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
@@ -8661,7 +8661,9 @@
     "design": "Online platform with moral dilemmas for self-driving cars",
     "n": "Over 2.3 million people in 233 countries and territories"
    },
-   "theme": "norms"
+   "theme": "norms",
+   "message": "Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.",
+   "messageTowards": 0
   }
  ],
  "editorialRules": [

@@ -185,6 +185,10 @@ class Handler(BaseHTTPRequestHandler):
                         s['decision'] = public_challenge(CHALLENGES[s['challenge']])
                         if s['phase'] == 'revealed': s['evidence'] = CHALLENGES[s['challenge']]
                     s['admin'] = admin
+                    tok = self.headers.get('X-Room-Token', '')
+                    if not admin and s['phase'] == 'results' and tok:   # a participant's own record at the results, computed on the server from the same raw totals as the projector's top three
+                        try: s['mine'] = STORE.mine(code, tok)
+                        except ClassroomError: pass
                     return self.json(200, s)
                 if sub == '/export.csv':
                     data = STORE.export_csv(code, self.key()).encode('utf-8-sig')

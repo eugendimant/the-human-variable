@@ -160,7 +160,7 @@ def create_session(port: int, passcode: str, public: str = '') -> dict:
 def join_lines(public: str, session: dict) -> list:
     """What the black window says about the join link. With no short link, the long one is the only way in, and the instructor is told so plainly."""
     long_link = f'{public}/?room={session["code"]}&edition=cambridge'
-    if session.get('short'): return [f'  Join link:   {session["short"]}']
+    if session.get('short'): return [f'  Join link:   {session["short"]}', f'  Long join link: {long_link}']   # plan B if the short link fails at the venue (council loop 4)
     return ['  NO SHORT LINK: is.gd and TinyURL did not answer, so the room would have to type the long address.',
             f'  Long join link: {long_link}',
             '  The long link and the room code are also on the instructor console (Projector view). Close this window and double-click again to try for a short one.']

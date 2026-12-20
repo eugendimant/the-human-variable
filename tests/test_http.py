@@ -336,3 +336,18 @@ def test_sequence_names_and_room_results_over_http(base):
     adm = req(base, f'/api/rooms/{code}', key=key, client='inst-seq')[1]
     assert adm['scoreboard']['top'][0]['name'] == 'Helena <b>' and adm['scoreboard']['decisions'][0]['share'] == 100
     req(base, f'/api/rooms/{code}/control', {'action': 'end'}, key=key, client='inst-seq')
+
+
+def test_results_hand_each_phone_its_own_average_and_no_one_elses(base):
+    """Loop 4: the poll carries the participant's token; the results answer includes that person's own record only, matching the console's top three."""
+    s, room, _ = req(base, '/api/rooms', {'title': 'Own average'}); code, key = room['code'], room['secret']
+    c = next(x for x in cl.CHALLENGES.values() if x['format'] == 'choice')
+    a = req(base, f'/api/rooms/{code}/join', {}, client='own1')[1]; b = req(base, f'/api/rooms/{code}/join', {}, client='own2')[1]
+    req(base, f'/api/rooms/{code}/control', {'action': 'open', 'challenge': c['id']}, key=key)
+    req(base, f'/api/rooms/{code}/responses', {'token': a['token'], 'answer': c['answer']}, client='own1')
+    req(base, f'/api/rooms/{code}/responses', {'token': b['token'], 'answer': (c['answer'] + 1) % len(c['options'])}, client='own2')
+    req(base, f'/api/rooms/{code}/control', {'action': 'reveal'}, key=key); req(base, f'/api/rooms/{code}/control', {'action': 'results'}, key=key)
+    def poll(token):
+        r = urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'own-poll', 'X-Room-Token': token}); return json.loads(urllib.request.urlopen(r, timeout=10).read())
+    assert poll(a['token'])['mine'] == {'average': 100, 'answered': 1, 'matched': 1} and poll(b['token'])['mine'] == {'average': 0, 'answered': 1, 'matched': 0}
+    assert 'mine' not in poll('forged') and 'mine' not in req(base, f'/api/rooms/{code}')[1] and 'mine' not in req(base, f'/api/rooms/{code}', key=key)[1]

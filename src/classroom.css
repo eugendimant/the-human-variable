@@ -195,3 +195,11 @@ body.projector .rv-pairs{gap:10px}body.projector .pr-name,body.projector .pr-lin
 .sb-shift{margin:0;font-size:18px;line-height:1.35}.sb-shift strong{font-weight:750}
 .rp-room{display:grid;justify-items:end;line-height:1.1}.rp-room small{font-size:13px;font-weight:500}
 body.projector .rp-room small,body.projector .rp-cap{font-size:20px}
+/* council loop 4: a forecast's claim is the headline, the instruction sits under it; the AI message is a pull quote; the before-and-after count leads the reveal */
+.claim-h{font-family:var(--serif,Georgia,serif);font-weight:650;line-height:1.2;margin-top:6px}
+body.projector .play-grid>.card .claim.pull{font-size:min(clamp(28px,2.7vw,40px),4.6vh);line-height:1.22;margin:2px 0 14px;max-width:34em;font-style:italic;color:#14203a}
+body.projector .fc-ask,body.projector .rv-rule{font-size:20px}
+.cmp-head{font-size:clamp(26px,2.6vw,40px);line-height:1.12;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}.cmp-head strong{font-weight:700}
+.cmp-dir{font-size:clamp(20px,1.7vw,28px);margin:0 0 14px;color:var(--ink-2)}
+body.projector:has(.rv) .cmp-head{font-size:40px;margin-bottom:8px}body.projector:has(.rv) .cmp-dir{font-size:24px}
+.rv-rule,.cmp-dir{text-wrap:balance}

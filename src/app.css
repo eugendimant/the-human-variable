@@ -427,7 +427,7 @@ body.in-play{background:var(--paper)}
 }
 
 .axis-svg{width:100%;height:auto;display:block}
-.fc-ask{margin:0 0 8px}
+.fc-ask{margin:0 0 8px;text-wrap:balance}
 .focus .q-claim{font-size:clamp(22px,2.3vw,30px);letter-spacing:-.015em;line-height:1.25;font-weight:700}   /* one family on every predict screen: the claim is sans like the question (owner, 2026-11-30) */
 
 
@@ -846,7 +846,7 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .room-next{margin:28px 0 0;padding-top:14px;border-top:1px solid var(--rule);color:var(--ink-2);font-size:var(--t6);font-weight:650}
 /* how a decision is scored, under the score in a live class (council round 2) */
 .score-how{margin:-8px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:60ch}
-.rp-first{margin:12px 0 0;font-size:16px;line-height:1.4}
+.rp-first{margin:12px 0 0;font-size:16px;line-height:1.4;text-wrap:balance}
 .ed-note+.ed-note{margin-top:12px}   /* two paragraphs on the class edition home, not one block (round 2 review, m1) */
 
 .rank-why{margin:-6px 0 14px;font-size:16px;color:var(--ink-2);line-height:1.45}
@@ -856,3 +856,6 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 .pr-line{display:grid;grid-template-columns:4.4em minmax(0,1fr) 2.4em;gap:10px;align-items:center}.pr-line em{font-style:normal;color:#56617a}.pr-line b{text-align:right}
 .pr-track{height:14px;border-radius:7px;background:var(--sunk);position:relative;overflow:hidden}.pr-track i{position:absolute;inset:0 auto 0 0;background:#5b6b86;border-radius:7px}
 .pr-line.pr-after .pr-track i{background:#14203a}
+.claim.pull{font-size:clamp(20px,5.2vw,26px);line-height:1.35;margin:4px 0 16px;font-style:italic}   /* a message the room must read is set as a pull quote on a phone (council loop 4) */
+.miss-line{margin-top:-6px;text-wrap:pretty}
+

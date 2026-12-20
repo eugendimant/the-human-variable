@@ -183,7 +183,7 @@ def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
     assert lines[0].lstrip().startswith('NO SHORT LINK') and 'type the long address' in lines[0]
     assert f'{PUBLIC}/?room=AB2CD' in text and 'instructor console' in text
     ok = L.join_lines(PUBLIC, session | {'short': 'is.gd/thvab2cd'})
-    assert ok == ['  Join link:   is.gd/thvab2cd'] and 'NO SHORT LINK' not in '\n'.join(ok)
+    assert ok[0] == '  Join link:   is.gd/thvab2cd' and ok[1].lstrip().startswith('Long join link: ') and '?room=' in ok[1] and len(ok) == 2 and 'NO SHORT LINK' not in '\n'.join(ok)
 
 
 def test_only_enter_or_console_reopens_the_console():

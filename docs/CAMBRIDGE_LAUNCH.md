@@ -10,18 +10,18 @@
 1. Plug in the laptop and connect the projector. Press **Windows key + P** and choose **Extend**.
 2. Double-click **start_cambridge.bat** no later than 14:30, which is 15 minutes before the start. If the first try prints NO SHORT LINK or an error, there is still time for one more. A black window opens. After about half a minute, and at most a few minutes, the browser shows the instructor console with the session already created.
 3. Click **Projector view**, drag that browser window to the projector screen and press **F11**. The screen shows the room code, the short join link and a QR code. The projected card shows no buttons. Space, Enter or a clicker's Page Down press the main button (Reveal, then Next, then the results; on the first moral poll it is Stop answers, then Next, see below). Move the mouse to the bottom right to see the buttons, and press **Esc** to leave the projector view.
-4. Open the deck in your PDF viewer, full screen on the projector. Alt+Tab switches between the deck and the game. Practise that switch ten times the day before. On the day, press Alt+Tab once, then press the clicker once. If the screen did not change, look before pressing again, because a second press in the game window reveals or moves on.
+4. Open the deck in your PDF viewer, full screen on the projector. Alt+Tab switches between the deck and the game. Practise that switch ten times the day before. On the day, press Alt+Tab once, then press the clicker once. If the screen did not change, look before pressing again, because a second press in the game window reveals or moves on. The one exception is 14:53: after the first Alt+Tab to the waiting screen, do not press. The room joins for three minutes, and the first press, at 14:56, opens the first wallet question. Use only the forward button of the clicker in the game window and leave its blank-screen and start buttons alone.
 5. Keep the black window open. While it is open the laptop does not go to sleep. Do not close the lid.
 
 **How the room joins**
-- The room opens the short link on a laptop. The link already carries the five-letter room code, so nobody types it and the room is in straight away. The code on screen is the backup for anyone who opens the plain address. The QR code is for phones.
+- The room opens the short link on a laptop. The link already carries the five-letter room code, so nobody types it and the room is in straight away. The code on screen is the backup for anyone who opens the plain address. On the plain address the page offers solo play, so the room is told: if a page asks for a code, tap Join a class and type the code. The QR code is for phones.
 - The link shown is the short one when a shortener answered. Otherwise it is the long tunnel address with the code, for example `brave-lemon-quiet-river.trycloudflare.com/?room=AB2CD`.
 
 **No short link**
-The black window prints `NO SHORT LINK` when is.gd and TinyURL both failed. The room would then have to type the long address. Close the window and double-click again once. If it fails again, paste the long link and the code into the programme chat or write them on the board, and carry on. The long link is also printed in the black window and shown in the projector view.
+The black window prints `NO SHORT LINK` when is.gd and TinyURL both failed. The room would then have to type the long address. Close the window and double-click again once. If it fails again, paste the long link and the code into the programme chat or write them on the board, and carry on. The long link is printed in the black window on a line starting `Long join link:`, whether or not a short link exists. With a short link that fails at the venue, copy the long link from the black window, or click **Copy join link** on the console (it goes to the clipboard and shows nothing), and paste it into the programme chat. The room code is on the screen.
 
 **If something closes**
-- Browser tab closed: click the black window and press **Enter** twice. Windows can use the first press to end a text selection, and the launcher also switches that selection mode off. The console opens again on the same session. You can also type `console` and press Enter. Any other typing is ignored.
+- Browser tab closed: click the black window and press **Enter** twice. Windows can use the first press to end a text selection, and the launcher also switches that selection mode off. The console opens again on the same session. The black window is then the second most recent window, so hold Alt and press Tab until the deck is chosen, and check the screen before pressing the clicker. You can also type `console` and press Enter. Any other typing is ignored.
 - Black window closed: the class link ends. Double-click again. There is a new link and a new session, so the room joins again.
 - A fresh session without closing anything: type `new` and press Enter. The room joins again with the new code.
 
@@ -29,6 +29,8 @@ The black window prints `NO SHORT LINK` when is.gd and TinyURL both failed. The 
 M1 is the first poll (the brakes fail). M2 is the same dilemma with the AI message, and it compares with M1. The room must not see its own M1 split before M2, so on M1 the main button never reveals:
 1. M1 is open. When most answers are in, press Space, Enter or the clicker once. That stops answers. Nothing is shown to the room.
 2. Press once more. That opens M2, "The brakes fail, with advice". Still nothing about M1 is shown.
-3. When M2 answers are in, press once to stop answers and once to reveal. The reveal shows both splits and how many changed their answer.
+3. When M2 answers are in, press once. That reveals both splits and how many changed their answer. A second press opens the next question (energy feedback), so wait until pages 10 and 11 are done before pressing again.
 
 Reveal to the room stays on the console as a quiet button for M1. If you click it by mistake, carry on: M2 still compares, but the room has seen its first split. On every other decision the main button is still Reveal, then Next, then the results.
+
+**Rehearse once: reopening a revealed decision.** Back to waiting screen, then Open on a decision that was already revealed, puts every laptop back on Answers are open, and Reveal shows the same data again. Do not do this on M2 with the room watching without having tried it.

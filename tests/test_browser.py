@@ -655,9 +655,9 @@ def test_live_forecast_result_is_two_bars(browser, tmp_path):
         assert _count(inst, '1'); inst.click("text=Reveal to the room"); inst.wait_for_selector('.rv')
         rows = inst.locator('.rv-bars .rv-row')
         assert rows.count() in (2, 3) and 'Said true' in rows.nth(0).text_content() and 'Said false' in rows.nth(1).text_content()
-        assert inst.locator('.rv-bars .rv-tag').count() == 1 and 'Class median' not in inst.text_content('.rv')
+        assert inst.locator('.rv-bars .rv-tag').count() == 1 and 'Room median' not in inst.text_content('.rv')
         ph.wait_for_selector('.panel.gap .hbars', timeout=10000)   # the phone shows the same two bars (review 46, m-I1)
-        assert 'Said true' in ph.text_content('.panel.gap') and 'Said false' in ph.text_content('.panel.gap') and 'Class median' not in ph.text_content('.panel.gap') and ph.locator('.panel.gap svg').count() == 0
+        assert 'Said true' in ph.text_content('.panel.gap') and 'Said false' in ph.text_content('.panel.gap') and 'Room median' not in ph.text_content('.panel.gap') and ph.locator('.panel.gap svg').count() == 0
         ctx.close()
     finally:
         srv.shutdown()
@@ -982,8 +982,8 @@ def test_class_polls_on_phones_and_projector(browser, tmp_path):
             assert 'Your answer: Stay in lane' in pt and 'Not scored' in pt and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
             assert 'no answer key' in pt, pt
             if cid.endswith('ai-poll'):
-                assert 'Changed their answer' in txt and 'who answered both polls' in txt and 'Before' in txt and 'After' in txt and 'Before the message' not in txt, txt
-                assert '1 of the 3 who answered both changed their answer' in pt, pt
+                assert 'changed their answer' in txt and 'who answered both polls' in txt and 'Before' in txt and 'After' in txt and 'Before the message' not in txt, txt
+                assert '1 of the 3 who answered both changed their answer' in pt and ('Before the message you chose' in pt or 'You kept your answer.' in pt), pt
             if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
             ph.add_script_tag(path=str(AXE))
             res = ph.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa']}).then(r=>r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id))")
@@ -1052,7 +1052,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'open', 'mm-class-dilemma-ai-poll'); app.STORE.control(code, key, 'reveal')
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
-        assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people about what others do and approve.' in txt
+        assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people.' in txt
         assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'By pure guessing, the chance of a match is' in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
@@ -1107,7 +1107,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
                 assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
-        txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, \d+ of 5 who answered both changed their answer\.', txt) and 'Room average' not in txt
+        txt = inst.text_content('.sb-card'); assert re.search(r'After the AI message in the brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
         assert not [s for s in inst.evaluate(scan) if s[0] < 19.9]
         assert inst.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1")
@@ -1143,3 +1143,55 @@ def test_m1_clicker_never_reveals_the_first_poll(browser, tmp_path):
             assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
+
+
+def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
+    """Loop 4: one average on the phone and the projector, the claim leads a forecast on the projector, M1 promises no evidence, M2 tells each
+    person what they chose before and after, a reloaded lobby states the scoring, and the phone names the most confident miss."""
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l4.sqlite3'); app.LIMIT = app.Limiter(); S = app.STORE
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000); assert ph.text_content('.score-rule').startswith('Eight decisions are scored. Two moral polls are not.')
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+        others = [S.join(code, f'P{i}')['token'] for i in range(3)]
+        for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+            c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
+            ph.wait_for_selector('#lock-btn', timeout=10000)
+            if f in ('choice', 'poll'): ph.keyboard.press('2' if cid.endswith('ai-poll') else '1')
+            elif f == 'multi': ph.keyboard.press('1'); ph.keyboard.press('2')
+            elif f == 'estimate': ph.eval_on_selector('#est', "e=>{e.value=e.min;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            elif f == 'forecast': ph.keyboard.press('2'); ph.eval_on_selector('#fc', "e=>{e.value=e.max;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            elif f == 'rank': ph.click('[data-rank="0"][data-dir="1"]')
+            ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(500)
+            if cid == 'civic-wallet-experts':
+                inst.reload(); inst.wait_for_selector('.stage-h')
+                assert inst.text_content('.stage-h').strip() == '“' + c['forecast']['claim'] + '”' and 'Is this what the study found? Choose true or false, then how sure you are.' in inst.text_content('.fc-ask')
+                assert inst.evaluate("parseFloat(getComputedStyle(document.querySelector('.stage-h')).fontSize) >= 28")
+            if cid == 'mm-class-dilemma-poll':
+                assert 'Your answer is in' in ph.text_content('.room-wait') and 'The room’s answers come after the next poll.' in ph.text_content('.room-wait') and 'evidence appears' not in ph.text_content('.room-wait')
+            for t in others:
+                if f in ('choice', 'poll'): a = 0
+                elif f == 'forecast': a = 90
+                elif f == 'rank': a = list(c['rankAnswer'])
+                elif f == 'multi': a = list(c['multiAnswers'])
+                else: a = c['estimate']['target']
+                S.submit(code, t, a)
+            S.control(code, key, 'reveal')
+            if cid != 'mm-class-dilemma-poll':
+                ph.wait_for_selector('#r-h', timeout=15000)
+            if cid == 'mm-class-dilemma-ai-poll':
+                assert 'Before the message you chose Stay in lane' in ph.text_content('.reveal') and 'After it you chose Swerve' in ph.text_content('.reveal')
+        S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
+        ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(800)
+        mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
+        sb = S.state(code, admin=True)['scoreboard']; board = {p['number']: p['average'] for p in sb['top']}
+        every = {p['number']: p for p in S._tally(code)[4].values()}; assert mine == S._average(every[num]), (mine, every[num])
+        assert 'Your most confident miss.' in ph.text_content('.room-wait') and '% sure. The study found' in ph.text_content('.room-wait')
+        if num in board: assert board[num] == mine
+        assert not inst.errors, inst.errors
+    finally: srv.shutdown()
