@@ -288,3 +288,72 @@ ol.present-opts,ol.present-opts li,ol.present-opts li::marker{font-variant-numer
 
 ol.present-opts.nonum{list-style:none;padding-left:0}   /* options shuffled per player are named by their words on the projector (loop 12) */
 .sb-shift-k{display:inline;margin:0 .35em 0 0}   /* the Moral Machine sentence leads with its own label, so it is not read under the "evidence did not" heading (loop 15) */
+
+/* ===== The projector as a stage (loop 16). --u is one hundredth of a 16:9 screen's width, so 1280x720 and 1920x1080 show the same picture. ===== */
+body.projector{--u:min(1vw,1.7778vh)}
+body.projector .wrap{max-width:none;padding-top:calc(var(--u)*.8) !important;padding-inline:calc(var(--u)*2.4)}
+/* a question or a reveal is on: one slim strip, so a latecomer can still join */
+body.projector .join-banner.join-slim{background:none;border:0;box-shadow:none;padding:0 2px;position:relative;min-height:0}
+body.projector .join-slim .join-text{display:flex;align-items:baseline;gap:calc(var(--u)*2.6)}
+body.projector .join-slim .join-code,body.projector .join-slim .join-url,body.projector .join-slim .join-url.join-short{font-size:calc(var(--u)*2.1);line-height:1.3;letter-spacing:0}
+body.projector .join-slim .join-code{letter-spacing:.08em}
+body.projector .join-slim .join-line{gap:calc(var(--u)*.7)}
+body.projector .join-slim .join-line .kicker:nth-child(3),body.projector .join-slim .qr{display:none}
+body.projector .join-slim .join-end{position:absolute;right:0;top:0}
+body.projector .join-slim+.play-grid{margin-top:calc(var(--u)*.6) !important}
+/* waiting: the link, the code and the QR large enough to type from the back row */
+body.projector .join-banner.join-wait{padding:calc(var(--u)*1.8) calc(var(--u)*2.4);position:relative}
+body.projector .join-wait .join-text{gap:calc(var(--u)*1.2)}
+body.projector .join-wait .join-line{display:grid;gap:0}body.projector .join-wait .join-line:last-child{order:-1}
+body.projector .join-wait .join-line .kicker{font-size:calc(var(--u)*2)}body.projector .join-wait .join-line .kicker:nth-child(3){display:none}
+body.projector .join-wait .join-url,body.projector .join-wait .join-url.join-short{font-size:min(calc(var(--u)*5.4),calc(var(--u)*106/var(--n)));line-height:1.2}
+body.projector .join-wait .join-code{font-size:calc(var(--u)*8);line-height:1.05}
+body.projector .join-wait .qr{width:calc(var(--u)*23);height:calc(var(--u)*23)}
+body.projector .join-wait .proj-exit{position:absolute;right:14px;top:10px;z-index:2}
+body.projector .join-wait+.play-grid .stage-h{font-size:calc(var(--u)*3)}
+body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*2)}
+/* the open question uses the height the slim strip gives back */
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)){min-height:calc(100vh - var(--u)*6.4)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{font-size:calc(var(--u)*2.47)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*1.75)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .present-opts li{font-size:calc(var(--u)*2)}
+body.projector .join-slim .kicker,body.projector .join-slim+.play-grid>.card:not(:has(.rv)) :is(.kicker,.stage-meta,.fc-ask,.count-row span),body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .count-row span{font-size:max(20px,calc(var(--u)*1.57))}
+body.projector:has(.stg-spot) .join-banner{display:none}body.projector .stg-spot{min-height:calc(100vh - var(--u)*3)}
+/* the reveal and the first results screen */
+.stg{display:flex;flex-direction:column;gap:calc(var(--u)*1);min-height:calc(100vh - var(--u)*7);color:#fff;position:relative}
+.stg .stage-h.stg-q{margin:0;font-size:calc(var(--u)*1.8);line-height:1.25;font-weight:500;color:#c9c9c9;max-width:none;letter-spacing:0}
+.stg-head,.stg .stg-head.stage-h{margin:0;font-size:calc(var(--u)*var(--hs,3.5));line-height:1.12;font-weight:800;letter-spacing:-.015em;color:#fff;max-width:none;text-wrap:balance}
+.stg-sub{margin:0;font-size:calc(var(--u)*2);line-height:1.25;color:#e6e6e6}
+.stg-panels{flex:1;display:flex;gap:calc(var(--u)*1.4);min-height:0}
+.stg-panel{flex:1 1 0;min-width:0;background:#1b1c1f;border:1px solid #3d3f45;border-radius:12px;padding:calc(var(--u)*1.1) calc(var(--u)*1.8);display:flex;flex-direction:column}
+.stg-panel h3{display:flex;align-items:baseline;gap:calc(var(--u)*1);margin:0;font-size:calc(var(--u)*2.1);line-height:1.2;color:#e8b23a;font-weight:700}
+.stg-panel h3 small{font-size:calc(var(--u)*1.65);font-weight:500;color:#c9c9c9}
+.stg-panel h4{margin:calc(var(--u)*.6) 0 0;font-size:calc(var(--u)*1.7);line-height:1.2;color:#c9c9c9;font-weight:600}
+.stg-rows{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:calc(var(--u)*.4);padding-top:calc(var(--u)*.5)}
+.stg-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 5.2ch;gap:0 calc(var(--u)*1);align-items:center}
+.stg-lab{font-size:calc(var(--u)*1.75);line-height:1.2;text-wrap:pretty}
+.stg-row b{font-size:calc(var(--u)*2.8);line-height:1.05;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.stg-rows.stacked .stg-row{grid-template-columns:minmax(0,1fr) minmax(2.2ch,auto)}
+.stg-rows.stacked .stg-lab{grid-column:1/-1}
+.stg-row{font-size:calc(var(--u)*2.8)}.stg-rows.long .stg-row{grid-template-columns:minmax(0,2.9fr) minmax(0,1fr) 5.2ch}
+.stg-track{height:calc(var(--u)*1.9);background:#34363c;overflow:hidden}
+.stg-track i{display:block;height:100%;background:#a8abb3}.stg-track i.ev{background:#e8b23a}
+.stg-tag{font-style:normal;color:#e8b23a;font-size:calc(var(--u)*1.65);white-space:nowrap}
+.stg-cap{margin:calc(var(--u)*.5) 0 0;font-size:calc(var(--u)*1.6);line-height:1.25;color:#c9c9c9}
+.stg-take{margin:0;border:2px dashed #e8b23a;border-radius:12px;padding:calc(var(--u)*.8) calc(var(--u)*1.6);font-size:calc(var(--u)*2.2);line-height:1.25;font-weight:600;color:#fff}
+.stg-cite{margin:0;font-size:calc(var(--u)*1.6);line-height:1.2;color:#c9c9c9}
+.stg .stg-panel:last-child:not(.stg-wide) h3{color:#e8b23a}
+.stg-strip.dot-strip{flex:1;min-height:0;margin:0}.stg-strip .ds-tick{font-size:24px}.stg-strip .stg-ev{fill:#e8b23a;font-size:44px;font-weight:800}.stg-strip .stg-med{fill:#fff;font-size:34px;font-weight:700}.stg-strip .stg-also{fill:#fff;font-size:26px;font-weight:600}
+.stg-spot .stg-panel{justify-content:flex-start}
+.stg-spot .spot-q{margin:0;font-size:calc(var(--u)*2.2);line-height:1.3;color:#e6e6e6}
+.spot-big{margin:auto 0 0;font-size:calc(var(--u)*13);line-height:1;font-weight:800;letter-spacing:-.03em;color:#fff}
+.spot-big.words{font-size:calc(var(--u)*3.6);line-height:1.2;letter-spacing:-.01em;margin:auto 0;color:#e8b23a}
+.stg-panel:last-child .spot-big{color:#e8b23a}
+.spot-line{margin:0;font-size:calc(var(--u)*2.4);line-height:1.3}
+.spot-cap{margin:calc(var(--u)*.8) 0 auto;font-size:calc(var(--u)*2.4);line-height:1.3;color:#e6e6e6}
+/* the press that reveals: the room first, the study's result after --late */
+@keyframes stg-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes stg-mark{from{background:#a8abb3}}
+.stg-play .late{animation:stg-in .45s ease-out var(--late) backwards}
+.stg-play .stg-panel:not(.late) .stg-track i.ev{animation:stg-mark .45s linear var(--late) backwards}
+@media (prefers-reduced-motion:reduce){.stg-play .late,.stg-play .stg-panel:not(.late) .stg-track i.ev{animation:none}}

@@ -805,7 +805,7 @@ PROJ_JS = """(() => { const out = [], H = innerHeight, W = innerWidth, z = parse
   for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) if (hit(boxes[i], boxes[j])) out.push('overlap: ' + leaves[i].textContent.trim().slice(0, 20) + ' | ' + leaves[j].textContent.trim().slice(0, 20))
   const code = document.querySelector('.join-code'), qr = document.querySelector('svg.qr'), url = document.querySelector('.join-url');
   // the text the room reads on a reveal and on the results, after the fit zoom (council round 2: at least 20 px at 1280x720)
-  const main = [...document.querySelectorAll('.play-grid>.card:not(:has(.rv)) .scene, .play-grid>.card:not(:has(.rv)) .present-opts li, .play-grid>.card:not(:has(.rv)) .claim, .pl-explain, .proj-left .lesson p, .rv-row > span:first-child, .rp-name, .rp-first, .sb-line, .sb-dt, .sb-name, .sb-n, .sb-top strong, .sb-h3, .sb-plain, .sb-take')].filter(vis);
+  const main = [...document.querySelectorAll('.play-grid>.card:not(:has(.rv)) .scene, .play-grid>.card:not(:has(.rv)) .present-opts li, .play-grid>.card:not(:has(.rv)) .claim, .pl-explain, .proj-left .lesson p, .rv-row > span:first-child, .stg-q, .stg-head, .stg-sub, .stg-lab, .stg-cap, .stg-panel h3, .stg-panel h4, .stg-take, .stg-cite, .spot-q, .spot-cap, .spot-line, .rp-name, .rp-first, .sb-line, .sb-dt, .sb-name, .sb-n, .sb-top strong, .sb-h3, .sb-plain, .sb-take')].filter(vis);
   const ctl = [...document.querySelectorAll('.play-grid .proj-controls')].filter(vis);
   return { bad: out, code: code && vis(code) ? parseFloat(getComputedStyle(code).fontSize) * z : null, qr: qr && vis(qr) ? qr.getBoundingClientRect().width : null, url: url && vis(url) ? url.textContent : null,
     minText: main.length ? Math.min(...main.map(e => parseFloat(getComputedStyle(e).fontSize) * z)) : null, controls: ctl.length ? Math.min(...ctl.map(e => +getComputedStyle(e).opacity)) : null } })()"""
@@ -831,7 +831,7 @@ def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
                 a = {'choice': lambda: k % n, 'poll': lambda: k % 2 if cid.endswith('ai-poll') else int(k > 2), 'multi': lambda: [k % n, (k + 1) % n], 'forecast': lambda: [20, 45, 70, 95][k], 'rank': lambda: [(i + k) % n for i in range(n)],
                      'estimate': lambda: c['estimate']['min'] + (c['estimate']['max'] - c['estimate']['min']) * k // 4}[c['format']]()
                 app.STORE.submit(code, t, a, 70)
-            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)
+            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(700)
             r = inst.evaluate(PROJ_JS)
             if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['reveal ' + cid] = (r['minText'], r['bad'][:3])
         assert not bad, bad
@@ -841,7 +841,7 @@ def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
 
 def test_projector_fits_every_live_state(browser, tmp_path):
     """Cambridge build, item 4: at 1280x720 and 1906x907 the projected waiting, open, answers-arriving, reveal and results screens
-    fit without cut, overlapping or off-screen text, and the join code and QR stay legible while people join."""
+    fit without cut, overlapping or off-screen text. The waiting screen shows a large link, code and QR, and every later screen keeps the link and code in one slim strip (loop 16)."""
     from server import app, classroom as cl
     app.STORE = cl.Store(tmp_path / 'proj.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -859,7 +859,7 @@ def test_projector_fits_every_live_state(browser, tmp_path):
                 inst.set_viewport_size({'width': w, 'height': h}); inst.wait_for_timeout(500)
                 r = inst.evaluate(PROJ_JS); key = f'{state}@{w}x{h}'
                 if r['bad']: bad[key] = r['bad'][:4]
-                if joining and ((r['code'] or 0) < 40 or (r['qr'] or 0) < 96 or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
+                if joining and ((r['code'] or 0) < (95 if state == 'waiting' else 26) or (r['qr'] or 0) < (280 if state == 'waiting' else 0) or inst.evaluate("document.querySelector('.join-banner').getBoundingClientRect().height") > (h if state == 'waiting' else h * .07) or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
                 if r['minText'] is not None and r['minText'] < 19.9: bad[key + ' text'] = r['minText']
                 if r['controls'] is not None and r['controls'] > 0: bad[key + ' controls'] = r['controls']   # council loop 1: the projected card shows no instructor buttons
         look('waiting', True)
@@ -870,9 +870,11 @@ def test_projector_fits_every_live_state(browser, tmp_path):
             for ph in phs[:2]:
                 ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, c); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
             assert _count(inst, '2'); look('arriving-' + cid, True)
-            inst.evaluate("document.querySelector('.proj-controls [data-act=reveal]').click()"); inst.wait_for_selector('.rv'); look('reveal-' + cid, True)   # latecomers join after a reveal too (council round 2)
-            assert inst.locator('.rv-col .proj-controls .btn-solid').count() == 1 and inst.evaluate("+getComputedStyle(document.querySelector('.rv-col .proj-controls')).opacity") == 0   # Next or the results button is in the page for Space and a clicker, and out of sight on the projected card
+            inst.evaluate("document.querySelector('.proj-controls [data-act=reveal]').click()"); inst.wait_for_selector('.rv, .stg'); inst.wait_for_timeout(2100); look('reveal-' + cid, True)   # latecomers join after a reveal too (council round 2)
+            assert inst.locator('.play-grid .proj-controls .btn-solid').count() == 1 and inst.evaluate("+getComputedStyle(document.querySelector('.play-grid .proj-controls')).opacity") == 0   # Next or the results button is in the page for Space and a clicker, and out of sight on the projected card
         inst.evaluate("document.querySelector('.proj-controls [data-act=results]') ? document.querySelector('.proj-controls [data-act=results]').click() : document.querySelector('[data-act=results]').click()")
+        inst.wait_for_selector('.sb-card, .stg-spot'); look('results-first', False)
+        if inst.locator('.stg-spot').count(): inst.evaluate("document.querySelector('[data-act=results-all]').click()")   # the second press (loop 16)
         inst.wait_for_selector('.sb-card'); look('results', False)
         assert inst.text_content('.sb-title').strip() == 'This room against the evidence'
         assert not bad, bad
@@ -945,10 +947,10 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, cl.CHALLENGES[seq[0]]); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
         agg = app.STORE.aggregate(code, seq[0]); assert agg['nMoved'] == 0 and all(v is not None for v in agg['meanPosition'])   # loop 10: the average counts every answer, and the count of answers that moved more than one pair is kept apart
         app.STORE.submit(code, app.STORE.join(code)['token'], list(cl.CHALLENGES[seq[0]]['rankAnswer']))   # a laptop that really ordered the wallets
-        inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.rv')
+        inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.stg')
         assert not inst.is_visible('.rp-first') and 'starting order' not in inst.inner_text('body') and 'swap' not in inst.inner_text('body')   # loop 13: the projector never says it
-        assert 'The room put' not in inst.inner_text('.rv-col') and 'none yet' not in inst.inner_text('.rv-col') and 'average place' not in inst.inner_text('.rv-col').lower() and 'neighbouring' not in inst.inner_text('body') and inst.locator('.rp-room').count() == 0   # loop 11: no average place on the wall, because the lowest average is the room's first place
-        assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
+        assert 'The room put' not in inst.inner_text('.stg') and 'none yet' not in inst.inner_text('.stg') and 'average place' not in inst.inner_text('.stg').lower() and 'neighbouring' not in inst.inner_text('body') and inst.locator('.rp-room').count() == 0   # loop 11: no average place on the wall, because the lowest average is the room's first place
+        assert inst.locator('.stg .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
         assert ph.locator('.rp-first').count() == 0 and 'starting order' not in ph.inner_text('body') and 'swap' not in ph.inner_text('body')   # loop 14: the phone and laptop say nothing about the starting order either, as GOALS says and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
@@ -978,15 +980,15 @@ def test_class_polls_on_phones_and_projector(browser, tmp_path):
             app.STORE.control(code, key, 'open', cid)
             for ph, k in zip(phs, keys):
                 ph.wait_for_selector('#lock-btn', timeout=10000); ph.keyboard.press(k); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
-            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)
-            r = inst.evaluate(PROJ_JS); txt = inst.text_content('.rv')
+            app.STORE.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(700)
+            r = inst.evaluate(PROJ_JS); txt = inst.text_content('.stg')
             if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['projector ' + cid] = (r['minText'], r['bad'][:3])
             assert 'the study’s answer' not in txt and 'Matched the evidence' not in txt and 'Average score' not in txt, txt
             ph = phs[0]; ph.wait_for_selector('#r-h', timeout=10000); ph.wait_for_timeout(300); pt = ph.text_content('.reveal')
             assert 'Your answer: Stay in lane' in pt and 'Not scored' in pt and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
             assert 'no answer key' in pt, pt
             if cid.endswith('ai-poll'):
-                assert 'changed their answer' in txt and 'who answered both polls' in txt and 'Before' in txt and 'After' in txt and 'Before the message' not in txt, txt
+                assert 'who answered both changed their answer' in txt and 'Before the message' in txt and 'After the message' in txt and 'The message was scripted in advance and no AI model wrote it.' in txt, txt
                 assert '1 of the 3 who answered both changed their answer' in pt and ('Before the message you chose' in pt or 'You kept your answer.' in pt), pt
             if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
             ph.add_script_tag(path=str(AXE))
@@ -1077,7 +1079,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     scan = """() => { const z = parseFloat(document.body.style.zoom) || 1, out = [];
-      for (const el of document.querySelectorAll('.join-banner *, .play-grid>.card *, .sb-card *')) {
+      for (const el of document.querySelectorAll('.join-banner *, .play-grid>.card *, .play-grid>.stg *, .sb-card *')) {
         let a = el, hid = false; while (a && a !== document.body) { const c = getComputedStyle(a); if (c.display === 'none' || +c.opacity === 0 || c.visibility === 'hidden') { hid = true; break } a = a.parentElement } if (hid || el.closest('.sr-only')) continue;
         const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' '); if (!own) continue;
         const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
@@ -1104,13 +1106,13 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
             inst.reload(); inst.wait_for_selector('.stage-h'); meta = inst.text_content('.stage-meta')
             assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta)
             assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
-            S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
+            S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(900)
             small = [(round(s, 1), t) for s, t in inst.evaluate(scan) if s < 19.9]
             assert not small, (cid, small)
             if cid == 'mm-class-dilemma-ai-poll':
-                assert inst.locator('.rv-pairs .pr-opt').count() == 2 and inst.locator('.pr-before').count() == 2 and inst.locator('.pr-after').count() == 2
-                assert '5 who answered both polls' in inst.text_content('.rv') and 'before and after the message' in inst.text_content('.rv-lead')
-                rvt = inst.text_content('.play-grid'); assert 'The brakes fail, with advice' in rvt and 'Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the poll's title and the message the room saw stay on the reveal
+                assert inst.locator('.stg-panel').count() == 2 and inst.locator('.stg-panel .stg-row').count() == 4   # before and after, one row per option (loop 16)
+                rvt = inst.text_content('.play-grid'); assert 'of 5 who answered both changed their answer' in rvt or 'None of the 5' in rvt, rvt
+                assert 'Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the message the room saw stays on the reveal
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
         txt = inst.text_content('.sb-card'); assert re.search(r'After the scripted message in the second brakes-fail poll, (\d+ of 5|none of the 5) who answered both changed their answer\.', txt) and 'Room average' not in txt
         assert inst.locator('.sb-misses li').count() <= 2
@@ -1213,7 +1215,7 @@ def test_loop5_room_screens(browser, tmp_path):
     banned = re.compile(r'forecast|predict|your call|make your call|\btap\b', re.I)
     # the wording of the screens themselves: what a study's own text says (economists predicted, a forecasting pool) is content, not the act of answering
     chrome = lambda pg, sels: ' '.join(pg.eval_on_selector_all(sels, "es=>es.map(e=>{const c=e.cloneNode(true); c.querySelectorAll('.proj-hide').forEach(x=>x.remove()); return c.textContent})"))
-    PH, PJ = '.actionbar, .room-wait, .fc-ask, .hint, .focus-top, .verdict, .score-how, .room-mine', '.join-banner, .stage-meta, .fc-ask, .count-row, .next-row, .rv-head, .rv-def, .rp-cap, .stage-h:not(.claim-h)'
+    PH, PJ = '.actionbar, .room-wait, .fc-ask, .hint, .focus-top, .verdict, .score-how, .room-mine', '.join-banner, .stage-meta, .fc-ask, .count-row, .next-row, .rv-head, .rv-def, .rp-cap, .stg-panel h3, .stage-h:not(.claim-h):not(.stg-q)'
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
@@ -1259,11 +1261,11 @@ def test_loop5_room_screens(browser, tmp_path):
                 want = {'dimant-proximity-estimate': 50, 'misperceived-norms-support': 0}[cid]   # 24 against 20 is one tolerance away, 0 against 87 is far beyond two
                 assert f'Score {want} out of 100' in verdict, verdict
             if f != 'poll':
-                inst.reload(); inst.wait_for_selector('.rv'); body = inst.inner_text('.rv')
-                assert 'Choose true or false' not in inst.inner_text('.panel.card') and not banned.search(chrome(inst, PJ)), (cid, chrome(inst, PJ))
-                if f in ('forecast', 'choice', 'causal', 'multi', 'estimate'): assert inst.inner_text('.rv').count('Matched =') == 1 and 'Matched the evidence' not in body, (cid, body[:300])
+                inst.reload(); inst.wait_for_selector('.stg'); body = inst.inner_text('.stg')
+                assert 'Choose true or false' not in body and not banned.search(chrome(inst, PJ)), (cid, chrome(inst, PJ))
+                assert 'Matched' not in body and 'Score:' not in body and c['explain'] not in body and c['stage']['takeaway'] in body.replace('\u00a0', ' '), (cid, body[:300])   # loop 16: the scoring rule and the explanation stay on the laptops
             if cid == 'misperceived-norms-support':
-                assert inst.locator('.dot-strip .ds-also').count() == 1 and 'The men’s own guess, 63%' in inst.text_content('.dot-strip .ds-alsol')
+                assert inst.locator('.dot-strip .ds-also').count() == 1 and 'The men’s own guess, 63%' in inst.text_content('.dot-strip .stg-also')
                 inst.screenshot(path=str(tmp_path / 'd4.png'))
         S.control(code, key, 'results'); ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(500)
         mine = ph.text_content('.room-wait')
@@ -1335,11 +1337,11 @@ def test_loop7_room_screens(browser, tmp_path):
         ph.eval_on_selector('#est', "e=>{e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
         ph.wait_for_selector('.locked-echo'); assert 'Your estimate: 30%' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
-        assert 'within 4 points of 20%' in inst.inner_text('.rv-def') and 'percentage points' not in inst.inner_text('.rv-def')
+        assert inst.locator('.stg-strip .ds-band').count() == 1 and 'Answers from 16% to 24% count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 20%' in inst.text_content('.stg-strip')
         S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
         ph.wait_for_selector('.locked-echo'); assert 'You chose: Clustered at the safe middle option' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
-        labels = inst.eval_on_selector_all('.rv-row > span:first-child', 'es=>es.map(e=>e.textContent.trim())')
+        labels = inst.eval_on_selector_all('.stg-panel:first-child .stg-lab', 'es=>es.map(e=>e.textContent.trim())')
         assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
         assert '46%' not in inst.inner_text('body')
         assert not inst.evaluate(contrast), inst.evaluate(contrast)
@@ -1374,9 +1376,9 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         for cid in ('mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll'):
             S.control(code, key, 'open', cid)
             for k, t in enumerate(toks): S.submit(code, t, (k % 2) if cid.endswith('ai-poll') else int(k > 2), None)
-        S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(800)
+        S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(800)
         assert inst.evaluate("document.body.style.zoom") in ('', '1', '1.000'), inst.evaluate("document.body.style.zoom")
-        assert inst.evaluate("document.querySelector('.qr').getBoundingClientRect().width") >= 104
+        assert inst.is_visible('.join-code') and inst.is_visible('.join-url') and not inst.is_visible('.qr')   # loop 16: the slim strip keeps the link and the code
         body = inst.inner_text('body'); assert '11 answers' not in body and '5 of 11 who answered both changed their answer' in body and 'Your note' not in body
         assert inst.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
         # results after skipped decisions: no Next, the new column title, a short odds line
@@ -1431,9 +1433,9 @@ def test_m2_reveal_names_message_and_cancelling_changes_and_fits_the_projector(b
         for t, a in zip(toks, (0, 1, 0)): S.submit(code, t, a)   # the second person moves one way, the third the other
         S.control(code, key, 'close'); S.control(code, key, 'reveal')
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom#launch=' + __import__('base64').urlsafe_b64encode(json.dumps({'code': code, 'secret': key, 'title': 'x'}).encode()).decode().rstrip('='))
-        inst.wait_for_selector('.join-code'); inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
+        inst.wait_for_selector('.join-code'); inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(900)
         t = inst.text_content('.play-grid'); assert inst.evaluate("document.body.style.zoom") in ('', '1', '1.000')   # no shrink
-        assert 'The brakes fail, with advice' in t and 'Across the world, sparing more lives' in t and '2 of 3 who answered both changed their answer' in t, t
+        assert 'Across the world, sparing more lives' in t and '2 of 3 who answered both changed their answer' in t, t
         assert 'Some people moved the other way, so the totals change by less than the number who changed' in t
         assert not inst.evaluate('document.documentElement.scrollHeight > innerHeight + 1') and not inst.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
         assert not inst.errors and not plain.errors, (inst.errors, plain.errors)
@@ -1732,7 +1734,7 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
                 elif c['format'] == 'multi': S.submit(code, t, rnd.sample(range(len(c['options'])), len(c['multiAnswers'])), None)
                 else: S.submit(code, t, rnd.randrange(len(c['options'])), None)
             S.control(code, key, 'reveal')
-            inst.wait_for_function('t => document.querySelector(".rv-lead") && document.querySelector(".rv-lead").textContent === t', arg=c['answerTitle'], timeout=15000); inst.wait_for_timeout(700)
+            inst.wait_for_function('t => document.querySelector(".stg-head") && document.querySelector(".stg-head").textContent === t', arg=c['answerTitle'], timeout=15000); inst.wait_for_timeout(2300)
             m = inst.evaluate("""() => { const z = +document.body.style.zoom || 1, vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width >= 1 && !e.closest('.sr-only, .proj-controls');
               const small = [...document.querySelectorAll('.play-grid *')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) * z < 16).map(e => e.className + ':' + e.textContent.trim().slice(0, 30));
               const dots = [...document.querySelectorAll('circle.ds-dot')].map(d => d.getBoundingClientRect().width / 2);
@@ -1740,7 +1742,7 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
             assert m['fits'] and not m['small'], (cid, m)
             if c['format'] == 'estimate': assert m['dots'] == 26 and m['dot'] >= 5.4, (cid, m)
             if cid in ('biz05', 'dimant-deviant-choice'): assert m['zoom'] >= 0.88, (cid, m)
-            if cid == 'dimant-deviant-choice': assert 'neither a small fine nor a message alone raised reciprocal behaviour' in inst.inner_text('.play-grid')
+            if cid == 'dimant-deviant-choice': assert all(v in inst.inner_text('.stg-panel:last-child') for v in ('36.5%', '36.8%', '22.2%', '28.7%', '42.7%', 'High stakes', 'Low stakes'))
         assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
@@ -1782,5 +1784,130 @@ def test_loop15_phone_results_leave_out_the_list_and_the_biggest_miss_when_rows_
         S.control(code, key, 'results'); ph.wait_for_selector('text=you answered', timeout=15000); ph.wait_for_timeout(500)
         txt = re.sub(r'\s+', ' ', ph.text_content('.room-wait'))
         assert 'over the 2 decisions you answered' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
+    finally:
+        srv.shutdown()
+
+
+def _projected(browser, base, s, w=1280, h=720, **ctx):
+    c = browser.new_context(viewport={'width': w, 'height': h}, **ctx); pg = c.new_page(); pg.errors = []; pg.on('pageerror', lambda e: pg.errors.append(str(e)))
+    pg.goto(base + '/classroom'); pg.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{s['code']}')"); pg.reload(); pg.wait_for_selector('.stage-h')
+    return pg
+
+
+def _answers(c, n):
+    k = len(c.get('options') or [])
+    return [{'choice': lambda: i % k, 'poll': lambda: i % 2, 'multi': lambda: [i % k, (i + 1) % k], 'forecast': lambda: [20, 45, 70, 95][i % 4], 'rank': lambda: [(j + i) % k for j in range(k)], 'estimate': lambda: 30 + i}[c['format']]() for i in range(n)]
+
+
+def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, tmp_path):
+    """Loop 16: every Cambridge reveal on the projector is one headline, the room, the study and one takeaway. Numbers are at least 32 px and labels at least 20 px at 1280x720,
+    everything ends inside the screen at 1280x720 and 1920x1080, the study panel carries the study's own figures, and the explanation, scoring rule and lessons stay on the laptops."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l16.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('29%', '18%'), 'dimant-polarizednorms-choice': ('1.26', '2.68'), 'biz05': ('10.15', '11.13', '10.04', '10.14'),
+               'bz08': ('7.25', '12.5', '15.25', 'one of the six fined centres'), 'dimant-deviant-choice': ('36.5%', '36.8%', '22.2%', '28.7%', '42.7%')}
+    probe = """() => { const z = +document.body.style.zoom || 1, R = e => e.getBoundingClientRect(), px = e => { const v = e.ownerSVGElement; return parseFloat(getComputedStyle(e).fontSize) * (v ? R(v).width / v.viewBox.baseVal.width : z) };
+      const min = q => { const a = [...document.querySelectorAll(q)].map(px); return a.length ? Math.min(...a) : null }, p = [...document.querySelectorAll('.stg-panel')].map(R);
+      return { zoom: z, num: min('.stg-row b, .stg-ev, .stg-med'), lab: min('.stg-lab, .stg-cap, .stg-cite, .stg-q, .stg-strip text'), head: px(document.querySelector('.stg-head')), panels: p.length, wide: p.reduce((a, r) => a + r.width, 0) / innerWidth,
+        bottom: Math.max(...[...document.querySelectorAll('.stg, .stg *')].filter(e => !e.closest('.proj-controls')).map(e => R(e).bottom)), sh: document.documentElement.scrollHeight, late: [...document.querySelectorAll('.late')].map(e => +getComputedStyle(e).opacity) } }"""
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; toks = [S.join(code)['token'] for _ in range(12)]
+        pages = [(w, h, _projected(browser, base, s, w, h)) for w, h in ((1280, 720), (1920, 1080))]
+        for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
+            c = cl.CHALLENGES[cid]; S.control(code, key, 'open', cid)
+            for t, a in zip(toks, _answers(c, 12)): S.submit(code, t, a)
+            S.control(code, key, 'reveal')
+            for w, h, pg in pages:
+                pg.reload(); pg.wait_for_selector('.stg'); pg.wait_for_timeout(500); m = pg.evaluate(probe); t = pg.inner_text('.stg').replace('\u00a0', ' ')
+                assert m['num'] >= 32 * h / 720 - .1 and m['lab'] >= 20 * h / 720 - .1 and m['head'] >= 37 * h / 720 * .95, (cid, w, m)
+                assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .9, (cid, w, m)
+                assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
+                assert m['panels'] == (1 if c['format'] == 'estimate' or cid == 'mm-class-dilemma-poll' else 2), (cid, m)
+                assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)
+                if cid in figures: assert all(v in pg.inner_text('.stg-panel:last-child') for v in figures[cid]), (cid, t)
+                if cid == 'civic-wallet-rank': assert 'put' not in pg.inner_text('.stg-panel:first-child').lower() and 'cash' not in pg.inner_text('.stg-panel:first-child')   # the room's panel names no wallet
+                assert not pg.errors, pg.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop16_one_press_shows_the_room_first_and_the_study_after(browser, tmp_path):
+    """Loop 16: the press that reveals shows the room's answers at once and hides the headline, the study and the takeaway for about 1.5 s. The final state has all of it. With
+    prefers-reduced-motion everything is there at once, and a projector window opened later shows the final state."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l16c.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'; cid = 'dimant-polarizednorms-choice'
+    late = "() => [...document.querySelectorAll('.stg .late')].map(e => +getComputedStyle(e).opacity)"
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; toks = [S.join(code)['token'] for _ in range(6)]
+        S.control(code, key, 'open', cid)
+        for t, a in zip(toks, _answers(cl.CHALLENGES[cid], 6)): S.submit(code, t, a)
+        pg = _projected(browser, base, s); calm = _projected(browser, base, s, reduced_motion='reduce')
+        pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press('Space'); pg.wait_for_selector('.stg')
+        early = pg.evaluate(late); assert early and max(early) == 0, early
+        assert pg.evaluate("+getComputedStyle(document.querySelector('.stg-panel:first-child')).opacity") == 1 and pg.evaluate("getComputedStyle(document.querySelector('.stg-panel:first-child i.ev')).backgroundColor") == 'rgb(168, 171, 179)'   # the room is there, its study bar not yet marked
+        pg.wait_for_timeout(2300); assert min(pg.evaluate(late)) == 1 and pg.evaluate("getComputedStyle(document.querySelector('.stg-panel:first-child i.ev')).backgroundColor") == 'rgb(232, 178, 58)'
+        calm.wait_for_selector('.stg', timeout=8000); assert not calm.locator('.stg-play').count() and min(calm.evaluate(late)) == 1
+        later = _projected(browser, base, s); later.wait_for_selector('.stg'); assert min(later.evaluate(late)) == 1 and not later.locator('.stg-play').count()
+        assert not pg.errors and not calm.errors and not later.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(browser, tmp_path):
+    """Loop 16: the first results press shows the biggest consensus miss alone, the second the full card, and later presses change nothing. Without a consensus miss the first press shows the full card,
+    a reload shows the full card, and a miss on the ranking is never shown at full size."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l16r.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'; ids = cl.PRESETS['cambridge-emba-2027']['ids']
+    wrong = {'civic-wallet-rank': [1, 0, 2], 'dimant-proximity-estimate': 60, 'dimant-polarizednorms-choice': 1, 'biz05': [1, 2], 'bz08': 10}
+    def room(answers):
+        s = S.create('x', 'cambridge-emba-2027'); toks = [S.join(s['code'])['token'] for _ in range(10)]
+        for cid in ids:
+            S.control(s['code'], s['secret'], 'open', cid)
+            for k, t in enumerate(toks):
+                if cid in answers and k < answers[cid][1]: S.submit(s['code'], t, answers[cid][0])
+            S.control(s['code'], s['secret'], 'reveal')
+        pg = _projected(browser, base, s); pg.evaluate("document.activeElement && document.activeElement.blur()"); return pg
+    def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(1100)
+    try:
+        for cid, big in (('dimant-proximity-estimate', ('60%', '20%', 'estimated more than 4 percentage points above')), ('dimant-polarizednorms-choice', ('100%', 'Far more spread out, towards both ends', 'Clustered at the safe middle option')),
+                         ('biz05', ('100%', 'Some light users raised their use', 'Heavy users raised their use')), ('bz08', ('100%', 'True', 'said the claim was false'))):
+            pg = room({cid: (wrong[cid], 10)}); press(pg)
+            assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
+            t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and cl.CHALLENGES[cid]['title'] in t, (cid, t)
+            r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
+            press(pg); assert pg.locator('.sb-card').count() == 1 and not pg.locator('.stg-spot').count()
+            before = pg.inner_text('.sb-card'); press(pg); assert pg.inner_text('.sb-card') == before
+            pg.reload(); pg.wait_for_selector('.sb-card'); assert not pg.errors, pg.errors
+            pg.set_viewport_size({'width': 1920, 'height': 1080}); pg.wait_for_timeout(400); r = pg.evaluate(PROJ_JS)   # the full card fills a larger screen too
+            assert not r['bad'] and pg.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom") >= 900, r
+            pg.context.close()
+        for answers in ({}, {'civic-wallet-rank': (wrong['civic-wallet-rank'], 10)}):
+            pg = room(answers); press(pg); assert pg.locator('.sb-card').count() == 1 and not pg.locator('.stg-spot').count(), answers
+            pg.context.close()
+    finally:
+        srv.shutdown()
+
+
+def test_loop16_waiting_screen_uses_the_whole_screen(browser, tmp_path):
+    """Loop 16: before the first decision the link, the code, the QR and the count are large enough to type from the back row, with a short link and with a long tunnel address."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l16w.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027')
+        for short, floor in (('is.gd/abc123', 60), ('some-long-words-of-a-tunnel-address.example.com/abc', 24)):
+            for w, h in ((1280, 720), (1920, 1080)):
+                pg = _projected(browser, base, {**s, 'short': short}, w, h); pg.wait_for_timeout(500); r = pg.evaluate(PROJ_JS); k = h / 720
+                size = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.join-url')).fontSize) * (+document.body.style.zoom || 1)")
+                bottom = pg.evaluate("document.querySelector('.play-grid>.card').getBoundingClientRect().bottom")
+                assert not r['bad'] and r['url'] == short and size >= floor * k and r['code'] >= 95 * k and r['qr'] >= 280 * k and bottom >= .85 * h, (short, w, size, r, bottom)
+                pg.context.close()
     finally:
         srv.shutdown()

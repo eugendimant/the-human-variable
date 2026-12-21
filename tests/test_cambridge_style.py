@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 B = json.loads((ROOT / 'src/bank.json').read_text())
 P = next(p for p in B['presets'] if p['id'] == 'cambridge-emba-2027')
 C = {c['id']: c for c in B['challenges']}
-FIELDS = ('title', 'scene', 'question', 'answerTitle', 'explain', 'implication', 'boundary', 'follow', 'study', 'chart', 'forecast')
+FIELDS = ('title', 'scene', 'question', 'answerTitle', 'explain', 'implication', 'boundary', 'follow', 'study', 'chart', 'forecast', 'stage')
 SKIP = {'id', 'value', 'answer', 'options', 'tolerance', 'unit', 'source', 'sources'}
 BAD = re.compile(r';|\u2014|\u2013|\b(behavior\w*|centers?|centered|neighbor\w*|programs?|organiz\w*|toward|pickups?|polariz\w*)\b', re.I)
 
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 101 ' in t and (ROOT / 'VERSION').read_text().strip() == '101'
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 102 ' in t and (ROOT / 'VERSION').read_text().strip() == '102'
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
@@ -255,3 +255,17 @@ def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_na
     js, cjs = (ROOT / 'src/app.js').read_text(encoding='utf-8'), (ROOT / 'src/classroom.js').read_text(encoding='utf-8')
     assert 'maxlength="24"' not in js and 'Top three: most decisions answered, then average' in cjs and 'average score per answered decision' not in cjs
     assert 'Moral Machine polls</span>' in cjs
+
+
+def test_loop16_the_projector_stage_uses_only_what_the_decision_already_says():
+    """Every number on a study panel is already in the decision's chart or explanation, and every takeaway word is in its implication (joining words aside)."""
+    loose = {'and', 'a', 'then', 'the'}
+    for cid in P['ids']:
+        c = C[cid]; st = c['stage']; words = lambda t: set(re.findall(r'[a-z’]+', t.lower()))
+        assert words(st['takeaway']) <= words(c['implication']) | loose, (cid, words(st['takeaway']) - words(c['implication']))
+        assert st['takeaway'].endswith('.') and st['takeaway'].count('.') == 1
+        for g in st.get('groups', []):
+            for label, v in g['rows']: assert v in (c.get('chart') or {}).get('values', []) or f'{v}%' in c['explain'], (cid, label, v)
+        if 'note' in st: assert st['note'] in c['explain']
+    from server import classroom as cl
+    assert all('stage' not in cl.public_challenge(cl.CHALLENGES[cid]) for cid in P['ids'])   # it carries the answer, so it stays off the wire until the reveal
