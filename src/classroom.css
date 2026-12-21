@@ -287,3 +287,4 @@ body.projector:has(.cmp-head) .proj-left{gap:4px}body.projector:has(.cmp-head) .
 ol.present-opts,ol.present-opts li,ol.present-opts li::marker{font-variant-numeric:tabular-nums}
 
 ol.present-opts.nonum{list-style:none;padding-left:0}   /* options shuffled per player are named by their words on the projector (loop 12) */
+.sb-shift-k{display:inline;margin:0 .35em 0 0}   /* the Moral Machine sentence leads with its own label, so it is not read under the "evidence did not" heading (loop 15) */
