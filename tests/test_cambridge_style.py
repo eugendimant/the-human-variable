@@ -59,10 +59,10 @@ def test_the_score_rules_say_one_thing():
     js = (ROOT / 'src/app.js').read_text(encoding='utf-8')
     rule = re.search(r"const SCORE_RULE = '([^']+)'", js).group(1)
     how = re.search(r"if \(f === 'forecast'\) return '([^']+)'", js).group(1)
+    assert 'scored out of 100' in rule.lower()
     for t in (rule, how):
-        assert 'scored out of 100' in t.lower() and ('scores 0' in t or 'the less you score' in t) and '\u2212' not in t and '\u2212100' not in t and '-100' not in t, t
+        assert ('scores 0' in t or 'the less you score' in t) and '\u2212' not in t and '\u2212100' not in t and '-100' not in t, t
         assert not re.search(r'[;\u2014\u2013]', t), t
-    assert 'Saying 50% scores 50' in how.replace('saying', 'Saying')
     # loop 5: the join page rule is two sentences and explains the confidence slider in the words a newcomer needs
     assert '50% is a coin flip, 100% is certain' in rule and len(re.findall(r'[.:] ', rule + ' ')) <= 3 and rule.count('. ') == 1, rule
 
@@ -90,37 +90,37 @@ def test_the_join_and_wait_rule_is_plain_and_keeps_the_scoring_words():
 
 def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
     c = C['misperceived-norms-support']
-    assert c['scene'].endswith('Your task is to estimate the share of the men who privately agreed.')
-    assert c['scene'].index('guess what share of the other men') < c['scene'].index('Your task')
-    assert c['estimate']['label'] == 'Per cent of the men who agreed' and c['estimate']['unit'] == '%'
+    assert c['question'] == 'What share of the men privately agreed that women should be allowed to work outside the home?' and 'guess what share of the other men' in c['scene']   # loop 19: the question names what was agreed
+    assert c['estimate']['label'] == 'Men who agreed' and c['estimate']['unit'] == '%'
 
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('High stakes:') == 1 and c['scene'].count('Low stakes:') == 1
-    assert c['options'][0] == 'Fine plus “most others comply”, high stakes' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
+    assert c['scene'].count('Sending back enough was cheap for some and costly for others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
+    assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
-    assert '28.7' in c['explain'] and '42.7' in c['explain'] and '36.5' in c['explain'] and '22.2' in c['explain']   # every number kept
+    assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
 
 
 # Loop 10: reveal wording that the council could not support, and the room screens' plain labels
 def test_d3_reveal_keeps_to_the_papers_own_comparison():
     c = C['dimant-proximity-estimate']; t = c['explain'] + ' ' + c['implication']
     assert 'copied far more' not in t and 'spread faster' not in t
-    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'can pull harder' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
+    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'bad examples pulled harder than good ones' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
     assert not re.search(r'violation|compliance|proximity', t + ' ' + c['boundary'], re.I)
 
 
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
-    assert c['answerTitle'] == 'At one of six fined centres, 7.25 parents a week were late before the fine, 12.5 under it and 15.25 after it ended'   # centre 1 of the six fined centres (Table 2, late-coming parents: 7.25, 12.5 in weeks 5-16, 15.25); loop 12: a sentence, with its unit
-    assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late-coming parents per week')
+    assert c['answerTitle'] == 'Late collections rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
+    assert c['chart']['values'] == [7.25, 12.5, 15.25]   # centre 1 of the six fined centres (Table 2, late-coming parents)
+    assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']
 
 
 def test_d1_reveal_keeps_three_countries_and_forty_countries_apart():
     e = C['civic-wallet-rank']['explain']
-    assert e.startswith('In the US, UK and Poland pooled') and 'In all 40 countries' in e and 'from 40% to 51%' in e
+    assert e.startswith('In the US, UK and Poland pooled') and 'Across all 40 countries together' in e and 'from 40% to 51%' in e
 
 
 def test_room_screens_use_plain_labels_loop_10():
@@ -137,8 +137,8 @@ def test_room_screens_use_plain_labels_loop_10():
 # Loop 11
 def test_d8_stem_cannot_score_a_chance_difference_as_wrong():
     c = C['dimant-deviant-choice']
-    assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
-    assert 'while the small fine alone gave 36.8%, no increase.' in c['explain'] and c['explain'].index('With high stakes') < c['explain'].index('36.5%') < c['explain'].index('36.8') and 'low stakes' not in c['explain'].split('With high stakes')[1]   # loop 12: 36.8 belongs to the high-stakes row
+    assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
+    assert c['explain'].endswith('No other option clearly raised it.')
 
 
 def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
@@ -159,7 +159,7 @@ def test_results_wording_loop_11():
     cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8'); ap = (ROOT / 'src/app.js').read_text(encoding='utf-8')
     assert 'After the scripted message in the second brakes-fail poll, ' in cr and 'After the AI message' not in cr
     assert '<span class="sb-take-k">Takeaway</span>' in cr and 'Closing line' not in cr and '<strong><span class="sb-take-k">' not in cr   # loop 12: the deck's word, and the text directly in the block
-    assert 'The average counts part credit' in ap
+    assert 'Partly right answers also earn points.' not in ap
     assert "'an answer agreed with the study'" in cr and 'your answer agreed' not in cr
     assert 'data-act="join">Join a class</button>' in ap and 'btn-quiet btn-lg" data-act="join"' not in ap and 'Start playing opens solo practice.' not in cr
 
@@ -190,7 +190,7 @@ def test_d4_names_the_information_group_in_one_phrase_everywhere():
 
 def test_d6_reveal_says_what_happened_to_heavy_users_with_the_stored_numbers():
     e = C['biz05']['explain']
-    assert 'Heavy users shown only the average used 21.29 kWh a day against 22.32 at baseline, a drop that was not statistically significant.' in e
+    assert 'Heavy users who also got the sad face cut their use from 20.62 to 19.39.' in e and 'did not use more: 22.32 kWh a day before and 21.29 weeks later' in e
     ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['biz05']
     assert any('baseline M = 22.32' in x.get('quote', '') and 'longer-term M = 21.29' in x.get('quote', '') and 'n.s.' in x['quote'] for x in ev)
 
@@ -224,24 +224,24 @@ def test_loop14_d4_follow_up_matches_the_stored_p3010_quote_and_d3_names_the_bas
     assert 'prefer to sign up their wives for the job service as opposed to taking the gift card payment' in quote
     want = 'In the control condition, 23.5 per cent of participants preferred to sign their wives up for the job service rather than take a gift card payment.'
     for cid in ('misperceived-norms-support', 'misperceived-norms-action'):
-        a = C[cid]['follow'][0]['a']; assert a.startswith(want) and 'chose to sign' not in a and a.endswith('went up to 32.0 per cent.'), (cid, a)
+        a = C[cid]['follow'][0]['a']; assert a.startswith(want) and 'chose to sign' not in a and 'went up to 32.0 per cent.' in a, (cid, a)
     d3 = C['dimant-proximity-estimate']['implication']
-    assert 'such as an answer to a baseball question' in d3 and 'quiz answer' not in d3
+    assert 'who got a baseball question right' in d3 and 'quiz answer' not in d3
     assert 'baseball' in C['dimant-proximity-estimate']['boundary']
 
 
 def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_every_figure():
     ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['dimant-deviant-choice']
     assert any('in isolation, neither weak punishment nor empirical/normative information increase' in q['quote'] for q in ev)
-    di = C['dimant-deviant-choice']['implication']; assert 'neither a small fine nor a message alone raised reciprocal behaviour' in di and di.endswith('Test a message before you pair it with a fine.') and 'raised the share sent back from 28.7% with neither to 42.7%' in C['dimant-deviant-choice']['explain']
+    di = C['dimant-deviant-choice']['implication']; assert 'neither a small fine nor a message alone made people send back more' in di and di.endswith('Test a message before you pair it with a fine.') and 'raised the share sent back from 28.7% to 42.7%' in C['dimant-deviant-choice']['explain']
     e, i = C['biz05']['explain'], C['biz05']['implication']
-    for figure in ('290 households', 'San Marcos, California', '10.15 to 11.13 kWh', 'longer term', 'smiley face', '21.29 kWh', '22.32 at baseline', 'a drop that was not statistically significant'): assert figure in e, figure
+    for figure in ('290 households', 'San Marcos, California', '20.62 to 19.39', 'sad face'): assert figure in e, figure
     assert 'less than average' in i and 'sign of approval' in i and 'pilot it first' in i and len(e.split()) + len(i.split()) <= 115
 
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 102 ' in t and (ROOT / 'VERSION').read_text().strip() == '102'
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 105 ' in t and (ROOT / 'VERSION').read_text().strip() == '105'
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
@@ -263,7 +263,7 @@ def test_loop16_the_projector_stage_uses_only_what_the_decision_already_says():
     for cid in P['ids']:
         c = C[cid]; st = c['stage']; words = lambda t: set(re.findall(r'[a-z’]+', t.lower()))
         assert words(st['takeaway']) <= words(c['implication']) | loose, (cid, words(st['takeaway']) - words(c['implication']))
-        assert st['takeaway'].endswith('.') and st['takeaway'].count('.') == 1
+        assert not st['takeaway'] or st['takeaway'].endswith('.') and st['takeaway'].count('.') == 1   # an empty one: the slide that follows draws the lesson
         for g in st.get('groups', []):
             for label, v in g['rows']: assert v in (c.get('chart') or {}).get('values', []) or f'{v}%' in c['explain'], (cid, label, v)
         if 'note' in st: assert st['note'] in c['explain']

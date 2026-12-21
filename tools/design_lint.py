@@ -63,7 +63,7 @@ def live(errors):
                     for i, (cid_, tk) in enumerate(toks): post(f'/api/rooms/{code}/responses', {'token': tk, 'answer': e['target'] if i % 3 else e['min'] + round(random.random() * (e['max'] - e['min']) / stp) * stp, 'confidence': 60}, cid_)
                 inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-open-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
                 inst.click('text=Reveal to the room'); inst.wait_for_selector('.rv'); grab(inst, f'console-revealed-{f}', 1440)
-                inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-revealed-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
+                inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-revealed-{f}', 1440); inst.keyboard.press('Escape')   # a reveal shows no joining strip, so Escape is the way out
             inst.locator('[data-act=projector]:visible').first.click(); inst.set_viewport_size({'width': 1280, 'height': 720}); secret = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
             for cid in cl.PRESETS['cambridge-emba-2027']['ids']:   # the reveal as a stage (loop 16), every decision of the class sequence
                 app.STORE.control(code, secret, 'open', cid); app.STORE.control(code, secret, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); grab(inst, f'projector-stage-{cid}', 1280)

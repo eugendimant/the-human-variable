@@ -84,9 +84,9 @@ function rankList(c) {
 }
 function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
-  if (s.phase === 'results' && s.scoreboard) return (spotOn && document.body.classList.contains('projector') && spotlight(s.scoreboard)) || results(s.scoreboard);
+  if (s.phase === 'results' && s.scoreboard) return (document.body.classList.contains('projector') && ((spotOn === 1 && spotlight(s.scoreboard)) || (spotOn && finale(s.scoreboard)))) || results(s.scoreboard);
   const sq = seq();
-  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Open the link on your laptop. If a page asks for a code, type the code above and press Join a class. The first decision opens here.</p><div class="count-row joined-n"><b class="num" id="joined-count">${state.participants || 0}</b><span>${state.participants === 1 ? 'person has' : 'people have'} joined</span></div><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
+  if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">Open the link on your laptop.</h2><p class="scene proj-hide">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">If a page asks for a code, type the code above.</p><div class="count-row joined-n"><b class="num" id="joined-count">${state.participants || 0}</b><span>${state.participants === 1 ? 'person has' : 'people have'} joined</span></div><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
   const nextInCase = c.case && c.case.step < c.case.of ? LIVE.find(x => x.case && x.case.id === c.case.id && x.case.step === c.case.step + 1) : null;
   const projRv = s.phase === 'revealed' && !!s.aggregate && !!c.answerTitle && document.body.classList.contains('projector');
@@ -95,9 +95,9 @@ function stage() {
     : s.phase === 'closed' ? (holds && sq.next ? `${nextButton()}<button class="btn btn-quiet" data-act="reveal">Reveal to the room</button>` : `<button class="btn btn-solid" data-act="reveal">Reveal to the room</button>${sq && sq.next ? nextButton(true) : ''}`)
       : `${sq ? nextButton() : nextInCase ? `<button class="btn btn-solid" data-open="${nextInCase.id}">Open case step ${nextInCase.case.step}</button>` : ''}<button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button>`;
   if (projRv && c.stage) return revealStage(c, s.aggregate, controls);   // the class projector's own reveal: a headline, the room, the study and one takeaway (loop 16)
-  return `<div class="panel card">
-    ${s.phase === 'revealed' && !(c.compare && c.message) ? '' : `<p class="kicker stage-kick">${esc(c.title)}</p>`}<p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}${c.format === 'forecast' ? `<h2 class="q stage-h claim-h" tabindex="-1">“${esc(c.forecast.claim)}”</h2>${s.phase === 'open' || s.phase === 'closed' ? '<p class="fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>' : ''}` : `<h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2>`}<p class="stage-meta"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `${posOf(s.challenge)}. ` : ''}${c.format === 'poll' ? 'Not scored. ' : ''}<span class="proj-hide">${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</span></p>
-    ${c.format === 'multi' && s.phase !== 'revealed' ? '<p class="kicker">Choose two.</p>' : ''}
+  return `<div class="panel card"${c.stage && ['rank', 'poll'].includes(c.format) ? ' data-told="1"' : ''}>
+    ${s.phase === 'revealed' && !(c.compare && c.message) ? '' : `<p class="kicker stage-kick">${sq && sq.cur >= 0 ? `<span class="proj-pos">${posOf(s.challenge)}${c.format === 'poll' ? ', not scored' : ''}</span>` : ''}${c.format === 'forecast' ? `<span class="proj-hide">${esc(c.title)}</span><span class="proj-pos">True or false?</span>` : esc(c.title)}</p>`}<p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}${c.format === 'forecast' ? `<h2 class="q stage-h claim-h" tabindex="-1">“${esc(c.forecast.claim)}”</h2>${s.phase === 'open' || s.phase === 'closed' ? '<p class="fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>' : ''}` : `<h2 class="q stage-h" tabindex="-1">${esc(c.question)}</h2>`}<p class="stage-meta m-${s.phase}"><strong>${{ open: 'Answers are open.', closed: 'Answers are stopped.', revealed: 'Revealed.', lobby: 'Waiting screen.', results: 'Results.' }[s.phase]}</strong> ${sq && sq.cur >= 0 ? `${posOf(s.challenge)}. ` : ''}${c.format === 'poll' ? 'Not scored. ' : ''}<span class="proj-hide">${FORMAT_NAME[c.format]}, ${esc(c.track)}${c.case ? `, case step ${c.case.step} of ${c.case.of}` : ''}.</span></p>
+    ${c.format === 'multi' && s.phase !== 'revealed' ? '<p class="kicker fc-ask">Choose two.</p>' : ''}
     ${c.format === 'allocate' && s.phase !== 'revealed' ? `<p class="kicker">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
     ${c.format === 'causal' && c.dag ? `<p class="kicker proj-factors">Factors in play: ${c.dag.nodes.map(n => n.mask && s.phase !== 'revealed' ? '?' : esc(n.label)).join(', ')}</p>` : ''}
     ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist${c.permuted ? ' nonum' : ''}">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
@@ -112,7 +112,7 @@ function stage() {
 // ---- The projected reveal as a stage (loop 16): the laptops carry the explanation, the scoring rule and the lessons, the screen carries one answer.
 // On the press that reveals, the room's answers come first and the study's result about 1.5 s later. A reload, a window opened later and
 // prefers-reduced-motion show the final state at once: only a window that itself saw the answers turn into the reveal plays the delay.
-const STUDY_DELAY = 1500; let revealAt = 0, spotOn = false;
+const STUDY_DELAY = 1500; let revealAt = 0, spotOn = 0;   // the projected results after a press: 1 the biggest miss, 2 the closing screen; 0 after a reload, the full card
 function noteReveal(prev, next) {
   if (next.phase !== 'revealed') { revealAt = 0; return }
   if (prev && prev.challenge === next.challenge && (prev.phase === 'open' || prev.phase === 'closed') && !matchMedia('(prefers-reduced-motion: reduce)').matches) revealAt = performance.now();
@@ -126,7 +126,7 @@ const stagePanel = (title, side, body, late) => `<section class="stg-panel${late
 function studyPanel(c) {
   const st = c.stage, ch = c.chart, unit = st.unit ?? (ch && ch.unit) ?? '', hi = st.highlight || [0, ch ? ch.highlight : -1];
   const groups = st.groups || (ch ? [{ rows: ch.labels.map((l, i) => [l, ch.values[i]]) }] : []); if (!groups.length) return '';
-  const max = unit === '%' && !st.groups ? 100 : Math.max(...groups.flatMap(g => g.rows.map(r => r[1]))) * 1.02;
+  const max = unit === '%' ? 100 : Math.max(...groups.flatMap(g => g.rows.map(r => r[1]))) * 1.02;
   return stagePanel('The study', '', groups.map((g, k) => `${g.label ? `<h4>${esc(g.label)}</h4>` : ''}${stageRows(g.rows.map(([label, v], i) => ({ label, v, show: v + unit, ev: hi[0] === k && hi[1] === i })), max)}`).join('') + `<p class="stg-cap">${esc(st.caption || (ch && ch.note) || '')}</p>`, true);
 }
 function stageStrip(c, a) {   // every answer as a dot on the study's own axis, full width: the study's figure, the band that counts as a match and, where it exists, the men's own guess
@@ -134,13 +134,13 @@ function stageStrip(c, a) {   // every answer as a dot on the study's own axis, 
   const pts = a.points || [], mx = Math.max(1, ...pts.map(p => p[1])), r = Math.min(11, (base - top) / (2 * mx)), b0 = sx(e.target - e.tolerance), b1 = sx(e.target + e.tolerance), ex = sx(e.target);
   const end = (x, w) => x > R - w ? 'end' : x < L + w ? 'start' : 'middle', med = a.median, mdx = med == null ? 0 : sx(med), al = e.also, ax = al ? sx(al.value) : 0, left = al && al.value < e.target;
   const dots = pts.flatMap(([v, n]) => Array.from({ length: n }, (_, k) => `<circle cx="${sx(v)}" cy="${base - r - 2 * r * k}" r="${Math.max(1.5, r - .8)}" class="ds-dot"/>`)).join('');
-  return `<section class="stg-panel stg-wide"><h3><span>This room</span><small>${a.n} ${a.n === 1 ? 'answer' : 'answers'}</small></h3><svg class="stg-strip dot-strip" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`The room’s answers, ${a.n} in all${med == null ? '' : `, median ${m(med)}`}. The study found ${m(e.target)}. Answers from ${m(Math.max(lo, e.target - e.tolerance))} to ${m(Math.min(hi, e.target + e.tolerance))} count as a match${al ? `. ${al.label}` : ''}`)}"><g class="late"><rect x="${b0}" y="${top - 18}" width="${b1 - b0}" height="${base - top + 18}" class="ds-band"/></g>${dots}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><text x="${L}" y="${base + 30}" class="ds-tick">${esc(m(lo))}</text><text x="${R}" y="${base + 30}" text-anchor="end" class="ds-tick">${esc(m(hi))}</text>${med == null ? '' : `<line x1="${mdx}" y1="${base}" x2="${mdx}" y2="${base + 16}" class="ds-med"/><text x="${mdx}" y="${base + 52}" text-anchor="${end(mdx, 200)}" class="stg-med">Room median ${esc(m(med))}</text>`}<g class="late"><line x1="${ex}" y1="${top - 34}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="44" text-anchor="${end(ex, 140)}" class="stg-ev">Study ${esc(m(e.target))}</text>${al ? `<line x1="${ax}" y1="${top - 18}" x2="${ax}" y2="${base}" class="ds-also"/><text x="${ax + (left ? -12 : 12)}" y="${top}" text-anchor="${left ? 'end' : 'start'}" class="stg-also">${esc(al.label)}</text>` : ''}</g></svg></section>`;
+  return `<section class="stg-panel stg-wide"><h3><span>This room</span><small>${a.n} ${a.n === 1 ? 'answer' : 'answers'}<span class="late">. The shaded band counts as a match.</span></small></h3><svg class="stg-strip dot-strip" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`The room’s answers, ${a.n} in all${med == null ? '' : `, median ${m(med)}`}. The study found ${m(e.target)}. Answers from ${m(Math.max(lo, e.target - e.tolerance))} to ${m(Math.min(hi, e.target + e.tolerance))} count as a match${al ? `. ${al.label}` : ''}`)}"><g class="late"><rect x="${b0}" y="${top - 18}" width="${b1 - b0}" height="${base - top + 18}" class="ds-band"/></g>${dots}<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" class="ds-axis"/><text x="${L}" y="${base + 30}" class="ds-tick">${esc(m(lo))}</text><text x="${R}" y="${base + 30}" text-anchor="end" class="ds-tick">${esc(m(hi))}</text>${med == null ? '' : `<line x1="${mdx}" y1="${base}" x2="${mdx}" y2="${base + 16}" class="ds-med"/><text x="${mdx}" y="${base + 52}" text-anchor="${end(mdx, 200)}" class="stg-med">Room median ${esc(m(med))}</text>`}<g class="late"><line x1="${ex}" y1="${top - 34}" x2="${ex}" y2="${base}" class="ds-ev"/><text x="${ex}" y="44" text-anchor="${end(ex, 140)}" class="stg-ev">Study ${esc(m(e.target))}</text>${al ? `<line x1="${ax}" y1="${top - 18}" x2="${ax}" y2="${base}" class="ds-also"/><text x="${ax + (left ? -12 : 12)}" y="${top}" text-anchor="${left ? 'end' : 'start'}" class="stg-also">${esc(al.label)}</text>` : ''}</g></svg></section>`;
 }
 function revealStage(c, a, controls) {
   const f = c.format, st = c.stage, cmp = f === 'poll' ? a.compare : null, count = `${a.n} ${a.n === 1 ? 'answer' : 'answers'}`, rows = (cnt, right = [], tag = '') => order(c).map(x => ({ label: x.t, v: cnt[x.i], ev: right.includes(x.i), tag: right.includes(x.i) ? tag : '' }));
   let head = c.answerTitle, sub = '', body = '', lateHead = true, note = st.note || '';
   if (f === 'estimate') body = stageStrip(c, a);
-  else if (cmp && cmp.both) { const h = cmpWords(cmp); head = h.big; sub = h.dir; if (cancels(cmp)) sub += ' ' + CANCEL_NOTE;
+  else if (cmp && cmp.both) { const h = cmpWords(cmp); head = h.big; sub = h.dir; if (cancels(cmp) && !(cmp.towards > 0 && cmp.towards < cmp.moved)) sub += ' ' + CANCEL_NOTE;
     body = stagePanel('Before the message', '', stageRows(rows(cmp.bothBefore), cmp.both, true)) + stagePanel('After the message', '', stageRows(rows(cmp.bothAfter).map(r => ({ ...r, ev: true })), cmp.both, true), true) }
   else if (f === 'poll') { if (cmp) head = 'Nobody has answered both polls yet'; lateHead = false; body = stagePanel('This room', count, stageRows(rows(a.counts), Math.max(1, a.n), true)) }
   else {
@@ -148,23 +148,43 @@ function revealStage(c, a, controls) {
     if (f === 'forecast') { const cnt = fn => (a.points || []).filter(([v]) => fn(v)).reduce((x, [, k]) => x + k, 0), t = !!c.forecast.truth, mid = cnt(v => v === 50), R = [{ label: 'Said true', v: cnt(v => v > 50), ev: t }, { label: 'Said false', v: cnt(v => v < 50), ev: !t }]; if (mid) R.push({ label: 'Said 50, unsure', v: mid });
       room = stageRows(R.map(r => ({ ...r, tag: r.ev ? 'the study’s answer' : '' })), Math.max(1, a.n), true) }
     else if (f === 'rank') { const P = a.pairs || [], k = P.length - 1, w = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];   // how close the orders came, never which item the room put first
-      room = stageRows(P.map((v, i) => ({ label: i === k ? `All ${(w[k] || String(k)).toLowerCase()} pairs` : i ? `${w[i] || i} of ${(w[k] || String(k)).toLowerCase()} pairs` : 'None', v, ev: i === k, tag: i === k ? 'the study’s order' : '' })).reverse(), Math.max(1, a.n), true) + '<p class="stg-cap">Pairs in the study’s order, per answer.</p>' }
+      room = stageRows((k === 3 ? [['The opposite order', P[0]], ['Something in between', P[1] + P[2]], ['The study’s order', P[3]]].map(([label, v], i) => ({ label, v, ev: i === 2 })) : P.map((v, i) => ({ label: i === k ? `All ${(w[k] || String(k)).toLowerCase()} pairs` : i ? `${w[i] || i} of ${(w[k] || String(k)).toLowerCase()} pairs` : 'None', v, ev: i === k, tag: i === k ? 'the study’s order' : '' }))).reverse(), Math.max(1, a.n), true) + (k === 3 ? '' : '<p class="stg-cap">Pairs in the study’s order, per answer.</p>') }
     else room = stageRows(rows(a.counts, f === 'multi' ? c.multiAnswers : [c.answer], f === 'multi' ? 'in the study' : 'the study’s answer'), Math.max(1, a.n), true);
     body = stagePanel('This room', count, room) + studyPanel(c);
   }
   const src = BANK.sources[c.sources[0]], q = f === 'forecast' ? `“${esc(c.forecast.claim)}”` : c.message ? `“${esc(c.message)}”` : esc(c.question), left = revealAt ? STUDY_DELAY - (performance.now() - revealAt) : -9999, play = left > -500, late = lateHead ? ' late' : '';
-  return `<div class="stg${play ? ' stg-play' : ''}${cmp ? ' stg-m2' : ''}"${play ? ` style="--late:${Math.round(left)}ms"` : ''}><h2 class="stage-h stg-q" tabindex="-1">${q}</h2><p class="stg-head${late}"${headSize(head)}>${esc(head)}</p>${sub ? `<p class="stg-sub${late}">${esc(sub.trim())}</p>` : ''}<div class="stg-panels">${body}</div><p class="stg-take late"><span class="sb-take-k">Takeaway</span> ${esc(st.takeaway)}</p><p class="stg-cite late">${note ? esc(note) + ' ' : ''}${esc(src.authors)} (${src.year}), ${esc(src.venue)}.</p><div class="next-row proj-controls">${controls}</div></div>`;
+  return `<div class="stg${play ? ' stg-play' : ''}${cmp ? ' stg-m2' : ''}"${play ? ` style="--late:${Math.round(left)}ms"` : ''}><h2 class="stage-h stg-q${f === 'forecast' && !c.forecast.truth ? '' : ' sr-only'}" tabindex="-1">${q}</h2><p class="stg-head${late}"${headSize(head)}>${esc(head)}</p>${sub ? `<p class="stg-sub${late}">${esc(sub.trim())}</p>` : ''}<div class="stg-panels">${body}</div>${st.takeaway ? `<p class="stg-take late"><span class="sb-take-k">Takeaway</span> ${esc(st.takeaway)}</p>` : ''}<p class="stg-cite late">${note ? esc(note) + ' ' : ''}${esc(src.authors)} (${src.year}), ${esc(src.venue)}.</p><div class="next-row proj-controls">${controls}</div></div>`;
 }
 // The first results screen: the decision where the largest share of the room agreed on a wrong answer, alone at full size. The next press shows the full card.
 function spotlight(sb) {
   const D = Object.fromEntries(sb.decisions.map(d => [d.id, d])), d = sb.misses.map(id => D[id]).find(x => x && x.format !== 'rank' && BY[x.id]); if (!d) return '';   // a ranking is left to the full card: the screen never says at full size what the room put first
   const c = BY[d.id], pct = d.miss.pct + '%', who = (/^\d+% of (.+?) (?:chose|said|estimated|put) /.exec(d.miss.parts[0][1]) || [])[1] || 'this room', q = t => '“' + t + '”';
   const big = (t, cap) => `<p class="spot-big${t.length > 8 ? ' words' : ''}">${esc(t)}</p>${cap ? `<p class="spot-cap">${esc(cap)}</p>` : ''}`; let room, study, line = '';
-  if (d.format === 'estimate') { const u = c.estimate.unit ?? '%', m = x => x.map(([b, t]) => b ? `<strong>${esc(t)}</strong>` : esc(t)).join(''); line = m(d.miss.parts); room = big(d.popular.text, 'Room median'); study = big(String(c.estimate.target).replace(/^-/, '\u2212') + u, c.estimate.label) }
+  if (d.format === 'estimate') { const u = c.estimate.unit ?? '%', m = x => x.map(([b, t]) => b ? `<strong>${esc(t)}</strong>` : esc(t)).join(''); room = big(d.popular.text, 'Room median'); study = big(String(c.estimate.target).replace(/^-/, '\u2212') + u, c.estimate.label) }
   else if (d.format === 'forecast') { room = big(pct, `of ${who} said the claim was ${d.popular.text}`); study = big(c.forecast.truth ? 'True' : 'False', 'is what the study found') }
   else { const right = d.format === 'multi' ? c.multiAnswers.map(i => q(c.options[i])).join(' and ') : d.format === 'allocate' ? '' : q(c.options[c.answer]); if (!right) return '';
     room = big(pct, `of ${who} chose ${d.miss.parts.slice(1, d.format === 'multi' ? 4 : 2).map(x => x[1]).join('')}`); study = big(right, '') }
-  return `<div class="stg stg-spot"><h2 class="stg-head stage-h sb-title" tabindex="-1"${headSize('Where most of the room agreed, and the evidence did not')}>Where most of the room agreed, and the evidence did not</h2><p class="spot-q"><strong>${esc(d.title)}${/[.?!]$/.test(d.title) ? '' : '.'}</strong> ${d.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p><div class="stg-panels">${stagePanel('This room', '', room)}${stagePanel('The study', '', study)}</div>${line ? `<p class="spot-line">${line}</p>` : ''}<div class="next-row proj-controls"><button class="btn btn-solid" data-act="results-all">Show all the room’s results</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>`;
+  return `<div class="stg stg-spot"><h2 class="stg-head stage-h sb-title" tabindex="-1"${headSize('What most of this room got wrong')}>What most of this room got wrong</h2><p class="spot-q"><strong>${esc(d.title)}${/[.?!]$/.test(d.title) ? '' : '.'}</strong> ${d.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p><div class="stg-panels">${stagePanel('This room', '', room)}${stagePanel('The study', '', study)}</div>${line ? `<p class="spot-line">${line}</p>` : ''}<div class="next-row proj-controls"><button class="btn btn-solid" data-act="results-all">Show all the room’s results</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>`;
+}
+
+// How often a guess would match, for one decision: every way to answer that counts as a match, over every way to answer
+function chanceOf(c) {
+  const fact = n => n <= 1 ? 1 : n * fact(n - 1), n = (c.options || []).length, f = c.format;
+  if (f === 'forecast') return .5;
+  if (f === 'choice' || f === 'causal') return 1 / n;
+  if (f === 'rank' && !(c.rankTies || []).length) return 1 / fact(n);
+  if (f === 'multi') { const k = c.pick || c.multiAnswers.length; return fact(k) * fact(n - k) / fact(n) }
+  if (f === 'estimate' && c.estimate.tolerance != null) { const e = c.estimate, s = e.step || 1; return (Math.floor((Math.min(e.max, e.target + e.tolerance) - Math.max(e.min, e.target - e.tolerance)) / s) + 1) / (Math.round((e.max - e.min) / s) + 1) }
+  return null;
+}
+// The closing screen of a class session (loop 18): the top three and the share of the room that matched each study, with what a guess would give marked on every bar
+function finale(sb) {
+  if (!seq() || !sb.decisions.length || sb.decisions.some(d => !BY[d.id])) return '';
+  const rows = sb.decisions.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1)), all = sb.top.length > 0 && sb.top.every(p => p.answered === sb.n_decisions), head = 'How close did this room come?', G = rows.map(d => [chanceOf(BY[d.id]), d.n]), ppl = sb.answerers || 0, luck = ppl && G.every(g => g[0] != null) ? G.reduce((x, [g, n]) => x + g * n, 0) / ppl : null;
+  const sum = sb.meanMatched == null ? '' : `<p class="stg-sub">On average, each person matched the study on ${sb.meanMatched.toFixed(1)} of ${sb.n_decisions} decisions.${luck == null ? '' : ` Guessing alone would give ${luck.toFixed(1)}.`}</p>`;
+  const bars = `<ol class="stg-rows fin-rows">${rows.map(d => { return `<li class="stg-row"><span class="stg-lab">${esc(d.title)}</span><span class="stg-track"><i style="width:${d.share || 0}%"></i></span><b class="num">${d.share == null ? 'none' : d.share + '%'}</b></li>` }).join('')}</ol>`;
+  const top = sb.top.length ? `<ol class="fin-top">${sb.top.map((p, i) => `<li><span class="fin-rk num" aria-hidden="true">${i + 1}</span><strong>${esc(p.name || 'Participant ' + p.number)}</strong><b class="num">${p.average == null ? '' : String(p.average).replace(/^-/, '\u2212')}</b>${all ? '' : `<small>${p.answered} of ${sb.n_decisions} answered</small>`}</li>`).join('')}</ol><p class="stg-cap">${all ? 'Average score out of 100' : 'Most decisions answered, then average score out of 100'}</p>` : '<p class="stg-cap">No answers yet.</p>';
+  return `<div class="stg stg-fin"><h2 class="stg-head stage-h sb-title" tabindex="-1"${headSize(head)}>${head}</h2>${sum}<div class="stg-panels">${stagePanel('Top three', '', top)}${stagePanel('Share of the room that matched the study', '', bars)}</div><div class="next-row proj-controls"><button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>`;
 }
 
 // The revealed causal diagram for the projector: the stored layout on a 700-wide canvas, the asked-about link dashed in amber (review 32, m7)
@@ -185,7 +205,7 @@ function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Ma
 function cmpWords(m) {
   const big = m.both === 0 ? 'Nobody has answered both polls yet' : m.both === 1 ? `The one person who answered both ${m.moved ? 'changed' : 'kept'} their answer` : m.moved === 0 ? `None of the ${m.both} who answered both changed their answer` : `${m.moved} of ${m.both} who answered both changed their answer`;
   const t = m.towards, aim = m.target ? `“${String(m.target).split(' and ')[0].replace(/[.\s]+$/, '')}”` : '', pointed = `${aim}, the answer the message points to`;   // the option's first clause keeps the line short enough to stay at full size on the projector
-  const dir = typeof t !== 'number' || !m.moved || !aim ? '' : m.moved === 1 ? `That person moved ${t ? 'to' : 'away from'} ${pointed}.` : t === 0 ? `None of the ${m.moved} who changed moved to ${pointed}.` : t === m.moved ? `All ${m.moved} who changed moved to ${pointed}.` : `${t} of the ${m.moved} who changed moved to ${pointed}.`;
+  const dir = typeof t !== 'number' || !m.moved || !aim ? '' : m.moved === 1 ? `That person moved ${t ? 'to' : 'away from'} ${pointed}.` : t === 0 ? `None of the ${m.moved} who changed moved to ${pointed}.` : t === m.moved ? `All ${m.moved} who changed moved to ${pointed}.` : `${t} moved to ${aim}, where the message points. ${m.moved - t} moved away from it.`;   // a poll with two options: whoever did not move to it moved away from it
   return { big, dir };
 }
 function cmpHead(m) { const { big, dir } = cmpWords(m); return `<p class="cmp-head"><strong>${esc(big)}</strong></p>${dir ? `<p class="cmp-dir">${esc(dir)}</p>` : ''}` }
@@ -260,7 +280,7 @@ function chanceNote(sb) {
 // An estimate matches only inside a band, so its row says how wide the band was
 function rowRule(id) {
   const c = BY[id]; if (!c || c.format !== 'estimate' || c.estimate.tolerance == null) return '';
-  const u = c.estimate.unit ?? '%'; return ` (within ${c.estimate.tolerance}${u === '%' ? ' points' : ' ' + String(u).trim()})`;
+  const u = c.estimate.unit ?? '%'; return ` (within ${c.estimate.tolerance}${u === '%' ? ' points' : String(u).trim() ? ' ' + String(u).trim() : ''})`;
 }
 function results(sb) {
   const D = Object.fromEntries(sb.decisions.map(d => [d.id, d]));
@@ -272,7 +292,7 @@ function results(sb) {
   const list = (ds, key) => `<ol class="sb-misses">${ds.map(d => `<li><span class="sb-dt">${esc(d.title)}</span><p class="sb-line">${line(d[key].parts)}</p></li>`).join('')}</ol>`;
   // a decision where most of the room gave one wrong answer; else the widest gap between the most common answer and the study; else a plain line
   const allMatch = sb.decisions.length > 0 && sb.decisions.every(d => d.share != null && d.share > 0);   // the plain line claims a match only where every decision has answers that matched (loop 12)
-  const lead = misses.length ? `<h3 class="sb-h3">Where most of the room agreed, and the evidence did not</h3>${list(misses, 'miss')}`
+  const lead = misses.length ? `<h3 class="sb-h3">What most of this room got wrong</h3>${list(misses, 'miss')}`
     : gaps.length ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">The widest gap between the room’s most common answer and the study:</p>${list(gaps, 'gap')}`
       : allMatch ? `<h3 class="sb-h3">No majority was wrong together</h3><p class="sb-plain">On every decision, the room’s most common answer matched the study.</p>`
         : '<h3 class="sb-h3">Decision by decision</h3><p class="sb-plain">Each row shows the share of the room that matched the study. A row reads none yet where nobody has answered.</p>';
@@ -317,6 +337,8 @@ function fitProjector() {   // the projected page always fits its screen, at 128
   const sum = qs('.sb-card .sb-sum'), sm = qs('.sb-main'), sl = qs('.sb-list');   // the room's totals and the controls close whichever results column ends higher
   if (sum && sm && sl) { const ctl = sum.nextElementSibling, low = () => Math.max(sm.getBoundingClientRect().bottom, sl.getBoundingClientRect().bottom);
     sl.append(sum, ctl); const inList = low(); sm.append(sum, ctl); if (low() > inList) sl.append(sum, ctl) }
+  const open = qs('.join-slim+.play-grid>.card:not(:has(.rv))');   // an open question grows until it fills its card: the back row reads it from there (loop 18)
+  if (open) { const set = q => { open.style.setProperty('--q', q.toFixed(3)); keepLegible(1); return bottom() <= innerHeight + 1 }; let lo = .8, hi = 1.6; if (set(hi)) return; if (set(lo)) { for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (set(mid)) lo = mid; else hi = mid } set(lo); return } set(1) }
   if (bottom() <= innerHeight + 1) {   // the results card has fixed sizes, so a larger screen enlarges it until it fills the height (loop 16)
     if (!qs('.sb-card')) return;
     let lo = 1, hi = 2; const grow = x => { b.style.zoom = x.toFixed(3); keepLegible(x); const d = document.documentElement; return bottom() <= innerHeight - 4 && d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth + 1 };
@@ -364,8 +386,8 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
   if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } if (on) scrollTo(0, 0); render(); dispatchEvent(new Event('resize')); if (on) qs('.stage-h')?.focus({ preventScroll: true }); return }   // scrolled to the top first and refitted after the render: a console scrolled down to its Projector view button was measured as already fitting (loop 13); re-rendered so the projected reveal places its controls in the evidence column   // the resize event refits a reveal or results screen that was already showing when the view was toggled, in a window that never changes size (loop 13)   // re-rendered: the projected reveal places its controls in the evidence column
-  if (a === 'results-all') { spotOn = false; rerender(); qs('.sb-title')?.focus({ preventScroll: true }); return }   // the second press: the full results card
-  if (a === 'results') { showPicker = false; spotOn = document.body.classList.contains('projector'); await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
+  if (a === 'results-all') { spotOn = 2; rerender(); qs('.sb-title')?.focus({ preventScroll: true }); return }   // the second press: the full results card
+  if (a === 'results') { showPicker = false; spotOn = document.body.classList.contains('projector') ? 1 : 0; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
   if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
   if (a === 'preset-clear') { await control('preset', ''); return }
   if (a === 'picker') { showPicker = true; rerender(); qs('#f-q')?.focus(); return }

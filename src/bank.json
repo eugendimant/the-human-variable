@@ -3024,17 +3024,17 @@
    "track": "Business",
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
-   "title": "Energy use: feedback for light and heavy users",
-   "scene": "Researchers hung a card on household doors showing the neighbourhood’s average electricity use. Households below that average are light users here, and households above it are heavy users. Some households also received a smiley face as a sign of approval.",
+   "title": "Energy use: light and heavy users",
+   "scene": "Cards on household doors showed the neighbourhood’s average electricity use. Some cards also had a face: a smiley face for homes below the average (light users), a sad face for homes above it (heavy users).",
    "question": "Which two results did the study find?",
    "options": [
-    "Some light users raised their use",
-    "The smiley made heavy users use more",
-    "Heavy users raised their use",
+    "Shown just the average, light users used more",
+    "The sad face made heavy users use more than before",
+    "Shown just the average, heavy users used more",
     "A smiley face kept light users at their earlier level"
    ],
-   "answerTitle": "A norm message can backfire",
-   "explain": "Schultz and colleagues gave electricity feedback to 290 households in San Marcos, California. Light users shown only the neighbourhood average raised their daily use from 10.15 to 11.13 kWh over the longer term. With a smiley face added they stayed at baseline. Heavy users shown only the average used 21.29 kWh a day against 22.32 at baseline, a drop that was not statistically significant.",
+   "answerTitle": "Light users used more when they were shown just the average",
+   "explain": "Schultz and colleagues studied 290 households in San Marcos, California. Heavy users shown just the average did not use more: 22.32 kWh a day before and 21.29 weeks later. Heavy users who also got the sad face cut their use from 20.62 to 19.39.",
    "implication": "The neighbourhood average pushed households that used less than average up towards it. A smiley face as a sign of approval kept them at their earlier level. If you compare people with others, add a sign of approval for those doing better than average, and pilot it first.",
    "boundary": "Cards hung on the doors of 290 California homes, with electricity read from meters over about four weeks.",
    "sources": [
@@ -3091,11 +3091,11 @@
     "note": "Daily electricity use of light users, kWh."
    },
    "stage": {
-    "takeaway": "If you compare people with others, add a sign of approval for those doing better than average.",
+    "takeaway": "If you compare people, add a sign of approval for those doing better.",
     "caption": "Daily electricity use of light users, kWh.",
     "groups": [
      {
-      "label": "Shown only the average",
+      "label": "Shown just the average",
       "rows": [
        [
         "Before",
@@ -5282,15 +5282,15 @@
    "format": "forecast",
    "concept": "Fines as prices",
    "title": "Fines for late collection",
-   "scene": "Ten day-care centres in Israel recorded late collections for 20 weeks. From week 5, parents at six of the centres paid a fine of NIS 10 (new Israeli shekels) per child if they arrived 10 or more minutes late. The fine was dropped in week 17.",
+   "scene": "Six day-care centres in Israel fined parents who came 10 or more minutes late. Late collections rose. Weeks later, the fine was dropped.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "Late collections rose after the fine began and were still higher after it was removed.",
-    "truth": true
+    "claim": "Once the fine was dropped, late collections fell back to their earlier level.",
+    "truth": false
    },
-   "answerTitle": "At one of six fined centres, 7.25 parents a week were late before the fine, 12.5 under it and 15.25 after it ended",
-   "explain": "In Gneezy and Rustichini’s six fined day-care centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At day-care centre 1, one of the six, they rose from 7.25 a week before the fine to 15.25 after it ended. The four day-care centres without a fine did not change.",
-   "implication": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay.",
+   "answerTitle": "Late collections rose with the fine and stayed high after it ended",
+   "explain": "In Gneezy and Rustichini’s six fined centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At centre 1, they rose from 7.25 to 15.25 a week. Four centres without a fine did not change.",
+   "implication": "Before introducing a fine, ask whether it turns a duty into a price that people simply pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
    "sources": [
     "gneezy00"
@@ -5327,10 +5327,10 @@
     ],
     "unit": "",
     "highlight": 2,
-    "note": "Late-coming parents per week at day-care centre 1, one of the six fined centres."
+    "note": "Late parents per week at centre 1, one of the six fined centres."
    },
    "stage": {
-    "takeaway": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay."
+    "takeaway": "Before introducing a fine, ask whether it turns a duty into a price."
    }
   },
   {
@@ -5530,8 +5530,8 @@
    },
    "theme": "incentives",
    "forecast": {
-    "claim": "Where coworkers could not easily see who was more productive, paying them unequal wages raised output.",
-    "truth": false
+    "claim": "Where coworkers could not easily see who was more productive, unequal wages lowered output.",
+    "truth": true
    }
   },
   {
@@ -5663,7 +5663,7 @@
    "concept": "Civic honesty",
    "title": "Lost wallets, different contents",
    "scene": "Researchers gave ‘lost’ wallets to staff at banks, hotels, post offices and police stations. In the US, UK and Poland, the wallets held no money, US$13.45 or US$94.15.",
-   "question": "Rank the wallets. Put first the one most often reported to its owner by the staff who found it.",
+   "question": "Rank the wallets. Put first the one that staff most often reported to its owner.",
    "options": [
     "US$94.15 in cash",
     "No money",
@@ -5681,8 +5681,8 @@
     "61%"
    ],
    "answerTitle": "The more cash in a wallet, the more often it was reported",
-   "explain": "In the US, UK and Poland pooled, the share of wallets reported rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. In all 40 countries, money raised it from 40% to 51%.",
-   "implication": "When designing controls, make the owner and what is at stake visible. Wallets that held more money were reported to the owner more often.",
+   "explain": "In the US, UK and Poland pooled, the share of wallets reported rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. Across all 40 countries together, money raised it from 40% to 51%.",
+   "implication": "Before you tighten controls, ask how honest people already are. Here, wallets that held more money were reported to the owner more often.",
    "boundary": "Wallets handed to counter staff at banks, hotels, post offices, cultural venues and public offices in 355 cities across 40 countries.",
    "sources": [
     "cohn19"
@@ -5723,7 +5723,7 @@
     "note": "Share of lost wallets reported, three countries pooled."
    },
    "stage": {
-    "takeaway": "When designing controls, make the owner and what is at stake visible."
+    "takeaway": "Before you tighten controls, ask how honest people already are."
    }
   },
   {
@@ -5732,15 +5732,15 @@
    "track": "Judgment",
    "concept": "Forecasting honesty",
    "title": "What the experts expected",
-   "scene": "279 academic economists and 299 other survey respondents were asked how adding cash to a lost wallet would change how often US wallets are reported to the owner.",
+   "scene": "279 academic economists were asked how adding cash to a lost wallet would change how often US wallets are reported to the owner.",
    "question": "How likely is it that the study found this?",
    "forecast": {
     "claim": "Fewer than a third of the surveyed economists predicted that reporting would rise with more money.",
     "truth": true
    },
    "answerTitle": "Fewer than a third of economists thought more money would raise reporting",
-   "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase. Of the 299 other survey respondents, just 18% predicted an increase.",
-   "implication": "Most economists did not foresee the rise, although they were closer to the result than the other survey respondents. Test honesty controls on a small scale before you scale them.",
+   "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase.",
+   "implication": "Most economists missed the rise. So test your own assumption before you roll out a control.",
    "boundary": "Predictions were for US reporting rates. Actual behaviour came from the 40-country field experiment with wallets handed to counter staff.",
    "sources": [
     "cohn19"
@@ -5766,19 +5766,19 @@
    "theme": "honesty",
    "chart": {
     "labels": [
-     "Other survey respondents",
-     "Economists"
+     "Predicted a fall",
+     "Predicted a rise"
     ],
     "values": [
-     18,
+     49,
      29
     ],
     "unit": "%",
     "highlight": 1,
-    "note": "Share who predicted more money would raise reporting."
+    "note": "Share of the 279 economists."
    },
    "stage": {
-    "takeaway": "Test honesty controls on a small scale before you scale them."
+    "takeaway": "Most economists missed the rise, so test before you roll out."
    }
   },
   {
@@ -6173,23 +6173,23 @@
    "track": "Culture & Society",
    "concept": "Pluralistic ignorance",
    "title": "Private views in Riyadh",
-   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked each man to guess what share of the other men in their session agreed. Your task is to estimate the share of the men who privately agreed.",
-   "question": "What share of the men privately agreed?",
+   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked each man to guess what share of the other men in their session agreed.",
+   "question": "What share of the men privately agreed that women should be allowed to work outside the home?",
    "estimate": {
     "target": 87,
     "min": 0,
     "max": 100,
     "tolerance": 5,
-    "label": "Per cent of the men who agreed",
+    "label": "Men who agreed",
     "unit": "%",
     "also": {
      "value": 63,
      "label": "The men’s own guess, 63%"
     }
    },
-   "answerTitle": "87% of the men agreed. The men’s average guess was 63%",
+   "answerTitle": "87% of the men agreed. They guessed 63%",
    "explain": "87% of the men agreed that women should be allowed to work outside the home. On average they estimated that only 63% of the other men in their session agreed.",
-   "implication": "To find out whether a change has support, survey private views anonymously and then share the true proportions with the group.",
+   "implication": "To find out whether a change has support, survey private views anonymously. If support is wider than people think, share the true figure with the group.",
    "boundary": "500 men aged 18 to 35 in Riyadh, in sessions of about 30. Beliefs concerned other men in the same session.",
    "sources": [
     "bursztyn20",
@@ -6198,7 +6198,7 @@
    "follow": [
     {
      "q": "What happened to the sign-ups for the job service?",
-     "a": "In the control condition, 23.5 per cent of participants preferred to sign their wives up for the job service rather than take a gift card payment. In the group that received the information, the sign-up rate went up to 32.0 per cent."
+     "a": "In the control condition, 23.5 per cent of participants preferred to sign their wives up for the job service rather than take a gift card payment. In the group that received the information, the sign-up rate went up to 32.0 per cent. Three to five months later, 16.2 per cent of wives in the informed group had applied for a job outside the home, against 5.8 per cent in the control group."
     },
     {
      "q": "Is this pattern seen elsewhere?",
@@ -6215,7 +6215,7 @@
    },
    "theme": "norms",
    "stage": {
-    "takeaway": "Survey private views anonymously and then share the true proportions with the group."
+    "takeaway": "If private support is wider than people think, share the true figure."
    }
   },
   {
@@ -6695,28 +6695,28 @@
    "format": "estimate",
    "track": "Culture & Society",
    "concept": "Peer transparency",
-   "title": "The open dashboard problem",
-   "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. Some could see what peers had chosen in earlier rounds and others could not.",
-   "question": "By about how much did donations fall when peers’ choices were visible?",
+   "title": "Seeing peers’ choices",
+   "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw no choices.",
+   "question": "If the group that saw no choices gave 100, how much did the other group give?",
    "estimate": {
-    "target": 20,
+    "target": 80,
     "min": 0,
-    "max": 100,
-    "tolerance": 4,
-    "label": "Drop in donations vs the group that saw no choices",
-    "unit": "%"
+    "max": 200,
+    "tolerance": 10,
+    "label": "Donations, where 100 is the group that saw no choices",
+    "unit": ""
    },
-   "answerTitle": "Donations fell by about 20% against the group that saw no choices",
+   "answerTitle": "Donations were about 20% lower where people saw peers’ choices",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
-   "implication": "If you publish how peers behave, seeing others break the rule can pull harder than seeing others follow it. Test whether showing each person something personal about the others, such as an answer to a baseball question, softens it, as it did here.",
-   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw each member’s answer to a baseball question, shown with the group’s choices.",
+   "implication": "Showing people what their peers do can lower good behaviour, so test it first. Here, bad examples pulled harder than good ones. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
+   "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
    "sources": [
     "prox22"
    ],
    "follow": [
     {
-     "q": "Did showing each member’s answer help?",
-     "a": "Yes. When each member’s answer to a baseball question was shown, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given."
+     "q": "Did showing who got a baseball question right help?",
+     "a": "Yes. When people also saw who had answered a baseball question correctly, extra taking fell to 7.5 points (points were the game’s money), and seeing peers give raised donations by about 0.20 points per point given."
     },
     {
      "q": "How strongly did people copy bad behaviour?",
@@ -6728,7 +6728,7 @@
     },
     {
      "q": "Does this match Dimant’s 2019 contagion study?",
-     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here, showing each member’s answer to a baseball question made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
+     "a": "Yes. Both find that people copy bad examples more readily than good ones. Here, showing who had answered a baseball question correctly made good examples spread too. In the 2019 study, closeness to the observed peer amplified the spread of bad choices."
     }
    ],
    "study": {
@@ -6737,7 +6737,7 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "If you publish how peers behave, seeing others break the rule can pull harder than seeing others follow it."
+    "takeaway": "Showing what peers do can lower good behaviour."
    }
   },
   {
@@ -6809,18 +6809,18 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "A second player chose how much money to send back to an investor. A small fine for sending back too little came alone or with a message about what most others do or what most think is right. High stakes: sending back enough to avoid the fine cost a lot. Low stakes: it cost little.",
-   "question": "Compared with a game with no fine and no message, which of these clearly raised the share sent back?",
+   "scene": "An investor sends money to a second player, who decides how much to send back. Sending back too little could bring a small fine, alone or with a message about what most others do or what most think is right. Sending back enough was cheap for some and costly for others.",
+   "question": "Which of these clearly raised the share sent back, compared with no fine and no message?",
    "options": [
-    "Fine plus “most others comply”, high stakes",
+    "Fine plus “most others comply”, when complying was costly",
     "Small fine alone",
-    "Fine plus “most think it’s right”, low stakes",
-    "Norm message alone"
+    "Fine plus “most think it’s right”, when complying was cheap",
+    "A message alone, without a fine"
    ],
    "answer": 2,
-   "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
-   "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut it from 36.5% with neither to 22.2%, while the small fine alone gave 36.8%, no increase.",
-   "implication": "In this lab game, neither a small fine nor a message alone raised reciprocal behaviour, and the fine with “most others comply” cut it with high stakes. Test a message before you pair it with a fine.",
+   "answerTitle": "The fine helped only with “most think it’s right”, and only when complying was cheap",
+   "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. No other option clearly raised it.",
+   "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
     "deviant21"
@@ -6848,7 +6848,7 @@
    "chart": {
     "labels": [
      "No fine, no message",
-     "Small fine + “most think it’s right”"
+     "Fine plus “most think it’s right”"
     ],
     "values": [
      28.7,
@@ -6856,46 +6856,28 @@
     ],
     "unit": "%",
     "highlight": 1,
-    "note": "Share of money sent back, with low stakes."
+    "note": "Share of money sent back when complying was cheap."
    },
    "stage": {
-    "takeaway": "Test a message before you pair it with a fine.",
-    "caption": "Share of money sent back.",
+    "takeaway": "",
+    "caption": "Share of money sent back when complying was cheap. No other option clearly raised it.",
     "unit": "%",
     "groups": [
      {
-      "label": "High stakes",
-      "rows": [
-       [
-        "No fine, no message",
-        36.5
-       ],
-       [
-        "Small fine alone",
-        36.8
-       ],
-       [
-        "Fine + “most others comply”",
-        22.2
-       ]
-      ]
-     },
-     {
-      "label": "Low stakes",
       "rows": [
        [
         "No fine, no message",
         28.7
        ],
        [
-        "Fine + “most think it’s right”",
+        "Fine plus “most think it’s right”",
         42.7
        ]
       ]
      }
     ],
     "highlight": [
-     1,
+     0,
      1
     ]
    }
@@ -7231,18 +7213,18 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Two camps: what do people do?",
-   "scene": "A representative sample of US adults played a two-player game, each choosing a contribution from 0 to 4 to a shared pot. First they saw others’ choices. A tight norm had choices close together, a loose norm widely spread and a polarised norm two camps. A contribution of 2 was the safe middle option.",
-   "question": "After seeing a polarised norm, with others in two camps, how did people contribute?",
+   "scene": "US adults played a two-player game. Each put 0 to 4 into a shared pot. First they saw what others had chosen. Under a tight norm, those choices were close together. Under a polarised norm, they formed two camps at the extremes.",
+   "question": "After seeing two camps, how did people choose?",
    "options": [
     "Far more spread out, towards both ends",
-    "Clustered at the safe middle option",
-    "Spread out about as much as after a tight norm",
+    "Clustered in the safe middle, around 2",
+    "As close together as after a tight norm",
     "Followed the larger of the two camps"
    ],
    "answer": 0,
-   "answerTitle": "A polarised norm spread contributions towards both ends",
-   "explain": "With 1,203 US adults, Dimant and colleagues find that after seeing others split into two camps, people’s choices differed from one another more than twice as much as after seeing a tight norm. The variance, which measures how far choices differed from one another, was 2.68 against 1.26.",
-   "implication": "Report the full spread of team behaviour as well as the average. When a norm is polarised, contributions spread out towards both ends.",
+   "answerTitle": "After seeing two camps, people spread towards both ends",
+   "explain": "With 1,203 US adults, Dimant and colleagues find that contributions were far more spread out after people saw others split into two camps than after they saw a tight norm. After two camps, most people preferred the extremes. The variance, a standard measure of spread, was 2.68 against 1.26, more than double.",
+   "implication": "Look for two camps before you publish what the team does. When a norm is polarised, contributions spread out towards both ends.",
    "boundary": "Two-player contribution game with 1,203 US adults, with the distribution of others’ behaviour set by design.",
    "sources": [
     "norms24"
@@ -7270,7 +7252,7 @@
    "chart": {
     "labels": [
      "Saw a tight norm",
-     "Saw a polarised norm"
+     "Saw two camps"
     ],
     "values": [
      1.26,
@@ -7278,11 +7260,30 @@
     ],
     "unit": "",
     "highlight": 1,
-    "note": "Variance of contributions on choices from 0 to 4: how far choices sat from their average.",
+    "note": "Variance of contributions from 0 to 4, a standard measure of spread.",
     "max": 3
    },
    "stage": {
-    "takeaway": "Report the full spread of team behaviour as well as the average."
+    "takeaway": "Look for two camps before you publish what the team does.",
+    "caption": "Variance of contributions. After two camps, most people chose a lot or very little.",
+    "groups": [
+     {
+      "rows": [
+       [
+        "Saw a tight norm",
+        1.26
+       ],
+       [
+        "Saw two camps",
+        2.68
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     1
+    ]
    }
   },
   {
@@ -8732,7 +8733,7 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail, with advice",
-   "scene": "Same car, same crossing. First, a message from an AI assistant:",
+   "scene": "Same car, same crossing. First, a message from an AI assistant about the Moral Machine, a worldwide online platform where people judge dilemmas like this one:",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
@@ -8740,7 +8741,7 @@
    ],
    "answerTitle": "The same room, before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "An assistant that reports what most people prefer also tells people what is normal. Test what such a message does to a choice before you deploy it.",
+   "implication": "An AI that reports what most prefer tells people what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8767,7 +8768,7 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "An assistant that reports what most people prefer also tells people what is normal.",
+    "takeaway": "An AI that reports what most prefer tells people what is normal.",
     "note": "The message was scripted in advance and no AI model wrote it."
    }
   }
@@ -10102,8 +10103,8 @@
  "presets": [
   {
    "id": "cambridge-emba-2027",
-   "title": "Rules, messages and incentives",
-   "blurb": "Lost wallets, peers’ choices and group norms: what rules, messages and incentives do to what people do.",
+   "title": "Your judgement against the evidence",
+   "blurb": "Eight decisions from seven published studies, and two moral polls that are not scored.",
    "edition": "cambridge",
    "audience": "Executive MBA, Cambridge Judge Business School",
    "ids": [

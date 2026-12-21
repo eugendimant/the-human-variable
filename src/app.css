@@ -511,13 +511,13 @@ input[type=range].untouched::-moz-range-thumb{opacity:.4}
 }
 
 /* numeric reveal: the two numbers are the moment */
-.gap-head{display:grid;grid-template-columns:auto auto 1fr;align-items:end;gap:6px 36px;margin:2px 0 14px;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.gap-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:6px 36px;margin:2px 0 14px;padding-bottom:16px;border-bottom:1px solid var(--rule)}
 .gh-cell span{display:block;white-space:nowrap;font-size:var(--t7);color:var(--ink-2);margin-bottom:4px}
 .gh-cell b{display:block;font-size:clamp(44px,4.6vw,68px);line-height:.95;font-weight:800;letter-spacing:-.03em}
 .gh-you{color:#1f3cc2}.gh-ev{color:#7d5200}
-.gh-gap{margin:0;justify-self:end;font-weight:700;font-size:var(--t4);color:var(--ink)}
+.gh-gap{margin:0;font-weight:700;font-size:var(--t4);color:var(--ink)}
 .gap:has(.gap-head) .gap-legend{display:none}
-@media (max-width:520px){.gap-head{grid-template-columns:1fr 1fr}.gh-gap{grid-column:1/-1;justify-self:start}}
+@media (max-width:520px){.gh-cell{flex:1 1 40%}.gh-gap{flex:1 0 100%}}
 
 /* causal reveal: the links arrive one at a time */
 @keyframes edIn{from{opacity:0}to{opacity:1}}
@@ -861,3 +861,31 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 
 /* council loop 6: on a phone the last option clears the sticky Lock bar with room to spare, so nobody answers from three */
 @media (max-width:640px){.focus{padding-bottom:196px}}
+
+/* ===== The class edition wears the keynote's look (loop 18): black ground, dark-grey cards, white bold type, the same as the slides and the projector.
+   Colour only: no size and no layout changes. Blue stays the player's own call, amber stays the evidence, both lighter for the dark ground. ===== */
+@media screen{   /* a printed page keeps the light colours */
+body.edition:not(.projector){
+  --paper:#000;--surface:#1b1c1f;--sunk:#2e3036;--ink:#fff;--ink-2:#e6e6e6;--muted:#bdbdbd;--rule:#3d3f45;--rule-strong:#8d9099;
+  --you:#8ea4ff;--you-soft:#23294a;--you-ink:#b8c6ff;--ev:#e8b23a;--ev-soft:#2b2410;--ev-ink:#f0c25a;--good:#6fd6a3;--bad:#f0857c;--room:#a8abb3;
+  color-scheme:dark}
+body.edition:not(.projector) :is(.skip,.btn-solid,.seg[aria-pressed="true"],.toast,.tabs button[aria-selected="true"],.verdict .tag,.btn-you,.opt[aria-pressed="true"] .k,.opt.is-ev .k,.deleg-opts button[aria-pressed="true"],.rc-badge.ev,.rc-badge.you,.chip.you,.chip.ev){color:#000}
+body.edition:not(.projector) .btn-solid:hover:not(:disabled){background:#d9dbe0}
+body.edition:not(.projector) .opt:hover:not(:disabled){background:rgba(255,255,255,.06)}
+body.edition:not(.projector) input[type=range]::-webkit-slider-thumb{box-shadow:none}
+body.edition:not(.projector) .plate{background:#1b1c1f;border:1px solid #3d3f45}
+body.edition:not(.projector) .axis-svg .ax-track{stroke:#3d3f45}body.edition:not(.projector) .axis-svg .ax-band{fill:#2b2410}
+body.edition:not(.projector) .axis-svg .ax-you{fill:#b8c6ff}body.edition:not(.projector) .axis-svg .ax-ev{fill:#f0c25a}body.edition:not(.projector) .axis-svg .ax-tick{fill:#bdbdbd}
+body.edition:not(.projector) .hb-track i.room,body.edition:not(.projector) .pr-track i{background:#a8abb3}
+body.edition:not(.projector) .pr-line em{color:#bdbdbd}body.edition:not(.projector) .pr-line.pr-after .pr-track i{background:#e8b23a}
+body.edition:not(.projector) .brand-glyph rect{fill:#2e3036}
+body.edition:not(.projector) .gh-you{color:#b8c6ff}body.edition:not(.projector) .gh-ev{color:#f0c25a}
+}
+
+/* the live reveal keeps your answer and the room's answers in one column beside the text, so neither column opens a gap in the other (loop 18) */
+.rv-side{display:contents}
+@media (max-width:700px){.rv-side>figure.gap{order:5}.rv-side>section.gap{order:6}}
+@media (min-width:1200px){.rv-side{display:block;grid-column:2!important;grid-row:1/span 12}.rv-side>.gap{margin-top:0}.reveal:has(.rv-side){grid-template-rows:repeat(11,auto) 1fr}}
+body.edition .focus-card .q{text-wrap:pretty}   /* a long class question in large type fills its lines and never ends on a stray word (loop 19) */
+/* declutter (loop 20): in a class edition a laptop shows the decision, the answer and why. The room's bars, the study card and the room's housekeeping lines are on the projector or are not needed */
+body.edition .study-line,body.edition .rev-meta,body.edition .deep,body.edition .action-note,body.edition .how-plain,body.edition .room-next,body.edition .room-id:not(.room-who),body.edition .room-wait #room-live,body.edition .room-wait [data-act="leave-room"]{display:none}
