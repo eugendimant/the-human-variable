@@ -36,7 +36,7 @@ def clean_name(raw) -> str:
     if len(s) <= NAME_MAX: return s
     # never cut inside a word: whole words that fit, then an ellipsis (one long word is cut at NAME_MAX and marked the same way)
     k = s.rfind(' ', 0, NAME_MAX + 1)
-    return (s[:k] if k >= 1 else s[:NAME_MAX]).strip() + '\u2026'
+    return (s[:k] if k >= 1 else s[:NAME_MAX]).rstrip(' -\u2010\u2011\'\u2019.,') + '\u2026'   # no dangling hyphen, apostrophe or space before the ellipsis (loop 15)
 
 RETENTION_HOURS = float(os.environ.get('THV_RETENTION_HOURS', '48'))
 MAX_PARTICIPANTS = int(os.environ.get('THV_MAX_PARTICIPANTS', '120'))

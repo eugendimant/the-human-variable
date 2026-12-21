@@ -6769,7 +6769,7 @@
    "answer": 2,
    "answerTitle": "Fine plus “most think it’s right”, only with low stakes",
    "explain": "Bicchieri, Dimant and Xiao find that, with 418 participants, the small fine plus “most think it’s right” raised the share sent back from 28.7% with neither to 42.7%, but only with low stakes. With high stakes, the fine plus “most others comply” cut it from 36.5% with neither to 22.2%, while the small fine alone gave 36.8%, no increase.",
-   "implication": "In this lab game, a message on its own did not raise the share sent back, and a small fine with “most others comply” cut it with high stakes. Test a message before you pair it with a fine.",
+   "implication": "In this lab game, neither a small fine nor a message alone raised reciprocal behaviour, and the fine with “most others comply” cut it with high stakes. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
     "deviant21"

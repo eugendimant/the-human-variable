@@ -1057,7 +1057,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         app.STORE.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         txt = inst.text_content('.sb-card')
         assert 'Lowest match' not in txt and 'Before you launch a fix, ask what it tells people.' in txt
-        assert 'Room average' not in txt and 'Top three, average score per answered decision' in txt and 'Guessing alone would match about' in txt and 'Takeaway' in txt and 'Closing line' not in txt
+        assert 'Room average' not in txt and 'Top three: most decisions answered, then average' in txt and 'Guessing alone would match about' in txt and 'Takeaway' in txt and 'Closing line' not in txt
         assert ('Where most of the room agreed' in txt) or ('No majority was wrong together' in txt)
         phs[0].wait_for_selector('.room-mine'); m = phs[0].text_content('.room-wait')
         assert 'Your average score was' in m and 'total score' not in m and 'scale from 0 to 100' in m
@@ -1582,7 +1582,7 @@ def test_loop13_a_quick_reopen_and_a_later_reopen_are_the_same_participant_with_
 
 def test_loop13_join_says_a_name_is_optional_and_shows_on_the_scoreboard(browser, tmp_path):
     """The Cambridge front page and the waiting screen both say, in one short line, that a name is optional and appears on the room's scoreboard,
-    and both fields take a full name (24 characters)."""
+    and both fields take what is typed (the server shortens a long name to whole words, loop 15)."""
     from server import app, classroom as cl
     app.STORE = S = cl.Store(tmp_path / 'l13n.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -1591,9 +1591,9 @@ def test_loop13_join_says_a_name_is_optional_and_shows_on_the_scoreboard(browser
     try:
         code = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027')['code']
         pg = page(browser, 390, 844); pg.goto(base + '/?edition=cambridge'); pg.wait_for_selector('#join-name')
-        assert pg.text_content('label[for=join-name]').strip() == line and pg.get_attribute('#join-name', 'maxlength') == '24'
+        assert pg.text_content('label[for=join-name]').strip() == line and pg.get_attribute('#join-name', 'maxlength') is None
         pg.goto(base + f'/?room={code}&edition=cambridge'); pg.wait_for_selector('#room-name-in')
-        assert pg.text_content('label[for=room-name-in]').strip() == line and pg.get_attribute('#room-name-in', 'maxlength') == '24'
+        assert pg.text_content('label[for=room-name-in]').strip() == line and pg.get_attribute('#room-name-in', 'maxlength') is None
         pg.fill('#room-name-in', 'Alexandria Konstantin'); pg.click('.room-name .btn'); pg.wait_for_selector('text=shown as Alexandria Konstantin', timeout=10000)
         assert not pg.errors, pg.errors
     finally:
@@ -1740,7 +1740,47 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
             assert m['fits'] and not m['small'], (cid, m)
             if c['format'] == 'estimate': assert m['dots'] == 26 and m['dot'] >= 5.4, (cid, m)
             if cid in ('biz05', 'dimant-deviant-choice'): assert m['zoom'] >= 0.88, (cid, m)
-            if cid == 'dimant-deviant-choice': assert 'a message on its own did not raise the share sent back' in inst.inner_text('.play-grid')
+            if cid == 'dimant-deviant-choice': assert 'neither a small fine nor a message alone raised reciprocal behaviour' in inst.inner_text('.play-grid')
         assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop15_typed_long_names_are_cut_by_the_server_to_whole_words_and_wide_names_fit_the_phone(browser, tmp_path):
+    """Loop 15, items 1 and 2: neither name field has a maxlength, so a typed 'Dr Elizabeth Fitzgerald-Whitmore' reaches the server's whole-word rule and the 'shown as' line says
+    exactly what the room shows ('Dr Elizabeth...', no dangling hyphen). A 24 x W or 24 x M name does not widen a 390 px phone on the waiting and results screens and the Saved toast stays inside."""
+    srv, inst, ctx, ph, ch, app = _room(browser, tmp_path, 'l15n')
+    try:
+        assert ph.get_attribute('#room-name-in', 'maxlength') is None
+        for typed, shown in (('Dr Elizabeth Fitzgerald-Whitmore', 'Dr Elizabeth\u2026'), ('Alexandria Montgomery-Rowlands-Smith', 'Alexandria\u2026')):
+            ph.fill('#room-name-in', typed); ph.click('.room-name .btn'); ph.wait_for_function('s => document.querySelector(".room-id").textContent.includes(s)', arg='shown as ' + shown + '.', timeout=10000)
+            shown_line = ph.text_content('.room-id'); assert 'shown as ' + shown + '.' in shown_line and '-\u2026' not in shown_line and '-.' not in shown_line, shown_line
+        sess = inst.evaluate("JSON.parse(sessionStorage.getItem('thv:session'))"); code, key = sess['code'], sess['secret']
+        for nm in ('W' * 24, 'M' * 24):
+            ph.fill('#room-name-in', nm); ph.click('.room-name .btn'); ph.wait_for_function('s => document.querySelector(".room-id").textContent.includes(s)', arg='shown as ' + nm, timeout=10000)
+            tb = ph.evaluate("(() => { const t = document.querySelector('.toast'); const r = t.getBoundingClientRect(); return { l: r.left, r: r.right, w: document.documentElement.scrollWidth } })()")
+            assert tb['w'] <= 390 and tb['l'] >= 0 and tb['r'] <= 390 + 1, tb
+        app.STORE.control(code, key, 'open', ch[0]['id']); app.STORE.control(code, key, 'reveal'); app.STORE.control(code, key, 'results'); ph.wait_for_selector('text=results are on the screen at the front', timeout=10000)
+        assert ph.evaluate('document.documentElement.scrollWidth') <= 390 and ph.evaluate("document.querySelector('.room-id').scrollWidth <= document.querySelector('.room-id').clientWidth + 1")
+        assert not inst.errors, inst.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop15_phone_results_leave_out_the_list_and_the_biggest_miss_when_rows_are_fewer_than_the_server_count(browser, tmp_path):
+    """Loop 15, item 5: the average and the count come from the server, the rows and the biggest miss from records kept in this browser. A phone that answered
+    two decisions but kept only one record shows the average and the count and neither the list nor a biggest miss drawn from that one row."""
+    srv, inst, ctx, ph, ch, app = _room(browser, tmp_path, 'l15m')
+    try:
+        sess = inst.evaluate("JSON.parse(sessionStorage.getItem('thv:session'))"); code, key = sess['code'], sess['secret']; S = app.STORE
+        tok = ph.evaluate("sessionStorage.getItem('thv:room:' + new URLSearchParams(location.search).get('room'))") or ph.evaluate("Object.keys(sessionStorage).filter(k => /^thv:room:[A-Z0-9]+$/.test(k)).map(k => sessionStorage.getItem(k))[0]")
+        assert tok
+        c1, c2 = ch[0], ch[1]
+        inst.click(f'[data-open="{c1["id"]}"]'); ph.wait_for_selector('.opt', timeout=10000); _lock(ph); ph.wait_for_selector('text=Your answer is in', timeout=10000)
+        S.control(code, key, 'reveal'); ph.wait_for_selector('#r-h', timeout=15000)
+        S.control(code, key, 'open', c2['id']); S.submit(code, tok, 0, None); S.control(code, key, 'reveal')   # the second answer reaches the server only: this browser never saw that decision open
+        S.control(code, key, 'results'); ph.wait_for_selector('text=you answered', timeout=15000); ph.wait_for_timeout(500)
+        txt = re.sub(r'\s+', ' ', ph.text_content('.room-wait'))
+        assert 'over the 2 decisions you answered' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
     finally:
         srv.shutdown()

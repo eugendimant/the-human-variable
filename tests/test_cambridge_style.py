@@ -233,7 +233,7 @@ def test_loop14_d4_follow_up_matches_the_stored_p3010_quote_and_d3_names_the_bas
 def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_every_figure():
     ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['dimant-deviant-choice']
     assert any('in isolation, neither weak punishment nor empirical/normative information increase' in q['quote'] for q in ev)
-    di = C['dimant-deviant-choice']['implication']; assert 'a message on its own did not raise the share sent back' in di and di.endswith('Test a message before you pair it with a fine.') and 'raised the share sent back from 28.7% with neither to 42.7%' in C['dimant-deviant-choice']['explain']
+    di = C['dimant-deviant-choice']['implication']; assert 'neither a small fine nor a message alone raised reciprocal behaviour' in di and di.endswith('Test a message before you pair it with a fine.') and 'raised the share sent back from 28.7% with neither to 42.7%' in C['dimant-deviant-choice']['explain']
     e, i = C['biz05']['explain'], C['biz05']['implication']
     for figure in ('290 households', 'San Marcos, California', '10.15 to 11.13 kWh', 'longer term', 'smiley face', '21.29 kWh', '22.32 at baseline', 'a drop that was not statistically significant'): assert figure in e, figure
     assert 'less than average' in i and 'sign of approval' in i and 'pilot it first' in i and len(e.split()) + len(i.split()) <= 115
@@ -241,4 +241,17 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 100 ' in t and (ROOT / 'VERSION').read_text().strip() == '100'
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 101 ' in t and (ROOT / 'VERSION').read_text().strip() == '101'
+
+
+def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
+    from server import classroom as cl
+    assert cl.clean_name('Dr Elizabeth Fitzgerald-Whitmore') == 'Dr Elizabeth\u2026'
+    assert cl.clean_name('Alexandria Montgomery-Rowlands-Smith') == 'Alexandria\u2026'
+    assert cl.clean_name('W' * 24) == 'W' * 24 and cl.clean_name('M' * 40) == 'M' * 24 + '\u2026'
+    assert cl.clean_name('Anna-Maria Wolfgang-Smithson-') .endswith('\u2026') and '-\u2026' not in cl.clean_name('Wolfgang Schmidt-Habsburg-Lorraine III Esq')
+    assert len(cl.clean_name('x' * 100000)) == 25
+    assert 'Participant N unless they set a name there' in (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
+    js, cjs = (ROOT / 'src/app.js').read_text(encoding='utf-8'), (ROOT / 'src/classroom.js').read_text(encoding='utf-8')
+    assert 'maxlength="24"' not in js and 'Top three: most decisions answered, then average' in cjs and 'average score per answered decision' not in cjs
+    assert 'Moral Machine polls</span>' in cjs

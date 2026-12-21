@@ -231,7 +231,7 @@ function editionHome() {   // the class's own front page: the session's title, w
   const p = EDITION, here = p.ids.map(id => BANK.challenges.find(c => c.id === id)).filter(Boolean), polls = here.filter(c => c.format === 'poll' || c.classOnly).length, n = here.length - polls;
   return `<section class="section wrap ed-home" aria-labelledby="ed-h"><h1 id="ed-h">${esc(p.title)}</h1><p class="hero-lede">${esc(p.blurb)}</p>
     <form data-form="join" class="ed-join"><label for="join-code">Session code, from the screen at the front</label><input id="join-code" class="ed-field ed-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPM">
-    <label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label><input id="join-name" class="ed-field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Optional">
+    <label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label><input id="join-name" class="ed-field" autocomplete="off" spellcheck="false" placeholder="Optional">
     <button class="btn btn-solid btn-lg">Join a class</button></form>
     <p class="ed-note">${esc(p.audience || '')}${p.audience ? '. ' : ''}There are ${NUMWORD[n] || n} decisions, each from a published study${polls ? `, and ${NUMWORD[polls] || polls} class ${polls === 1 ? 'poll' : 'polls'} with no right answer` : ''}. You answer each one, the room’s answers appear next to the evidence, and the session closes with the room’s results.</p><p class="ed-note">${esc(scoreRule())}</p></section>`;
 }
@@ -790,11 +790,11 @@ async function roomPoll() {
 }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
   const R = st.room, mine = st.session.filter(r => r.room === R.code), m = R.mine;
-  const n = m ? m.answered : mine.length;
+  const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}. The average counts part credit, so a partly right answer lifts it even when it is not a match.</p>${biggestMiss(mine)}
-    <ul class="hist room-mine">${mine.map(r => `<li><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`;
+  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> over the ${n} ${n === 1 ? 'decision' : 'decisions'} you answered, on a scale from 0 to 100. You matched the evidence on ${hits} of ${n}. The average counts part credit, so a partly right answer lifts it even when it is not a match.</p>${partial ? '' : biggestMiss(mine)}
+    ${partial ? '' : `<ul class="hist room-mine">${mine.map(r => `<li><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }
 // What a person answered and what the study found, in words, for the "biggest miss" line. Taken while the evidence is loaded (at reveal) and stored on the record, because the served bank carries no answers before.
 function answerWords(c, r) {
@@ -869,7 +869,7 @@ function roomWait() {
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
     <h1 class="q" tabindex="-1">${R.phase === 'results' ? 'The room’s results are on the screen at the front.' : R.phase === 'lobby' || !R.challenge ? 'You are in. The first decision appears when your instructor opens it.' : 'Waiting for the next decision.'}</h1><p class="room-id">Room ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>
     ${R.phase === 'results' ? roomMine() : `<p class="scene">Keep this page open. Your answers build the room’s picture.</p>${R.phase === 'lobby' || !R.challenge ? `<p class="scene score-rule">${esc(scoreRule())}</p>` : ''}
-    <form data-form="room-name" class="room-name"><label for="room-name-in">Your name, optional. It shows on the room’s scoreboard.</label><span class="tutor-line"><input id="room-name-in" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
+    <form data-form="room-name" class="room-name"><label for="room-name-in">Your name, optional. It shows on the room’s scoreboard.</label><span class="tutor-line"><input id="room-name-in" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}" placeholder="Optional"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
     <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></section>`;
 }
 // What this phone sent, in words, for the locked screen (council loop 7): the person sees their own answer while the room waits
@@ -931,7 +931,7 @@ function scoreRule() {
 }
 const NUMWORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 function joinModal() {
-  modal(`<h2>Join a class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label></p><input id="join-name" class="ed-field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
+  modal(`<h2>Join a class with the code on the screen</h2><form data-form="join" class="tutor-line"><label class="sr-only" for="join-code">Session code</label><input id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="For example K7QPM" style="text-transform:uppercase;font-size:20px;letter-spacing:.12em"><button class="btn btn-solid">Join</button></form><p><label for="join-name">Your name, optional. It shows on the room’s scoreboard.</label></p><input id="join-name" class="ed-field" autocomplete="off" spellcheck="false" placeholder="Optional"><p>No account is needed.</p>`, 'Join a live class');
   setTimeout(() => qs('#join-code')?.focus(), 20);
 }
 
