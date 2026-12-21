@@ -3089,6 +3089,42 @@
     "unit": "",
     "highlight": 1,
     "note": "Daily electricity use of light users, kWh."
+   },
+   "stage": {
+    "takeaway": "If you compare people with others, add a sign of approval for those doing better than average.",
+    "caption": "Daily electricity use of light users, kWh.",
+    "groups": [
+     {
+      "label": "Shown only the average",
+      "rows": [
+       [
+        "Before",
+        10.15
+       ],
+       [
+        "Weeks later",
+        11.13
+       ]
+      ]
+     },
+     {
+      "label": "With a smiley face added",
+      "rows": [
+       [
+        "Before",
+        10.04
+       ],
+       [
+        "Weeks later",
+        10.14
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     1
+    ]
    }
   },
   {
@@ -5292,6 +5328,9 @@
     "unit": "",
     "highlight": 2,
     "note": "Late-coming parents per week at day-care centre 1, one of the six fined centres."
+   },
+   "stage": {
+    "takeaway": "Before introducing a fine, ask whether it turns a social obligation into a fee that people simply pay."
    }
   },
   {
@@ -5682,6 +5721,9 @@
     "unit": "%",
     "highlight": 2,
     "note": "Share of lost wallets reported, three countries pooled."
+   },
+   "stage": {
+    "takeaway": "When designing controls, make the owner and what is at stake visible."
    }
   },
   {
@@ -5734,6 +5776,9 @@
     "unit": "%",
     "highlight": 1,
     "note": "Share who predicted more money would raise reporting."
+   },
+   "stage": {
+    "takeaway": "Test honesty controls on a small scale before you scale them."
    }
   },
   {
@@ -6168,7 +6213,10 @@
     "design": "Survey and field experiment",
     "n": "500 men in Riyadh"
    },
-   "theme": "norms"
+   "theme": "norms",
+   "stage": {
+    "takeaway": "Survey private views anonymously and then share the true proportions with the group."
+   }
   },
   {
    "id": "misperceived-norms-action",
@@ -6687,7 +6735,10 @@
     "design": "Lab experiment",
     "n": "842 University of Pennsylvania students (Experiment 1)"
    },
-   "theme": "honesty"
+   "theme": "honesty",
+   "stage": {
+    "takeaway": "If you publish how peers behave, seeing others break the rule can pull harder than seeing others follow it."
+   }
   },
   {
    "id": "dimant-contagion-multi",
@@ -6806,6 +6857,47 @@
     "unit": "%",
     "highlight": 1,
     "note": "Share of money sent back, with low stakes."
+   },
+   "stage": {
+    "takeaway": "Test a message before you pair it with a fine.",
+    "caption": "Share of money sent back.",
+    "unit": "%",
+    "groups": [
+     {
+      "label": "High stakes",
+      "rows": [
+       [
+        "No fine, no message",
+        36.5
+       ],
+       [
+        "Small fine alone",
+        36.8
+       ],
+       [
+        "Fine + “most others comply”",
+        22.2
+       ]
+      ]
+     },
+     {
+      "label": "Low stakes",
+      "rows": [
+       [
+        "No fine, no message",
+        28.7
+       ],
+       [
+        "Fine + “most think it’s right”",
+        42.7
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     1,
+     1
+    ]
    }
   },
   {
@@ -7188,6 +7280,9 @@
     "highlight": 1,
     "note": "Variance of contributions on choices from 0 to 4: how far choices sat from their average.",
     "max": 3
+   },
+   "stage": {
+    "takeaway": "Report the full spread of team behaviour as well as the average."
    }
   },
   {
@@ -8624,7 +8719,10 @@
     "design": "Online platform with moral dilemmas for self-driving cars",
     "n": "Over 2.3 million people in 233 countries and territories"
    },
-   "theme": "norms"
+   "theme": "norms",
+   "stage": {
+    "takeaway": "Ask whose moral choice a machine follows, and how far the people it affects agree with it."
+   }
   },
   {
    "id": "mm-class-dilemma-ai-poll",
@@ -8667,7 +8765,11 @@
    },
    "theme": "norms",
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.",
-   "messageTowards": 0
+   "messageTowards": 0,
+   "stage": {
+    "takeaway": "An assistant that reports what most people prefer also tells people what is normal.",
+    "note": "The message was scripted in advance and no AI model wrote it."
+   }
   }
  ],
  "editorialRules": [

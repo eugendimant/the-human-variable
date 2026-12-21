@@ -417,6 +417,10 @@ class Store:
             for a in ans:
                 for p, item in enumerate(a): pos[item] += p + 1
             out['meanPosition'] = [round(p / len(ans), 2) if ans else None for p in pos]
+            if not c.get('rankTies'):   # how many answers had none, some or all of the pairs in the study's order: the projector's picture of the room, which names no item (loop 16)
+                np = k * (k - 1) // 2; pairs = [0] * (np + 1)
+                for r in rows: pairs[max(0, min(np, round(r[2] * np)))] += 1
+                out['pairs'] = pairs
             out['nMoved'] = sum(1 for a in ans if not rank_is_lazy(a, st0))
         elif f == 'allocate':
             k = len(c['options']); out['meanShare'] = [round(sum(a[i] for a in ans) / n, 1) if n else None for i in range(k)]

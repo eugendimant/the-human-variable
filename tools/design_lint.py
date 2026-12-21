@@ -64,6 +64,10 @@ def live(errors):
                 inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-open-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
                 inst.click('text=Reveal to the room'); inst.wait_for_selector('.rv'); grab(inst, f'console-revealed-{f}', 1440)
                 inst.locator('[data-act=projector]:visible').first.click(); grab(inst, f'projector-revealed-{f}', 1440); inst.locator('[data-act=projector]:visible').first.click()
+            inst.locator('[data-act=projector]:visible').first.click(); inst.set_viewport_size({'width': 1280, 'height': 720}); secret = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
+            for cid in cl.PRESETS['cambridge-emba-2027']['ids']:   # the reveal as a stage (loop 16), every decision of the class sequence
+                app.STORE.control(code, secret, 'open', cid); app.STORE.control(code, secret, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); grab(inst, f'projector-stage-{cid}', 1280)
+            inst.locator('[data-act=projector]').first.evaluate('e => e.click()'); inst.set_viewport_size({'width': 1440, 'height': 900})
             for i, (cid_, tk) in enumerate(toks[:3]): post(f'/api/rooms/{code}/name', {'token': tk, 'name': ['Helena', 'J. Okafor', 'Participant with a long name'][i]}, cid_)
             inst.locator('[data-act=results]:visible').first.click(); inst.wait_for_selector('.sb-card'); grab(inst, 'console-results', 1440)   # the room's results
             inst.locator('[data-act=projector]:visible').first.click(); grab(inst, 'projector-results', 1440)
