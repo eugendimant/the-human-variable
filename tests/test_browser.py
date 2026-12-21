@@ -875,8 +875,8 @@ def test_projector_fits_every_live_state(browser, tmp_path):
         inst.evaluate("document.querySelector('.proj-controls [data-act=results]') ? document.querySelector('.proj-controls [data-act=results]').click() : document.querySelector('[data-act=results]').click()")
         inst.wait_for_selector('.sb-card, .stg-spot'); look('results-first', False)
         if inst.locator('.stg-spot').count(): inst.evaluate("document.querySelector('[data-act=results-all]').click()")   # the second press (loop 16)
-        inst.wait_for_selector('.sb-card'); look('results', False)
-        assert inst.text_content('.sb-title').strip() == 'This room against the evidence'
+        inst.wait_for_selector('.stg-fin'); look('results', False)
+        assert inst.text_content('.sb-title').strip() == 'How this room did against the evidence'
         assert not bad, bad
         assert not inst.errors, inst.errors
         ctx.close()
@@ -1881,14 +1881,18 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
             assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
             t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and cl.CHALLENGES[cid]['title'] in t, (cid, t)
             r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
-            press(pg); assert pg.locator('.sb-card').count() == 1 and not pg.locator('.stg-spot').count()
-            before = pg.inner_text('.sb-card'); press(pg); assert pg.inner_text('.sb-card') == before
+            press(pg); assert pg.locator('.stg-fin').count() == 1 and not pg.locator('.stg-spot, .sb-card').count()   # the closing screen (loop 18): eight bars, the top three, one takeaway
+            r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
+            f = pg.evaluate("({bars:document.querySelectorAll('.fin-rows .stg-row').length,top:document.querySelectorAll('.fin-top li').length,guess:Object.fromEntries([...document.querySelectorAll('.fin-rows .stg-row')].map(e=>[e.querySelector('.stg-lab').textContent,parseFloat(e.querySelector('.fin-guess').style.left)]))})")
+            G = {cl.CHALLENGES[c]['title']: v for c, v in {'civic-wallet-rank': 16.7, 'civic-wallet-experts': 50, 'dimant-proximity-estimate': 8.9, 'misperceived-norms-support': 10.9, 'dimant-polarizednorms-choice': 25, 'biz05': 16.7, 'bz08': 50, 'dimant-deviant-choice': 25}.items()}
+            assert f['bars'] == 8 and f['top'] == 3 and f['guess'] == G, f
+            before = pg.inner_text('.stg-fin'); press(pg); assert pg.inner_text('.stg-fin') == before
             pg.reload(); pg.wait_for_selector('.sb-card'); assert not pg.errors, pg.errors
             pg.set_viewport_size({'width': 1920, 'height': 1080}); pg.wait_for_timeout(400); r = pg.evaluate(PROJ_JS)   # the full card fills a larger screen too
             assert not r['bad'] and pg.evaluate("document.querySelector('.sb-card').getBoundingClientRect().bottom") >= 900, r
             pg.context.close()
         for answers in ({}, {'civic-wallet-rank': (wrong['civic-wallet-rank'], 10)}):
-            pg = room(answers); press(pg); assert pg.locator('.sb-card').count() == 1 and not pg.locator('.stg-spot').count(), answers
+            pg = room(answers); press(pg); assert pg.locator('.stg-fin').count() == 1 and not pg.locator('.stg-spot').count(), answers
             pg.context.close()
     finally:
         srv.shutdown()
@@ -1909,5 +1913,32 @@ def test_loop16_waiting_screen_uses_the_whole_screen(browser, tmp_path):
                 bottom = pg.evaluate("document.querySelector('.play-grid>.card').getBoundingClientRect().bottom")
                 assert not r['bad'] and r['url'] == short and size >= floor * k and r['code'] >= 95 * k and r['qr'] >= 280 * k and bottom >= .85 * h, (short, w, size, r, bottom)
                 pg.context.close()
+    finally:
+        srv.shutdown()
+
+
+def test_loop18_class_pages_are_dark_and_open_questions_fill_the_screen(browser, tmp_path):
+    """The class edition wears the slides' black ground, the live reveal has no empty band between its two right-hand panels,
+    and an open question on the projector uses at least three quarters of the screen's height."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l18.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'; s = S.create('x', 'cambridge-emba-2027')
+    try:
+        S.control(s['code'], s['secret'], 'open', 'misperceived-norms-support')
+        pg = _projected(browser, base, s); pg.wait_for_timeout(500)
+        for w, h in ((1280, 720), (1920, 1080)):
+            pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(500)
+            t = pg.evaluate("[...document.querySelectorAll('.play-grid .scene,.play-grid .stage-h')].map(e=>e.getBoundingClientRect())")
+            r = pg.evaluate(PROJ_JS); assert not r['bad'], r
+            assert t[-1]['bottom'] >= .72 * h, (w, t)
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 810}); ph = ctx.new_page()
+        ph.goto(f"{base}/?room={s['code']}&edition=cambridge"); ph.wait_for_selector('#lock-btn', timeout=15000)
+        assert ph.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(0, 0, 0)'
+        ph.eval_on_selector('#est', "e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
+        ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.rv-side', timeout=15000); ph.wait_for_timeout(900)
+        g = ph.evaluate("(()=>{const [a,b]=[...document.querySelectorAll('.rv-side>.gap')].map(e=>e.getBoundingClientRect());return b.top-a.bottom})()"); assert 0 < g <= 40, g
+        t = ph.evaluate("(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return [b('.verdict').top-b('.reveal-title').bottom,b('.action-note').top-b('.reveal-body').bottom]})()"); assert max(t) <= 40, t
+        ctx.close(); pg.context.close()
     finally:
         srv.shutdown()

@@ -314,9 +314,9 @@ body.projector .join-wait+.play-grid .stage-h{font-size:calc(var(--u)*3)}
 body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*2)}
 /* the open question uses the height the slim strip gives back */
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){min-height:calc(100vh - var(--u)*6.4)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{font-size:calc(var(--u)*2.47)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*1.75)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .present-opts li{font-size:calc(var(--u)*2)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{font-size:calc(var(--u)*3*var(--q,1));line-height:1.14}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*1.75*var(--q,1))}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .present-opts li{font-size:calc(var(--u)*2*var(--q,1))}
 body.projector .join-slim .kicker,body.projector .join-slim+.play-grid>.card:not(:has(.rv)) :is(.kicker,.stage-meta,.fc-ask,.count-row span),body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .count-row span{font-size:max(20px,calc(var(--u)*1.57))}
 body.projector:has(.stg-spot) .join-banner{display:none}body.projector .stg-spot{min-height:calc(100vh - var(--u)*3)}
 /* the reveal and the first results screen */
@@ -357,3 +357,17 @@ body.projector:has(.stg-spot) .join-banner{display:none}body.projector .stg-spot
 .stg-play .late{animation:stg-in .45s ease-out var(--late) backwards}
 .stg-play .stg-panel:not(.late) .stg-track i.ev{animation:stg-mark .45s linear var(--late) backwards}
 @media (prefers-reduced-motion:reduce){.stg-play .late,.stg-play .stg-panel:not(.late) .stg-track i.ev{animation:none}}
+
+/* the closing screen (loop 18): names at reading size, bars with the guessing mark */
+.stg-fin .stg-panel:first-child{flex:0 0 32%}.stg-fin .stg-panel h3{color:#e8b23a}
+.fin-top{list-style:none;margin:auto 0;padding:0;display:grid;gap:calc(var(--u)*2)}
+.fin-top li{display:grid;grid-template-columns:1.1em minmax(0,1fr) auto;gap:0 calc(var(--u)*.8);align-items:baseline;font-size:calc(var(--u)*2.5)}
+.fin-top strong{font-weight:700;line-height:1.15;overflow-wrap:anywhere}.fin-top b{font-size:calc(var(--u)*4);line-height:1;font-weight:800}.fin-top li:first-child b{color:#e8b23a}
+.fin-top small{grid-column:2/-1;font-size:calc(var(--u)*1.6);color:#c9c9c9}.fin-rk{color:#c9c9c9}
+.fin-rows{list-style:none;margin:0;padding:0}
+.stg-fin .fin-rows .stg-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 4.4ch}
+.stg-fin .fin-rows .stg-row b{font-size:calc(var(--u)*2.4)}
+.stg-fin .stg-track{position:relative;overflow:visible}
+.fin-guess{position:absolute;top:calc(var(--u)*-.35);bottom:calc(var(--u)*-.35);width:3px;margin-left:-1px;background:#e8b23a}
+.fin-key .fin-guess{position:static;display:inline-block;height:calc(var(--u)*1.5);margin:0 calc(var(--u)*.8) 0 0;vertical-align:-15%}
+.projector .present-opts{list-style:none;padding-left:0;margin-left:0}

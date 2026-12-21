@@ -863,6 +863,31 @@ body.edition .nav,body.edition .menu-btn,body.edition .foot a[href="classroom.ht
 
 /* council loop 6: on a phone the last option clears the sticky Lock bar with room to spare, so nobody answers from three */
 @media (max-width:640px){.focus{padding-bottom:196px}}
+
+/* ===== The class edition wears the keynote's look (loop 18): black ground, dark-grey cards, white bold type, the same as the slides and the projector.
+   Colour only: no size and no layout changes. Blue stays the player's own call, amber stays the evidence, both lighter for the dark ground. ===== */
+@media screen{   /* a printed page keeps the light colours */
+body.edition:not(.projector){
+  --paper:#000;--surface:#1b1c1f;--sunk:#2e3036;--ink:#fff;--ink-2:#e6e6e6;--muted:#bdbdbd;--rule:#3d3f45;--rule-strong:#8d9099;
+  --you:#8ea4ff;--you-soft:#23294a;--you-ink:#b8c6ff;--ev:#e8b23a;--ev-soft:#2b2410;--ev-ink:#f0c25a;--good:#6fd6a3;--bad:#f0857c;--room:#a8abb3;
+  color-scheme:dark}
+body.edition:not(.projector) :is(.skip,.btn-solid,.seg[aria-pressed="true"],.toast,.tabs button[aria-selected="true"],.verdict .tag,.btn-you,.opt[aria-pressed="true"] .k,.opt.is-ev .k,.deleg-opts button[aria-pressed="true"],.rc-badge.ev,.rc-badge.you,.chip.you,.chip.ev){color:#000}
+body.edition:not(.projector) .btn-solid:hover:not(:disabled){background:#d9dbe0}
+body.edition:not(.projector) .opt:hover:not(:disabled){background:rgba(255,255,255,.06)}
+body.edition:not(.projector) input[type=range]::-webkit-slider-thumb{box-shadow:none}
+body.edition:not(.projector) .plate{background:#1b1c1f;border:1px solid #3d3f45}
+body.edition:not(.projector) .axis-svg .ax-track{stroke:#3d3f45}body.edition:not(.projector) .axis-svg .ax-band{fill:#2b2410}
+body.edition:not(.projector) .axis-svg .ax-you{fill:#b8c6ff}body.edition:not(.projector) .axis-svg .ax-ev{fill:#f0c25a}body.edition:not(.projector) .axis-svg .ax-tick{fill:#bdbdbd}
+body.edition:not(.projector) .hb-track i.room,body.edition:not(.projector) .pr-track i{background:#a8abb3}
+body.edition:not(.projector) .pr-line em{color:#bdbdbd}body.edition:not(.projector) .pr-line.pr-after .pr-track i{background:#e8b23a}
+body.edition:not(.projector) .brand-glyph rect{fill:#2e3036}
+body.edition:not(.projector) .gh-you{color:#b8c6ff}body.edition:not(.projector) .gh-ev{color:#f0c25a}
+}
+
+/* the live reveal keeps your answer and the room's answers in one column beside the text, so neither column opens a gap in the other (loop 18) */
+.rv-side{display:contents}
+@media (max-width:700px){.rv-side>figure.gap{order:5}.rv-side>section.gap{order:6}}
+@media (min-width:1200px){.rv-side{display:block;grid-column:2!important;grid-row:1/span 12}.rv-side>.gap{margin-top:0}.reveal:has(.rv-side){grid-template-rows:repeat(11,auto) 1fr}}
 /* Instructor console additions */
 .field{height:46px;border:1px solid var(--rule);border-radius:var(--r-ctl);padding:0 12px;background:var(--surface)}
 .join-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 24px}
@@ -1179,9 +1204,9 @@ body.projector .join-wait+.play-grid .stage-h{font-size:calc(var(--u)*3)}
 body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*2)}
 /* the open question uses the height the slim strip gives back */
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){min-height:calc(100vh - var(--u)*6.4)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{font-size:calc(var(--u)*2.47)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*1.75)}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .present-opts li{font-size:calc(var(--u)*2)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{font-size:calc(var(--u)*3*var(--q,1));line-height:1.14}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{font-size:calc(var(--u)*1.75*var(--q,1))}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .present-opts li{font-size:calc(var(--u)*2*var(--q,1))}
 body.projector .join-slim .kicker,body.projector .join-slim+.play-grid>.card:not(:has(.rv)) :is(.kicker,.stage-meta,.fc-ask,.count-row span),body.projector .join-wait+.play-grid>.card:not(:has(.rv)) .count-row span{font-size:max(20px,calc(var(--u)*1.57))}
 body.projector:has(.stg-spot) .join-banner{display:none}body.projector .stg-spot{min-height:calc(100vh - var(--u)*3)}
 /* the reveal and the first results screen */
@@ -1222,6 +1247,20 @@ body.projector:has(.stg-spot) .join-banner{display:none}body.projector .stg-spot
 .stg-play .late{animation:stg-in .45s ease-out var(--late) backwards}
 .stg-play .stg-panel:not(.late) .stg-track i.ev{animation:stg-mark .45s linear var(--late) backwards}
 @media (prefers-reduced-motion:reduce){.stg-play .late,.stg-play .stg-panel:not(.late) .stg-track i.ev{animation:none}}
+
+/* the closing screen (loop 18): names at reading size, bars with the guessing mark */
+.stg-fin .stg-panel:first-child{flex:0 0 32%}.stg-fin .stg-panel h3{color:#e8b23a}
+.fin-top{list-style:none;margin:auto 0;padding:0;display:grid;gap:calc(var(--u)*2)}
+.fin-top li{display:grid;grid-template-columns:1.1em minmax(0,1fr) auto;gap:0 calc(var(--u)*.8);align-items:baseline;font-size:calc(var(--u)*2.5)}
+.fin-top strong{font-weight:700;line-height:1.15;overflow-wrap:anywhere}.fin-top b{font-size:calc(var(--u)*4);line-height:1;font-weight:800}.fin-top li:first-child b{color:#e8b23a}
+.fin-top small{grid-column:2/-1;font-size:calc(var(--u)*1.6);color:#c9c9c9}.fin-rk{color:#c9c9c9}
+.fin-rows{list-style:none;margin:0;padding:0}
+.stg-fin .fin-rows .stg-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 4.4ch}
+.stg-fin .fin-rows .stg-row b{font-size:calc(var(--u)*2.4)}
+.stg-fin .stg-track{position:relative;overflow:visible}
+.fin-guess{position:absolute;top:calc(var(--u)*-.35);bottom:calc(var(--u)*-.35);width:3px;margin-left:-1px;background:#e8b23a}
+.fin-key .fin-guess{position:static;display:inline-block;height:calc(var(--u)*1.5);margin:0 calc(var(--u)*.8) 0 0;vertical-align:-15%}
+.projector .present-opts{list-style:none;padding-left:0;margin-left:0}
 </style></head>
 <body>
 <header class="bar"><div class="bar-in"><a class="brand" href="./">The Human Variable</a><span class="kicker" style="margin-left:auto">Instructor console</span></div></header>
@@ -3651,7 +3690,7 @@ function rankList(c) {
 }
 function stage() {
   const s = state, c = s.challenge ? BY[s.challenge] : null;
-  if (s.phase === 'results' && s.scoreboard) return (spotOn && document.body.classList.contains('projector') && spotlight(s.scoreboard)) || results(s.scoreboard);
+  if (s.phase === 'results' && s.scoreboard) return (document.body.classList.contains('projector') && ((spotOn === 1 && spotlight(s.scoreboard)) || (spotOn && finale(s.scoreboard)))) || results(s.scoreboard);
   const sq = seq();
   if (!c && sq) return `<div class="panel card"><h2 class="q stage-h">${esc(sq.title)}</h2><p class="scene">${esc((PRESETS[state.preset] || {}).blurb || '')}</p><p class="scene">Open the link on your laptop. If a page asks for a code, type the code above and press Join a class. The first decision opens here.</p><div class="count-row joined-n"><b class="num" id="joined-count">${state.participants || 0}</b><span>${state.participants === 1 ? 'person has' : 'people have'} joined</span></div><div class="next-row proj-controls">${nextButton()}</div></div>`;   // the projected waiting screen speaks to the room; the Next button is the instructor's
   if (!c) return `<div class="panel card"><h2 class="q">Nothing open yet.</h2><p class="scene">Pick a decision on the right. Students see a waiting screen until you open one.</p></div>`;
@@ -3679,7 +3718,7 @@ function stage() {
 // ---- The projected reveal as a stage (loop 16): the laptops carry the explanation, the scoring rule and the lessons, the screen carries one answer.
 // On the press that reveals, the room's answers come first and the study's result about 1.5 s later. A reload, a window opened later and
 // prefers-reduced-motion show the final state at once: only a window that itself saw the answers turn into the reveal plays the delay.
-const STUDY_DELAY = 1500; let revealAt = 0, spotOn = false;
+const STUDY_DELAY = 1500; let revealAt = 0, spotOn = 0;   // the projected results after a press: 1 the biggest miss, 2 the closing screen; 0 after a reload, the full card
 function noteReveal(prev, next) {
   if (next.phase !== 'revealed') { revealAt = 0; return }
   if (prev && prev.challenge === next.challenge && (prev.phase === 'open' || prev.phase === 'closed') && !matchMedia('(prefers-reduced-motion: reduce)').matches) revealAt = performance.now();
@@ -3732,6 +3771,25 @@ function spotlight(sb) {
   else { const right = d.format === 'multi' ? c.multiAnswers.map(i => q(c.options[i])).join(' and ') : d.format === 'allocate' ? '' : q(c.options[c.answer]); if (!right) return '';
     room = big(pct, `of ${who} chose ${d.miss.parts.slice(1, d.format === 'multi' ? 4 : 2).map(x => x[1]).join('')}`); study = big(right, '') }
   return `<div class="stg stg-spot"><h2 class="stg-head stage-h sb-title" tabindex="-1"${headSize('Where most of the room agreed, and the evidence did not')}>Where most of the room agreed, and the evidence did not</h2><p class="spot-q"><strong>${esc(d.title)}${/[.?!]$/.test(d.title) ? '' : '.'}</strong> ${d.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p><div class="stg-panels">${stagePanel('This room', '', room)}${stagePanel('The study', '', study)}</div>${line ? `<p class="spot-line">${line}</p>` : ''}<div class="next-row proj-controls"><button class="btn btn-solid" data-act="results-all">Show all the room’s results</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>`;
+}
+
+// How often a guess would match, for one decision: every way to answer that counts as a match, over every way to answer
+function chanceOf(c) {
+  const fact = n => n <= 1 ? 1 : n * fact(n - 1), n = (c.options || []).length, f = c.format;
+  if (f === 'forecast') return .5;
+  if (f === 'choice' || f === 'causal') return 1 / n;
+  if (f === 'rank' && !(c.rankTies || []).length) return 1 / fact(n);
+  if (f === 'multi') { const k = c.pick || c.multiAnswers.length; return fact(k) * fact(n - k) / fact(n) }
+  if (f === 'estimate' && c.estimate.tolerance != null) { const e = c.estimate, s = e.step || 1; return (Math.floor((Math.min(e.max, e.target + e.tolerance) - Math.max(e.min, e.target - e.tolerance)) / s) + 1) / (Math.round((e.max - e.min) / s) + 1) }
+  return null;
+}
+// The closing screen of a class session (loop 18): the top three and the share of the room that matched each study, with what a guess would give marked on every bar
+function finale(sb) {
+  if (!seq() || !sb.decisions.length || sb.decisions.some(d => !BY[d.id])) return '';
+  const rows = sb.decisions.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1)), all = sb.top.length > 0 && sb.top.every(p => p.answered === sb.n_decisions), head = 'How this room did against the evidence';
+  const bars = `<ol class="stg-rows fin-rows">${rows.map(d => { const g = chanceOf(BY[d.id]); return `<li class="stg-row"><span class="stg-lab">${esc(d.title)}</span><span class="stg-track"><i style="width:${d.share || 0}%"></i>${g == null ? '' : `<em class="fin-guess" style="left:${(g * 100).toFixed(1)}%"></em>`}</span><b class="num">${d.share == null ? 'none' : d.share + '%'}</b></li>` }).join('')}</ol><p class="stg-cap fin-key"><em class="fin-guess"></em>What guessing alone would give</p>`;
+  const top = sb.top.length ? `<ol class="fin-top">${sb.top.map((p, i) => `<li><span class="fin-rk num" aria-hidden="true">${i + 1}</span><strong>${esc(p.name || 'Participant ' + p.number)}</strong><b class="num">${p.average == null ? '' : String(p.average).replace(/^-/, '\u2212')}</b>${all ? '' : `<small>${p.answered} of ${sb.n_decisions} answered</small>`}</li>`).join('')}</ol><p class="stg-cap">${all ? 'Average score out of 100' : 'Most decisions answered, then average score out of 100'}</p>` : '<p class="stg-cap">No answers yet.</p>';
+  return `<div class="stg stg-fin"><h2 class="stg-head stage-h sb-title" tabindex="-1"${headSize(head)}>${head}</h2><div class="stg-panels">${stagePanel('Top three', '', top)}${stagePanel('Share of the room that matched the study', '', bars)}</div><p class="stg-take"><span class="sb-take-k">Takeaway</span> Before you launch a fix, ask what it tells people.</p><div class="next-row proj-controls"><button class="btn btn-quiet proj-hide" data-act="lobby">Back to waiting screen</button><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button></div></div>`;
 }
 
 // The revealed causal diagram for the projector: the stored layout on a 700-wide canvas, the asked-about link dashed in amber (review 32, m7)
@@ -3884,6 +3942,8 @@ function fitProjector() {   // the projected page always fits its screen, at 128
   const sum = qs('.sb-card .sb-sum'), sm = qs('.sb-main'), sl = qs('.sb-list');   // the room's totals and the controls close whichever results column ends higher
   if (sum && sm && sl) { const ctl = sum.nextElementSibling, low = () => Math.max(sm.getBoundingClientRect().bottom, sl.getBoundingClientRect().bottom);
     sl.append(sum, ctl); const inList = low(); sm.append(sum, ctl); if (low() > inList) sl.append(sum, ctl) }
+  const open = qs('.join-slim+.play-grid>.card:not(:has(.rv))');   // an open question grows until it fills its card: the back row reads it from there (loop 18)
+  if (open) { const set = q => { open.style.setProperty('--q', q.toFixed(3)); keepLegible(1); return bottom() <= innerHeight + 1 }; let lo = .8, hi = 1.6; if (set(hi)) return; if (set(lo)) { for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (set(mid)) lo = mid; else hi = mid } set(lo); return } set(1) }
   if (bottom() <= innerHeight + 1) {   // the results card has fixed sizes, so a larger screen enlarges it until it fills the height (loop 16)
     if (!qs('.sb-card')) return;
     let lo = 1, hi = 2; const grow = x => { b.style.zoom = x.toFixed(3); keepLegible(x); const d = document.documentElement; return bottom() <= innerHeight - 4 && d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth + 1 };
@@ -3931,8 +3991,8 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act;
   if (a === 'close' || a === 'reveal' || a === 'lobby') { showPicker = false; await control(a); return }
   if (a === 'projector') { document.body.classList.toggle('projector'); const on = document.body.classList.contains('projector'); try { on ? sessionStorage.setItem('thv:projector', S ? S.code : '1') : sessionStorage.removeItem('thv:projector') } catch { } if (on) scrollTo(0, 0); render(); dispatchEvent(new Event('resize')); if (on) qs('.stage-h')?.focus({ preventScroll: true }); return }   // scrolled to the top first and refitted after the render: a console scrolled down to its Projector view button was measured as already fitting (loop 13); re-rendered so the projected reveal places its controls in the evidence column   // the resize event refits a reveal or results screen that was already showing when the view was toggled, in a window that never changes size (loop 13)   // re-rendered: the projected reveal places its controls in the evidence column
-  if (a === 'results-all') { spotOn = false; rerender(); qs('.sb-title')?.focus({ preventScroll: true }); return }   // the second press: the full results card
-  if (a === 'results') { showPicker = false; spotOn = document.body.classList.contains('projector'); await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
+  if (a === 'results-all') { spotOn = 2; rerender(); qs('.sb-title')?.focus({ preventScroll: true }); return }   // the second press: the full results card
+  if (a === 'results') { showPicker = false; spotOn = document.body.classList.contains('projector') ? 1 : 0; await control('results'); qs('.sb-title')?.focus({ preventScroll: true }); return }
   if (a === 'preset-load') { await control('preset', qs('#preset-pick').value); return }
   if (a === 'preset-clear') { await control('preset', ''); return }
   if (a === 'picker') { showPicker = true; rerender(); qs('#f-q')?.focus(); return }
