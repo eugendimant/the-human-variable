@@ -886,3 +886,4 @@ body.edition:not(.projector) .gh-you{color:#b8c6ff}body.edition:not(.projector) 
 .rv-side{display:contents}
 @media (max-width:700px){.rv-side>figure.gap{order:5}.rv-side>section.gap{order:6}}
 @media (min-width:1200px){.rv-side{display:block;grid-column:2!important;grid-row:1/span 12}.rv-side>.gap{margin-top:0}.reveal:has(.rv-side){grid-template-rows:repeat(11,auto) 1fr}}
+body.edition .focus-card .q{text-wrap:pretty}   /* a long class question in large type fills its lines and never ends on a stray word (loop 19) */

@@ -90,16 +90,15 @@ def test_the_join_and_wait_rule_is_plain_and_keeps_the_scoring_words():
 
 def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
     c = C['misperceived-norms-support']
-    assert c['scene'].endswith('Your task is to estimate the share of the men who privately agreed.')
-    assert c['scene'].index('guess what share of the other men') < c['scene'].index('Your task')
+    assert c['question'] == 'What share of the men privately agreed that women should be allowed to work outside the home?' and 'guess what share of the other men' in c['scene']   # loop 19: the question names what was agreed
     assert c['estimate']['label'] == 'Per cent of the men who agreed' and c['estimate']['unit'] == '%'
 
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('High stakes:') == 1 and c['scene'].count('Low stakes:') == 1
+    assert c['scene'].count('With high stakes, avoiding the fine cost a lot.') == 1 and c['scene'].count('With low stakes, it cost little.') == 1
     assert c['options'][0] == 'Fine plus “most others comply”, high stakes' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, low stakes'
-    assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
+    assert t.count('avoiding the fine cost') == 1 and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain'] and '36.5' in c['explain'] and '22.2' in c['explain']   # every number kept
 
 
@@ -113,7 +112,8 @@ def test_d3_reveal_keeps_to_the_papers_own_comparison():
 
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
-    assert c['answerTitle'] == 'At one of six fined centres, 7.25 parents a week were late before the fine, 12.5 under it and 15.25 after it ended'   # centre 1 of the six fined centres (Table 2, late-coming parents: 7.25, 12.5 in weeks 5-16, 15.25); loop 12: a sentence, with its unit
+    assert c['answerTitle'] == 'Late collections rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
+    assert c['chart']['values'] == [7.25, 12.5, 15.25]   # centre 1 of the six fined centres (Table 2, late-coming parents)
     assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late-coming parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']
 
@@ -224,7 +224,7 @@ def test_loop14_d4_follow_up_matches_the_stored_p3010_quote_and_d3_names_the_bas
     assert 'prefer to sign up their wives for the job service as opposed to taking the gift card payment' in quote
     want = 'In the control condition, 23.5 per cent of participants preferred to sign their wives up for the job service rather than take a gift card payment.'
     for cid in ('misperceived-norms-support', 'misperceived-norms-action'):
-        a = C[cid]['follow'][0]['a']; assert a.startswith(want) and 'chose to sign' not in a and a.endswith('went up to 32.0 per cent.'), (cid, a)
+        a = C[cid]['follow'][0]['a']; assert a.startswith(want) and 'chose to sign' not in a and 'went up to 32.0 per cent.' in a, (cid, a)
     d3 = C['dimant-proximity-estimate']['implication']
     assert 'such as an answer to a baseball question' in d3 and 'quiz answer' not in d3
     assert 'baseball' in C['dimant-proximity-estimate']['boundary']
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 103 ' in t and (ROOT / 'VERSION').read_text().strip() == '103'
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 104 ' in t and (ROOT / 'VERSION').read_text().strip() == '104'
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():

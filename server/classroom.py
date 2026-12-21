@@ -342,9 +342,9 @@ class Store:
     def mine(self, code: str, token: str) -> dict | None:
         """One participant's own record over the revealed decisions, for their phone at the results: the same integer the projector shows."""
         num = self._participant(code, token)
-        p = self._tally(code)[4].get(num)
+        tally = self._tally(code); p = tally[4].get(num)
         if not p: return None
-        return {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched']}
+        return {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched'], 'room': half_up(100 * sum(r[3] for r in tally[3]) / len(tally[3]))}
 
     def scoreboard(self, code: str) -> dict:
         """The room against the evidence, over every decision this session has revealed, from the stored responses.
@@ -370,7 +370,7 @@ class Store:
             if CHALLENGES[cid]['format'] == 'poll' and CHALLENGES[cid].get('compare') in CHALLENGES:
                 cmp = self.aggregate(code, cid).get('compare')
                 if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']} | ({'towards': cmp['towards']} if 'towards' in cmp else {})
-        return {'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
+        return {'answerers': len(people), 'meanMatched': sum(p['matched'] for p in people.values()) / len(people) if people else None, 'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
                 'meanScore': half_up(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
                 'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
 

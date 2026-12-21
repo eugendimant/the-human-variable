@@ -163,7 +163,7 @@
   // Best bank-wide average raw score of a no-information estimate strategy: one constant value everywhere (0.242), the same
   // slider position everywhere (0.210) or a random position (lower). A format constant, like 0.5 for a forecast, so every
   // correct estimate earns full credit and no blind strategy earns skill on average.
-  const EST_BASE = 0.245;
+  const EST_BASE = 0.225;
   function skill(c, raw) { const b = baseline(c); return b >= 1 ? 0 : (raw - b) / (1 - b) }
 
   const api = { score, ready, baseline, skill, EST_BASE, statedProbability, calibration, toCalibrationRecord, formats: Object.keys(scorers) };

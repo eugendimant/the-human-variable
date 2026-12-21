@@ -385,9 +385,9 @@
    "Fine plus “most think it’s right”, low stakes"
   ],
   "options": [
+   "A message alone, without a fine",
    "Fine plus “most others comply”, high stakes",
    "Fine plus “most think it’s right”, low stakes",
-   "Norm message alone",
    "Small fine alone"
   ]
  },
@@ -418,10 +418,10 @@
    "Far more spread out, towards both ends"
   ],
   "options": [
-   "Clustered at the safe middle option",
+   "As close together as after a tight norm",
+   "Clustered in the safe middle, around 2",
    "Far more spread out, towards both ends",
-   "Followed the larger of the two camps",
-   "Spread out about as much as after a tight norm"
+   "Followed the larger of the two camps"
   ]
  },
  "axe11": {
