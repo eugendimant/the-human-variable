@@ -120,8 +120,8 @@ function projDag(d) {
 }
 // The headline of the before-and-after reveal: how many of those who answered both polls changed their answer, in words that stay right for none and for one,
 // and the direction only when the bank names the option the message points at (messageTowards), so it is never a guess
-// People moved both ways when more answered differently than the bars' net change needs: those changes cancel in the totals
-const CANCEL_NOTE = 'Changes in both directions cancel in the totals.';
+// More people changed than the bars' net change needs (moved is above the sum of the options' gains), so some moved the other way and the totals change by less than the number who changed
+const CANCEL_NOTE = 'Some people moved the other way, so the totals change by less than the number who changed.';
 function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Math.max(0, v - m.bothBefore[i]), 0); return m.moved > net }
 function cmpHead(m) {
   const big = m.both === 0 ? 'Nobody has answered both polls yet' : m.both === 1 ? `The one person who answered both ${m.moved ? 'changed' : 'kept'} their answer` : m.moved === 0 ? `None of the ${m.both} who answered both changed their answer` : `${m.moved} of ${m.both} who answered both changed their answer`;
@@ -145,7 +145,7 @@ function reveal(c, a) {
   const dotStrip = (a, ev, band, unit, evText, also = null) => { const W = 900, L = 24, R = W - 24, base = 180, top = 72, sx = v => L + (Math.min(a.hi, Math.max(a.lo, v)) - a.lo) / (a.hi - a.lo) * (R - L), m = x => String(x).replace(/^-/, '\u2212') + unit;
     // every answer at its own value (audit 31, M4): stacked dots while they fit the height, bars with counts when a class is too large for dots
     const pts = a.points || a.hist.map((n, i) => [a.lo + (i + .5) * (a.hi - a.lo) / a.hist.length, n]), mx = Math.max(1, ...pts.map(p => p[1])), xs = pts.map(p => sx(p[0])), gap = Math.min(40, ...xs.slice(1).map((x, i) => x - xs[i]).filter(d => d > 0));
-    const r = Math.min(9, (base - top) / (2 * mx), gap / 2);
+    const r = Math.min(10, (base - top) / (2 * mx));   // as large as the stack's height allows (loop 14: dots of about 6 px on the screen, readable from the back); neighbours that sit close may touch, the outline keeps them apart
     const marks = r >= 2.5 ? pts.flatMap(([v, n]) => Array.from({ length: n }, (_, k) => `<circle cx="${sx(v)}" cy="${base - r - k * 2 * r}" r="${Math.max(1.5, r - .8)}" class="ds-dot"/>`)).join('')
       : pts.map(([v, n]) => { const h = Math.max(4, n / mx * (base - top)), bw = Math.max(2, Math.min(12, gap * .8)); return `<rect x="${sx(v) - bw / 2}" y="${base - h}" width="${bw}" height="${h}" class="ds-dot"/>${n === mx ? `<text x="${Math.min(R - 24, Math.max(L + 24, sx(v)))}" y="${base - h - 8}" text-anchor="middle" class="ds-tick">${n}</text>` : ''}` }).join('');
     const b0 = band != null ? Math.max(a.lo, ev - band) : null, b1 = band != null ? Math.min(a.hi, ev + band) : null;
@@ -160,7 +160,7 @@ function reveal(c, a) {
   else if (a.hist) { const ev = f === 'estimate' ? c.estimate.target : c.forecast.truth ? 100 : 0, w = (a.hi - a.lo) / a.hist.length; const u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%'; const eb = Math.min(a.hist.length - 1, Math.floor((ev - a.lo) / w)), used = a.hist.map((h, i) => h || i === eb ? i : -1).filter(i => i >= 0), b0 = Math.min(...used), b1 = Math.max(...used), H = a.hist.slice(b0, b1 + 1);   // only the span of bins between the lowest and highest answer (and the evidence), so three answers are not ten rows (review 39, I-5)
     chart = bars(H.map((_, k) => `${Math.round(a.lo + (b0 + k) * w)} to ${Math.round(a.lo + (b0 + k + 1) * w) - (w >= 2 && b0 + k < a.hist.length - 1 ? 1 : 0)}${u}`), H,   /* bins do not share an end: 0 to 9, 10 to 19, and the last one to 100 (review 40) */ [eb - b0], '', null, Math.max(1, a.n), null, f === 'estimate' ? `the study, ${c.estimate.target}${u}` : c.forecast.truth ? 'the claim is true' : 'the claim is false') + `<p class="kicker">Room median ${a.median}${u}.</p>` }   // the unit on every bin and the evidence named on its own row (review 38, m7)
   if (a.meanPosition) { const tieOf = i => (c.rankTies || []).find(t => t.includes(i)), place = k => { const g = tieOf(c.rankAnswer[k]); return g ? Math.min(...g.map(x => c.rankAnswer.indexOf(x))) : k };   // tied options share the higher place, "1=" (review 29, m8)
-    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}${movedLine(a)}`;
+    chart = `<ol class="rank-proj">${c.rankAnswer.map((i, k) => `<li><span class="rp-badge${place(k) === 0 ? ' top' : ''}">${place(k) + 1}${tieOf(i) ? '=' : ''}</span><span class="rp-name">${esc(c.options[i])}${c.rankValues && c.rankValues[i] ? `<small>${esc(String(c.rankValues[i]).replace(/-(?=\d)/g, '−'))}</small>` : ''}</span></li>`).join('')}</ol>${(c.rankTies || []).length ? '<p class="kicker">= marks places the study did not separate.</p>' : ''}`;
     chart = '<p class="rp-cap" aria-hidden="true"><span>The study’s order. Score: the share of pairs in the study’s order.</span></p>' + chart; }   // one header, the measured value beside each name, a one-line key: the reveal fits one screen (review 37, m1)
   if (a.meanShare) { const o = order(c), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; chart = bars(o.map(x => x.t), o.map(x => a.meanShare[x.i]), o.map((x, k) => best.includes(x.i) ? k : -1).filter(k => k >= 0), ' pts', null, 100, null, 'worked best') + `<p class="kicker">Average share of the budget. Reported effects: ${c.options.map((o, i) => { const v = String(c.allocate.valueLabels ? c.allocate.valueLabels[i] : c.allocate.values[i]); return esc(o) + (/^baseline$/i.test(v) ? ' (baseline)' : ' ' + esc(v.replace('(n.s.)', ', not significant').replace(' ,', ','))) }).join('. ')}.</p>` }
   if (a.taskCounts) { const right = c.delegate.tasks.map((t, i) => [t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)), tot = a.taskCounts.map(r => Object.values(r).reduce((x, y) => x + (y || 0), 0)), n = Math.max(1, ...tot);
@@ -172,12 +172,6 @@ function reveal(c, a) {
     <div class="lessons"><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div></div><p class="kicker rv-cite">${esc(s.authors)} (${s.year}), ${esc(s.venue)}.</p></div>`;
 }
 
-// Said plainly on a phone or laptop, and not at all on the projector: "starting order" is never shown there (loop 13). Answers that stayed within one swap of the
-// starting order still count in the average, so the line only says they exist.
-function movedLine(a) {
-  const n = a.n || 0, m = a.nMoved || 0; if (!n || m >= n) return '';
-  return `<p class="rp-first proj-hide">${n === 1 ? 'The answer stayed' : m ? 'Some answers stayed' : 'Every answer stayed'} close to the starting order.</p>`;
-}
 
 // What guessing alone would match, in plain words, for the decisions on this screen: the chance differs by format
 function chanceNote(sb) {

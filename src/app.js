@@ -150,7 +150,7 @@ function finalize(c, response, confidence) {
   const res = S.score(c, response);
   const rec = { id: c.id, format: c.format, score: Math.round(res.score * 1000) / 1000, correct: res.correct, confidence, response, at: new Date().toISOString(), seed: st.seed, detail: res.detail, title: c.title, answerTitle: c.answerTitle, implication: c.implication };
   if (c.format === 'forecast') rec.outcome = c.forecast.truth ? 1 : 0;
-  { const w = answerWords(c, response); if (w) { rec.said = w.said; rec.found = w.found } }
+  { const w = answerWords(c, response); if (w) { rec.said = w.said; rec.found = w.found; rec.dist = w.dist } }
   rec.base = S.baseline(c);   // computed while the evidence is loaded
   if (c.format === 'allocate' && Array.isArray(response)) { const cr = S.toCalibrationRecord(c, { format: 'allocate', response, correct: res.correct }); if (cr) rec.topBest = cr.outcome === 1 }   // stored now: the served bank has no answers after a reload
   if (c.format === 'poll') { rec.poll = true; st.polls.push(rec); return rec }   // the room's own choice: no score, never in the record, the round or calibration
@@ -447,7 +447,7 @@ function play() {
   const nextLabel = st.i >= st.deck.length - 1 ? 'See how you did' : c.case && c.case.step < c.case.of ? 'Next step' : 'Next decision';
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.answerTitle)}</h1>
-      <p class="verdict">${rec.missed ? '<strong>You did not answer this one.</strong>' : c.format === 'poll' ? `${c.compare && st.room && st.room.answers && st.room.answers[c.compare] != null ? `<strong>${st.room.answers[c.compare] === rec.response ? 'You kept your answer.' : `Before the message you chose ${esc(c.options[st.room.answers[c.compare]] ?? '')}. After it you chose ${esc(c.options[rec.response] ?? '')}.`}</strong> ` : ''}<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${rec.correct ? 'Your answer matched the study.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.'}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (st.room || EDITION) ? `<p class="score-how">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
+      <p class="verdict">${rec.missed ? `<strong>You did not answer this one.</strong>${st.room && st.room.lockClosed === c.id ? ' ' + CLOSED_LOCK : ''}` : c.format === 'poll' ? `${c.compare && st.room && st.room.answers && st.room.answers[c.compare] != null ? `<strong>${st.room.answers[c.compare] === rec.response ? 'You kept your answer.' : `Before the message you chose ${esc(c.options[st.room.answers[c.compare]] ?? '')}. After it you chose ${esc(c.options[rec.response] ?? '')}.`}</strong> ` : ''}<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${rec.correct ? 'Your answer matched the study.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.'}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (st.room || EDITION) ? `<p class="score-how">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
       ${rec.missed || c.format === 'poll' ? '' : gapFigure(c, rec)}
       ${st.room && st.room.agg ? classPanel(c, st.room.agg) : ''}
       <p class="reveal-body">${esc(c.explain)}</p>
@@ -800,25 +800,25 @@ function roomMine() {   // the participant's own record in this room: the averag
 function answerWords(c, r) {
   const o = i => c.options && c.options[i], list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
   switch (c.format) {
-    case 'estimate': { const u = c.estimate.unit ?? '%'; return typeof r === 'number' ? { said: `${mn(r)}${u}`, found: `${mn(c.estimate.target)}${u}` } : null }
-    case 'forecast': return typeof r === 'number' ? { said: r === 50 ? '50%, unsure' : `${r > 50 ? 'True' : 'False'}, ${Math.max(r, 100 - r)}% sure`, found: c.forecast.truth ? 'True' : 'False' } : null;
-    case 'choice': case 'causal': return Number.isInteger(r) && o(r) ? { said: o(r), found: o(c.answer) } : null;
-    case 'multi': return Array.isArray(r) && r.every(i => o(i)) ? { said: list(r.map(o)), found: list(c.multiAnswers.map(o)) } : null;
-    case 'rank': return Array.isArray(r) && r.every(i => o(i)) ? { said: r.map(o).join(', then '), found: c.rankAnswer.map(o).join(', then ') } : null;
-    case 'allocate': { if (!Array.isArray(r) || !c.allocate) return null; const top = r.indexOf(Math.max(...r)), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; return { said: `most points on ${o(top)}`, found: `${list(best.map(o))} worked best` } }
+    case 'estimate': { const u = c.estimate.unit ?? '%'; return typeof r === 'number' ? { said: `${mn(r)}${u}`, found: `${mn(c.estimate.target)}${u}`, dist: Math.abs(r - c.estimate.target) / Math.max(1e-9, c.estimate.max - c.estimate.min) } : null }
+    case 'forecast': return typeof r === 'number' ? { said: r === 50 ? '50%, unsure' : `${r > 50 ? 'True' : 'False'}, ${Math.max(r, 100 - r)}% sure`, found: c.forecast.truth ? 'True' : 'False', dist: Math.abs(r - (c.forecast.truth ? 100 : 0)) / 100 } : null;
+    case 'choice': case 'causal': return Number.isInteger(r) && o(r) ? { said: o(r), found: o(c.answer), dist: 1 } : null;
+    case 'multi': return Array.isArray(r) && r.every(i => o(i)) ? { said: list(r.map(o)), found: list(c.multiAnswers.map(o)), dist: 1 - S.score(c, r).score } : null;
+    case 'rank': return Array.isArray(r) && r.every(i => o(i)) ? { said: r.map(o).join(', then '), found: c.rankAnswer.map(o).join(', then '), dist: 1 - S.score(c, r).score } : null;
+    case 'allocate': { if (!Array.isArray(r) || !c.allocate) return null; const top = r.indexOf(Math.max(...r)), best = c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]; return { said: `most points on ${o(top)}`, found: `${list(best.map(o))} worked best`, dist: 1 - S.score(c, r).score } }
     default: return null;
   }
 }
 // One personal line above the list, from the person's own lowest score: what they said and what the study found (council loop 5). Nothing when their lowest score still matched the evidence.
 function biggestMiss(recs) {
   let low = null;
-  for (const r of recs) if (r.said && r.found && !r.correct && (!low || r.score < low.score)) low = r;
+  for (const r of recs) if (r.said && r.found && !r.correct && (!low || r.score < low.score || (r.score === low.score && (r.dist || 0) > (low.dist || 0)))) low = r;   // equal scores (several at 0): the largest miss by distance, never just the first zero (loop 14)
   if (!low) return '';
   const end = t => String(t).replace(/[.\s]+$/, ''), title = String(low.title || (BY_ID[low.id] || {}).title || '');
   return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.</p>`;
 }
 // "N of M who answered both changed their answer" in plain words for zero, one and many
-const CANCEL_NOTE = 'Changes in both directions cancel in the totals.';
+const CANCEL_NOTE = 'Some people moved the other way, so the totals change by less than the number who changed.';
 function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Math.max(0, v - m.bothBefore[i]), 0); return m.moved > net }
 function changedLine(moved, both) {
   if (both === 1) return moved ? 'The one person who answered both changed their answer.' : 'The one person who answered both kept their answer.';
@@ -834,6 +834,12 @@ function adoptStored(d, R) {   // a reloaded laptop: the room already holds an a
   if (d.phase === 'revealed' && c.answerTitle) { const rec = finalize(c, a, null); rec.room = R.code; st.pending = null }
   if (st.view === 'play') render(true);
 }
+const CLOSED_LOCK = 'Answers had closed before you locked. This one is not counted.';
+function dropRoomAnswer(c, R) {   // a lock the server refused: no pending answer, no stored echo, no record scored at reveal, so this phone agrees with the room
+  st.pending = null; if (R.answers) delete R.answers[c.id];
+  const mine = r => r.id === c.id && r.room === R.code;
+  if (st.session.some(mine) || st.polls.some(mine)) { st.session = st.session.filter(r => !mine(r)); st.polls = st.polls.filter(r => !mine(r)); records = records.filter(r => !mine(r)); store.set(REC_KEY, records) }
+}
 async function roomSubmit(c, rec, auto = false) {
   const R = st.room, prev = R.failed;
   if (!auto) { R.sent = false; R.failed = null; render(); roomFocus() }
@@ -846,7 +852,8 @@ async function roomSubmit(c, rec, auto = false) {
       if (r.ok && typeof d.accepted !== 'boolean') throw Error('not the class server')   // a captive portal or proxy page is not a receipt (review 36, m2)
       if (r.ok && d.accepted === false && d.answer != null) { rec.response = d.answer; if (st.pending) st.pending.response = d.answer; st.room.answers = st.room.answers || {}; st.room.answers[c.id] = d.answer }   // the room holds the first answer: the screen shows that one, never the second (council loop 6, M-5)
       if (r.ok) { R.failed = null; R.sent = true; R.sentMsg = 'Your answer is in.'; render(); roomFocus(); clearTimeout(R.timer); roomPoll(); return }   // refresh the room count now, not at the next poll
-      if (r.status === 409 || r.status === 400 || r.status === 403) { R.failed = null; R.sent = true; R.sentMsg = d.error; render(); roomFocus(); return }
+      if (r.status === 409) { R.failed = null; R.sent = true; R.sentMsg = CLOSED_LOCK; R.lockClosed = c.id; dropRoomAnswer(c, R); render(); roomFocus(); return }   // the server refused it after Reveal or Stop: nothing of it stays on this phone (loop 14, D-M1)
+      if (r.status === 400 || r.status === 403) { R.failed = null; R.sent = true; R.sentMsg = d.error; render(); roomFocus(); return }
       wait = st0 === 429 ? Math.max(800, 1000 * ra) : 800 * (k + 1); busy = st0 === 429;
     } catch { wait = 800 * (k + 1); busy = false }
     if (!auto && k < 5) await new Promise(z => setTimeout(z, wait + Math.random() * 400));
@@ -897,22 +904,16 @@ function classPanel(c, a) {
     body = hbars(rows.map(r => r[0]), rows.map(r => r[1]), [t ? 0 : 1], rows.map(r => `${r[1]} of ${a.n}`), '(the study’s answer)', Math.max(1, a.n)) }   // a claim is true or false: two bars on a phone as on the projector, no median of probabilities (review 46, m-I1)
   else if (a.hist) { const lo = a.lo, hi = a.hi, w = (hi - lo) / a.hist.length, mx = Math.max(1, ...a.hist), ev = f === 'estimate' ? c.estimate.target : (c.forecast.truth ? 100 : 0), ex = 10 + (ev - lo) / (hi - lo) * 320, u = f === 'estimate' ? (c.estimate.unit ?? '%') : '%', evT = f === 'estimate' ? `Study ${mn(ev)}${u}` : `The claim is ${c.forecast.truth ? 'true' : 'false'}`; body = `<svg viewBox="0 0 340 136" role="img" aria-label="The room’s distribution, median ${a.median ?? 'none yet'}">${a.hist.map((h, i) => `<rect x="${10 + i * 32}" y="${106 - h / mx * 72}" width="28" height="${h / mx * 72}" rx="3" fill="#5b6b86" fill-opacity=".8"/>${h ? `<text x="${24 + i * 32}" y="${101 - h / mx * 72}" font-size="11" fill="#56617a" text-anchor="middle">${h}</text>` : ''}`).join('')}<line x1="${ex}" y1="18" x2="${ex}" y2="110" stroke="#e0a01c" stroke-width="3"/><text x="10" y="128" font-size="12" fill="#56617a">${mn(lo)}${u}</text><text x="330" y="128" font-size="12" fill="#56617a" text-anchor="end">${mn(hi)}${u}</text><text x="${ex > 170 ? ex - 6 : ex + 6}" y="13" font-size="12" font-weight="700" fill="#7d5200" text-anchor="${ex > 170 ? 'end' : 'start'}">${esc(evT)}</text></svg><p class="gap-caption">${a.median == null ? 'No answers yet.' : `Room median ${a.median}${f === 'estimate' ? (c.estimate.unit ?? '%') : '%'}.`}</p>` }
   else if (a.meanPosition) { const o = c.rankAnswer, n = c.options.length, top = (c.rankTies || []).find(g => g.includes(o[0])) || [o[0]];   // rows in the study's order, first place at the right end of every track, so the study's first and the room's first read the same way (council round 2)
-    body = `<p class="plate-h">The study’s order, first to last.</p><ul class="hist">${o.map((i, k) => `<li><span>${esc(c.options[i])}${top.includes(i) ? ' <em class="ev-note">the study’s first</em>' : ''}</span><span class="num">${(c.rankTies || []).some(g => g.includes(i)) ? Math.min(...(c.rankTies.find(g => g.includes(i))).map(x => o.indexOf(x))) + 1 + '=' : k + 1}</span></li>`).join('')}</ul>` + movedLine(a) }   // plain rows, no axis: the lower number is nearer the top, said once (council loop 4)
+    body = `<p class="plate-h">The study’s order, first to last.</p><ul class="hist">${o.map((i, k) => `<li><span>${esc(c.options[i])}${top.includes(i) ? ' <em class="ev-note">the study’s first</em>' : ''}</span><span class="num">${(c.rankTies || []).some(g => g.includes(i)) ? Math.min(...(c.rankTies.find(g => g.includes(i))).map(x => o.indexOf(x))) + 1 + '=' : k + 1}</span></li>`).join('')}</ul>` }   // plain rows, no axis: the lower number is nearer the top, said once (council loop 4)
   else if (a.meanShare) body = hbars(c.options, a.meanShare, (c.allocate.best || [c.allocate.values.indexOf(Math.max(...c.allocate.values))]), a.meanShare.map(v => v == null ? 'none yet' : Math.round(v) + ' pts'), 'worked best', 100);   // the same unit as the player's own split (review 30, m15)
   else if (a.taskCounts) body = `<p class="plate-h">People in the room who routed each task as the evidence suggests</p><ul class="hist">${c.delegate.tasks.map((t, i) => `<li><span>${esc(short(t.text, 60))}</span><span class="num">${[t.answer, ...(t.also || [])].reduce((x, j) => x + (a.taskCounts[i][j] || 0), 0)} of ${a.n}</span></li>`).join('')}</ul>`;
   return `<section class="panel gap" aria-labelledby="class-h"><h2 id="class-h">The room, ${a.n} ${a.n === 1 ? 'answer' : 'answers'}</h2>${f === 'poll' ? '<p class="gap-caption" style="margin:0 0 8px">A poll of the room, with no answer key and no score.</p>' : `<p class="gap-caption" style="margin:0 0 8px">${a.meanScore === null || a.meanScore === undefined ? 'No answers yet.' : `Average score ${mn(a.meanScore)} out of 100. ${a.shareCorrect ?? 0}% matched the evidence${a.meanConfidence !== null ? `, at ${a.meanConfidence}% average confidence` : ''}.`}</p>`}${body}</section>`;
-}
-// Said plainly on a phone or laptop, and not at all on the projector: "starting order" is never shown there (loop 13). Answers that stayed within one swap of the
-// starting order still count in the average, so the line only says they exist.
-function movedLine(a) {
-  const n = a.n || 0, m = a.nMoved || 0; if (!n || m >= n) return '';
-  return `<p class="rp-first">${n === 1 ? 'The answer stayed' : m ? 'Some answers stayed' : 'Every answer stayed'} close to the starting order.</p>`;
 }
 // How a decision is scored, in one sentence taken from scoring.js (council round 2): shown under the score in a live class
 function scoreHow(c) {
   const f = c.format;
   if (f === 'estimate') { const e = c.estimate, u = (e.unit ?? '%') === '%' ? ' percentage points' : ' ' + String(e.unit).trim(), t = e.tolerance; return `Scored out of 100: 100 at the study’s value, 50 at ${mn(t)}${u} away and 0 at ${mn(2 * t)} or more. Within ${mn(t)} counts as a match.` }
-  if (f === 'forecast') return 'Scored out of 100: saying 50% scores 50 whichever way the claim falls. Being sure and right scores close to 100, and being very sure and wrong scores 0.';
+  if (f === 'forecast') return 'Scored out of 100: saying 50% scores 50 whichever way the claim falls. Right and 90 per cent sure scores 98. Wrong and 60 per cent sure scores 28. Wrong and 75 per cent sure or more scores 0.';
   if (f === 'rank') return 'Scored out of 100: the share of pairs you put in the study’s order.';
   if (f === 'multi') { const k = c.multiAnswers.length; return `Scored out of 100: ${Math.round(100 / k)} for each of the study’s ${k} results you picked.` }
   if (f === 'allocate') return 'Scored out of 100: 100 when all your points sit on the option that worked best, and 0 when they all sit on a wrong one.';
@@ -1003,6 +1004,10 @@ function animateReveal() {
 function setRange(el) { el.classList.remove('untouched'); el.style.setProperty('--fill', (el.value - el.min) / (el.max - el.min) * 100 + '%') }
 
 // ---------- events ----------
+// A tap, click or key press on a slider that still shows its starting value is the player's own answer (loop 14, C-A): no input event fires when the value does not change, so Lock stayed disabled at 75 or 50
+const touchSlider = el => { if (el && el.matches && el.matches('input#fc.untouched, input#est.untouched') && !el.disabled && st.phase === 'predict') el.dispatchEvent(new Event('input', { bubbles: true })) };
+document.addEventListener('click', e => touchSlider(e.target));
+document.addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', ' '].includes(e.key)) touchSlider(e.target) });
 document.addEventListener('click', e => {
   if (e.target.closest('[data-home]')) { e.preventDefault(); closeModal(); st.view = 'home'; st.room = st.room; render(true); return }
   const t = e.target.closest('button,[data-close]'); if (!t) return;
@@ -1112,5 +1117,5 @@ if (location.protocol.startsWith('http')) {
 }
 try { document.fonts && document.fonts.ready.then(() => { fitHeadings(qs('#view') || document); balanceReveal(); const old = { ...TW }; for (const k in TW) delete TW[k]; const moved = Object.keys(old).some(k => { const i = k.indexOf('|'); return Math.abs(textWidth(k.slice(i + 1), +k.slice(0, i)) - old[k]) > .5 }); if (moved && document.querySelector('svg.dag')) { const f = document.activeElement && document.activeElement.matches('h1, h2') ? document.activeElement.id || document.activeElement.className : null; render(); if (f) { const e = document.getElementById(f) || document.querySelector('.' + String(f).split(' ')[0]); e && e.focus() } } }) } catch { }   // redraw only if the real font measures differently, and keep focus (audit 33)
 if (PARAM.get('room')) { render(); roomJoin(PARAM.get('room')) } else if (PARAM.get('play') && BY_ID[PARAM.get('play')]) { const c = ALL.find(x => x.id === PARAM.get('play')); if (c) start([c], 1); else render() } else { const v = fromHash(location.hash); if (v !== 'play') st.view = v; render(); if (PARAM.get('play')) notice('That decision link is out of date. Pick a decision from the list.') }
-if (!PUBLIC || PARAM.has('debug')) window.THV = { st, ALL, BY_ID, records: () => records, curated, tutorChips }; // test hook (offline file only)
+if (!PUBLIC || PARAM.has('debug')) window.THV = { st, ALL, BY_ID, records: () => records, curated, tutorChips, biggestMiss, scoreHow, answerWords }; // test hook (offline file only)
 })();

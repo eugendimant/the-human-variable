@@ -951,7 +951,7 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         assert inst.locator('.rv-col .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#class-h', timeout=10000)
         assert 'pairs in the study’s order, and the score is that share' in ph.text_content('.rank-why')
-        assert ph.text_content('.rp-first').strip() == 'Some answers stayed close to the starting order.' and 'swap' not in ph.inner_text('body') and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
+        assert ph.locator('.rp-first').count() == 0 and 'starting order' not in ph.inner_text('body') and 'swap' not in ph.inner_text('body')   # loop 14: the phone and laptop say nothing about the starting order either, as GOALS says and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
         inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
@@ -1434,7 +1434,7 @@ def test_m2_reveal_names_message_and_cancelling_changes_and_fits_the_projector(b
         inst.wait_for_selector('.join-code'); inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.rv'); inst.wait_for_timeout(900)
         t = inst.text_content('.play-grid'); assert inst.evaluate("document.body.style.zoom") in ('', '1', '1.000')   # no shrink
         assert 'The brakes fail, with advice' in t and 'Across the world, sparing more lives' in t and '2 of 3 who answered both changed their answer' in t, t
-        assert 'Changes in both directions cancel in the totals' in t
+        assert 'Some people moved the other way, so the totals change by less than the number who changed' in t
         assert not inst.evaluate('document.documentElement.scrollHeight > innerHeight + 1') and not inst.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
         assert not inst.errors and not plain.errors, (inst.errors, plain.errors)
     finally:
@@ -1596,5 +1596,151 @@ def test_loop13_join_says_a_name_is_optional_and_shows_on_the_scoreboard(browser
         assert pg.text_content('label[for=room-name-in]').strip() == line and pg.get_attribute('#room-name-in', 'maxlength') == '24'
         pg.fill('#room-name-in', 'Alexandria Konstantin'); pg.click('.room-name .btn'); pg.wait_for_selector('text=shown as Alexandria Konstantin', timeout=10000)
         assert not pg.errors, pg.errors
+    finally:
+        srv.shutdown()
+
+
+def test_loop14_projector_top_three_long_names_never_overprint_or_wrap(browser, tmp_path):
+    """Loop 14 (item 6): a 24-character name (one unbroken word, or a hyphenated surname) stays on one line inside its own cell on the projected results, never runs over the score
+    or the 'N of N answered' text and is never broken at the hyphen into a 1-2 character fragment; a cut name ends in an ellipsis."""
+    long = ('WWWWWWWWWWWWWWWWWWWWWWWW', 'Alexandria Montgomery-Ro', 'Dr Elizabeth Fitzgerald-W')
+    app, S, srv, base, s, code, key, toks = _loop13_room(tmp_path, 'l14n', names=long + ('Ola', 'Mei'))
+    try:
+        for w, h in ((1280, 720), (1366, 768)):
+            inst = page(browser, w, h); inst.goto(base + '/classroom')
+            inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
+            S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-top li'); inst.wait_for_timeout(700)
+            probe = """(names) => { const rows = [...document.querySelectorAll('.sb-top li')];
+              rows.forEach((li, i) => { if (names[i]) li.querySelector('strong').textContent = names[i] });   // the three exact names, whoever ranks where
+              return rows.map(li => { const R = e => e.getBoundingClientRect(), n = li.querySelector('strong'), sc = li.querySelector('.num:not(.sb-rk)'), cnt = li.querySelector('.sb-n'), cs = getComputedStyle(n);
+                return { text: n.textContent, right: R(n).right, scoreLeft: R(sc).left, cntLeft: R(cnt).left, cntRight: R(cnt).right, liRight: R(li).right, oneLine: R(n).height < parseFloat(cs.lineHeight || cs.fontSize) * 1.5, nowrap: cs.whiteSpace === 'nowrap', ellipsis: cs.textOverflow === 'ellipsis', cut: n.scrollWidth > n.clientWidth + 1, liH: R(li).height, fs: parseFloat(cs.fontSize) } }) }"""
+            for names in ([], list(long), [long[1], long[2], long[0]]):
+                rows = inst.evaluate(probe, names); assert len(rows) == 3, rows
+                for r in rows:
+                    assert r['right'] <= r['scoreLeft'] + 1 and r['scoreLeft'] < r['cntLeft'] and r['cntRight'] <= r['liRight'] + 1, (w, r)   # no overprint of the score or the count
+                    assert r['oneLine'] and r['nowrap'] and r['ellipsis'] and r['liH'] < r['fs'] * 2, (w, r)   # no hyphen wrap, so no fragment of 1 or 2 characters
+            assert not inst.evaluate('document.documentElement.scrollWidth > innerWidth + 1') and inst.evaluate('document.querySelector(".sb-card").getBoundingClientRect().bottom <= innerHeight + 1')
+            assert not inst.errors, inst.errors
+            inst.close()
+    finally:
+        srv.shutdown()
+
+
+@pytest.mark.parametrize('how', ['stop', 'reveal'])
+def test_loop14_lock_after_stop_or_reveal_is_not_counted_on_the_phone_either(browser, tmp_path, how):
+    """Loop 14, D-M1: a Lock the server refuses with 409 (answers stopped or revealed first) leaves nothing pending on the phone: it says so, shows no 'Your answer' echo, the reveal says
+    'You did not answer this one' with the same sentence, no record is kept, and the results carry no average from it. The room's own tally never counted it."""
+    srv, inst, ctx, ph, ch, app = _room(browser, tmp_path, 'late' + how)
+    try:
+        ph.goto(ph.url + ('&' if '?' in ph.url else '?') + 'debug=1'); ph.wait_for_selector('.room-wait')
+        sess = inst.evaluate("JSON.parse(sessionStorage.getItem('thv:session'))"); code, key = sess['code'], sess['secret']; c = ch[0]
+        inst.click(f'[data-open="{c["id"]}"]'); ph.wait_for_selector('.opt', timeout=10000); ph.locator('.opt').first.click()
+        def late(route):   # the instructor acts between the tap on Lock and the answer reaching the server
+            app.STORE.control(code, key, 'close' if how == 'stop' else 'reveal'); route.continue_()
+        ph.route('**/responses', late); ph.click('#lock-btn')
+        msg = 'Answers had closed before you locked. This one is not counted.'
+        ph.wait_for_selector(f'text={msg}', timeout=10000); ph.unroute('**/responses')
+        assert ph.evaluate("THV.st.pending") is None and ph.evaluate("THV.st.session.length") == 0 and ph.evaluate("THV.records().length") == 0
+        assert 'Your answer:' not in ph.inner_text('body') and ph.locator('.locked-echo').count() == 0
+        assert app.STORE.aggregate(code, c['id'])['n'] == 0
+        if how == 'stop': app.STORE.control(code, key, 'reveal')
+        ph.wait_for_selector('#r-h', timeout=15000)
+        v = ph.inner_text('.verdict'); assert v.startswith('You did not answer this one.') and msg in v and 'matched the study' not in ph.inner_text('body') and 'Score' not in v, v
+        assert ph.evaluate("THV.st.session.length") == 0 and ph.evaluate("THV.records().length") == 0
+        app.STORE.control(code, key, 'results'); ph.wait_for_selector('text=The room’s results are on the screen', timeout=15000)
+        t = ph.inner_text('body'); assert 'Your average score' not in t and 'you answered' not in t, t
+        assert not inst.errors, inst.errors
+        ctx.close()
+    finally:
+        srv.shutdown()
+
+
+def test_loop14_a_tap_or_key_on_a_slider_at_its_starting_value_counts_as_touched(browser):
+    """Loop 14 (item 2): D2 and D7 start the confidence slider at 75 and D3 and D4 the estimate slider at 50. A click on the thumb, or a key press on it, where it already is enables Lock."""
+    for kind, sel, start in (('forecast', '#fc', 75), ('estimate', '#est', 50)):
+        cs = [x for x in LIVE if x['format'] == kind and (kind != 'estimate' or round((x['estimate']['min'] + x['estimate']['max']) / 2) == start or True)]
+        c = cs[0]
+        for how in ('click', 'key'):
+            pg = page(browser, 1280, 800); pg.goto(URL + '?play=' + c['id']); pg.wait_for_selector(sel)
+            if kind == 'forecast': pg.keyboard.press('1')
+            assert pg.is_disabled('#lock-btn')
+            v0 = pg.eval_on_selector(sel, 'e => e.value'); assert pg.eval_on_selector(sel, 'e => e.classList.contains("untouched")')
+            if how == 'click':
+                box = pg.eval_on_selector(sel, "e => { const r = e.getBoundingClientRect(), t = (e.value - e.min) / (e.max - e.min); return { x: r.left + 12 + (r.width - 24) * t, y: r.top + r.height / 2 } }")
+                pg.mouse.click(box['x'], box['y'])
+            else:
+                pg.focus(sel); pg.keyboard.press('Space')
+            pg.wait_for_function(f'!document.querySelector("#lock-btn").disabled', timeout=3000)
+            assert pg.eval_on_selector(sel, 'e => e.value') == v0 or how == 'click'   # a tap on the thumb itself leaves the value where it was
+            assert not pg.eval_on_selector(sel, 'e => e.classList.contains("untouched")')
+            pg.click('#lock-btn'); pg.wait_for_selector('#r-h'); assert not pg.errors, pg.errors
+            pg.close()
+
+
+def test_loop14_forecast_scoring_line_is_the_real_rule_and_the_biggest_miss_breaks_ties_by_distance(browser):
+    """Loop 14 (items 3 and 4): the forecast reveal's examples are what scoring.js gives (right at 90% sure 98, wrong at 60% sure 28, wrong at 75% sure or more 0, and wrong at 70% is 2, so
+    the line may not say 70), and when several misses score 0 the 'biggest miss' is the one furthest from the study, not the first."""
+    pg = page(browser); pg.goto(URL + '?debug=1'); pg.wait_for_selector('#view')
+    r = pg.evaluate("""() => { const S = window.THVScore, up = { format: 'forecast', forecast: { truth: true, claim: 'x' } }, down = { format: 'forecast', forecast: { truth: false, claim: 'x' } };
+      const sc = (c, p) => Math.round(S.score(c, p).score * 100);
+      return { right90: sc(up, 90), wrong60: sc(up, 40), wrong75: sc(up, 25), wrong100: sc(up, 0), wrong70: sc(up, 30), mirror: [sc(down, 10), sc(down, 60), sc(down, 75)],
+               line: THV.scoreHow(up) } }""")
+    assert (r['right90'], r['wrong60'], r['wrong75'], r['wrong100'], r['wrong70']) == (98, 28, 0, 0, 2) and r['mirror'] == [98, 28, 0], r
+    assert r['line'] == 'Scored out of 100: saying 50% scores 50 whichever way the claim falls. Right and 90 per cent sure scores 98. Wrong and 60 per cent sure scores 28. Wrong and 75 per cent sure or more scores 0.', r['line']
+    t = pg.evaluate("""() => { const mk = (title, score, dist) => ({ title, said: 's', found: 'f', correct: false, score, dist });
+      const est = { format: 'estimate', estimate: { min: 0, max: 100, target: 20, unit: '%' } }, fc = { format: 'forecast', forecast: { truth: true } };
+      return { far: THV.biggestMiss([mk('Near zero', 0, .1), mk('Far zero', 0, .8), mk('Another zero', 0, .3)]), first: THV.biggestMiss([mk('One', 0, .5), mk('Two', 0, .5)]), lower: THV.biggestMiss([mk('Small', .4, 1), mk('Lowest', .1, .1)]),
+               e1: THV.answerWords(est, 30).dist, e2: THV.answerWords(est, 90).dist, f1: THV.answerWords(fc, 25).dist, f2: THV.answerWords(fc, 0).dist, none: THV.biggestMiss([{ title: 'Right', said: 's', found: 'f', correct: true, score: 1 }]) } }""")
+    assert 'Far zero' in t['far'] and 'Near zero' not in t['far'] and 'Another zero' not in t['far'], t['far']
+    assert 'One' in t['first'] and 'Lowest' in t['lower'] and t['none'] == '', t
+    assert t['e2'] > t['e1'] > 0 and t['f2'] > t['f1'] > 0, t
+
+
+def test_loop14_projector_note_about_moved_people_is_true_whenever_it_shows(browser):
+    """Loop 14 (item 7): the M2 line says some people moved the other way and the totals change by less than the number who changed. cancels() must hold exactly when the
+    totals' net change (the sum of the options' gains) is smaller than the number who moved, for any table of before and after. Both screens carry the same function and line."""
+    srcs = [(ROOT / 'src' / n).read_text(encoding='utf-8') for n in ('classroom.js', 'app.js')]
+    fn = [re.search(r'^function cancels\(m\) \{.*\}$', t, re.M).group(0) for t in srcs]; note = [re.search(r"^const CANCEL_NOTE = '(.*)';$", t, re.M).group(1) for t in srcs]
+    assert fn[0] == fn[1] and note[0] == note[1] == 'Some people moved the other way, so the totals change by less than the number who changed.'
+    pg = page(browser); pg.goto('about:blank')
+    bad = pg.evaluate("() => { " + fn[0] + """; let seed = 7; const rnd = n => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) >> 8) % n, bad = [], shown = [0, 0];
+      for (let k = 0; k < 600; k++) { const o = 2 + rnd(3), t = Array.from({ length: o }, () => Array.from({ length: o }, () => rnd(4)));
+        const before = t.map(r => r.reduce((a, b) => a + b, 0)), after = t[0].map((_, j) => t.reduce((a, r) => a + r[j], 0)), moved = t.reduce((a, r, i) => a + r.reduce((x, v, j) => x + (i === j ? 0 : v), 0), 0);
+        const change = after.reduce((a, v, i) => a + Math.max(0, v - before[i]), 0), says = cancels({ bothBefore: before, bothAfter: after, moved });
+        shown[says ? 1 : 0]++; if (says !== (change < moved)) bad.push(t) }
+      return [bad.length, shown] }""")
+    assert bad[0] == 0 and bad[1][0] > 0 and bad[1][1] > 0, bad
+
+
+def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
+    """Loop 14 (items 10 and 11): the D3 and D4 dot plots draw dots of about 6 px on the screen at 1280x720 (were about 2 px), and the D6 reveal keeps a zoom of at least 0.88 with no
+    visible text under 16 px on the screen, as does the D8 reveal with its added sentence."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l14d.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
+        toks = [S.join(code, f'P{i}')['token'] for i in range(26)]
+        inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h')
+        import random; rnd = random.Random(5)
+        for cid in ('dimant-proximity-estimate', 'misperceived-norms-support', 'biz05', 'dimant-deviant-choice'):
+            c = cl.CHALLENGES[cid]; S.control(code, key, 'open', cid)
+            for t in toks:
+                if c['format'] == 'estimate': S.submit(code, t, rnd.randint(c['estimate']['min'], c['estimate']['max']), None)
+                elif c['format'] == 'multi': S.submit(code, t, rnd.sample(range(len(c['options'])), len(c['multiAnswers'])), None)
+                else: S.submit(code, t, rnd.randrange(len(c['options'])), None)
+            S.control(code, key, 'reveal')
+            inst.wait_for_function('t => document.querySelector(".rv-lead") && document.querySelector(".rv-lead").textContent === t', arg=c['answerTitle'], timeout=15000); inst.wait_for_timeout(700)
+            m = inst.evaluate("""() => { const z = +document.body.style.zoom || 1, vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width >= 1 && !e.closest('.sr-only, .proj-controls');
+              const small = [...document.querySelectorAll('.play-grid *')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) * z < 16).map(e => e.className + ':' + e.textContent.trim().slice(0, 30));
+              const dots = [...document.querySelectorAll('circle.ds-dot')].map(d => d.getBoundingClientRect().width / 2);
+              return { zoom: z, small, dot: dots.length ? Math.max(...dots) : 0, dots: dots.length, fits: document.documentElement.scrollHeight <= innerHeight + 1 } }""")
+            assert m['fits'] and not m['small'], (cid, m)
+            if c['format'] == 'estimate': assert m['dots'] == 26 and m['dot'] >= 5.4, (cid, m)
+            if cid in ('biz05', 'dimant-deviant-choice'): assert m['zoom'] >= 0.88, (cid, m)
+            if cid == 'dimant-deviant-choice': assert 'a message on its own did not raise the share sent back' in inst.inner_text('.play-grid')
+        assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
