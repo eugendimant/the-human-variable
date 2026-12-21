@@ -306,7 +306,7 @@ body.projector .join-banner.join-wait{padding:calc(var(--u)*1.8) calc(var(--u)*2
 body.projector .join-wait .join-text{gap:calc(var(--u)*1.2)}
 body.projector .join-wait .join-line{display:grid;gap:0}body.projector .join-wait .join-line:last-child{order:-1}
 body.projector .join-wait .join-line .kicker{font-size:calc(var(--u)*2)}body.projector .join-wait .join-line .kicker:nth-child(3){display:none}
-body.projector .join-wait .join-url,body.projector .join-wait .join-url.join-short{font-size:min(calc(var(--u)*5.4),calc(var(--u)*106/var(--n)));line-height:1.2}
+body.projector .join-wait .join-url,body.projector .join-wait .join-url.join-short{font-size:min(calc(var(--u)*5.4),calc(var(--u)*106/var(--n)));line-height:1.35}
 body.projector .join-wait .join-code{font-size:calc(var(--u)*8);line-height:1.05}
 body.projector .join-wait .qr{width:calc(var(--u)*23);height:calc(var(--u)*23)}
 body.projector .join-wait .proj-exit{position:absolute;right:14px;top:10px;z-index:2}
@@ -368,7 +368,13 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 .stg-fin .fin-rows .stg-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 4.4ch}
 .stg-fin .fin-rows .stg-row b{font-size:calc(var(--u)*2.4)}
 .stg-fin .stg-track{position:relative;overflow:visible}
-.fin-guess{position:absolute;top:calc(var(--u)*-.35);bottom:calc(var(--u)*-.35);width:3px;margin-left:-1px;background:#e8b23a}
+.fin-guess{position:absolute;top:calc(var(--u)*-.35);bottom:calc(var(--u)*-.35);width:3px;margin-left:-1px;background:#fff}
+.stg:not(.stg-m2) .stg-panel.late .stg-row:has(i.ev) b{color:#e8b23a}   /* the study's number carries the same amber as its bar and as the slides (loop 20) */
 .fin-key .fin-guess{position:static;display:inline-block;height:calc(var(--u)*1.5);margin:0 calc(var(--u)*.8) 0 0;vertical-align:-15%}
 .projector .present-opts{list-style:none;padding-left:0;margin-left:0}
-body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{text-wrap:pretty}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{text-wrap:pretty}body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .claim-h{text-wrap:balance}
+/* declutter (loop 20): the join strip belongs to the questions, the reveal keeps the finding, the room and the study. Options the scenario already names are not listed twice, and the laptops carry the instructions */
+body.projector:has(.stg) .join-banner{display:none}
+body.projector .stg{min-height:calc(100vh - var(--u)*3)}
+.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em;opacity:.7}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
+body.projector .play-grid>.card:not(:has(.rv)) .fc-ask,body.projector .play-grid>.card[data-told]:not(:has(.rv)) .present-opts{display:none}
