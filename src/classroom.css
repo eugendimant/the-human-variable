@@ -132,7 +132,7 @@ body.projector .seq-pos{font-size:20px}
 body.projector .sb-card .stage-meta,body.projector .sb-card .kicker,body.projector .sb-dt,body.projector .sb-n,body.projector .sb-name,body.projector .sb-plain,body.projector .sb-chance,body.projector .sb-axis,body.projector .sb-top{font-size:20px}
 body.projector .sb-h3{font-size:22px}
 body.projector .sb-sum{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;padding-top:12px}body.projector .sb-shift{font-size:20px;line-height:1.3;margin:0}
-body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 3.4em auto}body.projector .sb-top strong{font-weight:600}
+body.projector .sb-top li{grid-template-columns:1.1em minmax(0,1fr) 2.2em auto;column-gap:10px}body.projector .sb-top strong{font-weight:600}
 body.projector .sb-card{position:relative;padding:18px 30px 14px}body.projector .sb-card .proj-exit{position:absolute;top:14px;right:18px}body.projector .sb-card .next-row:not(:has(.btn-solid)){margin:0;padding:0;min-height:0}   /* no Next left: the hidden exit costs no height */
 body.projector .sb-misses{gap:8px}body.projector .sb-misses li{padding-top:6px}body.projector .sb-h3{margin-bottom:6px}body.projector .sb-top{gap:0}body.projector .sb-sum{margin-top:4px;padding-top:4px;gap:14px}   /* a name in a list row, not a heading (lint R01 reads 20 px bold as a heading) */body.projector .sb-rows li{padding:3px 0}
 body.projector:has(.rv) .rv-head{grid-template-columns:repeat(4,auto);justify-content:start;column-gap:44px;margin-bottom:12px}body.projector:has(.rv) .rv-head>div>span{min-height:0;white-space:nowrap}
@@ -165,6 +165,7 @@ body.projector .sb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}   
 .sb-top li .num{text-align:right}
 .sb-rk{color:var(--muted)}
 .sb-top .num{font-weight:750}
+.sb-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* a long name is cut with an ellipsis inside its own cell: it never runs over the score or wraps at a hyphen (loop 14) */
 .sb-n{color:var(--muted);font-size:15px;white-space:nowrap}
 .sb-list{--sb-cols:minmax(0,1.7fr) minmax(90px,1fr) 92px}   /* one set of columns for the rows and the axis under them */
 body.projector .sb-list{--sb-cols:minmax(0,2.5fr) minmax(90px,1fr) 92px}   /* the names get the width, so fewer wrap and the column is shorter (loop 13) */
@@ -242,7 +243,7 @@ body.projector .rank-proj li{border-top-color:#3d3f45}
 body.projector .rp-badge{border-color:#fff;color:#fff}
 body.projector .rp-badge.top{background:#e8b23a;border-color:#e8b23a;color:#000}
 body.projector .rp-name{color:#fff}
-body.projector .dot-strip .ds-dot{fill:#c9c9c9}body.projector .dot-strip .ds-band{fill:rgba(232,178,58,.2)}
+body.projector .dot-strip .ds-dot{fill:#c9c9c9}body.projector .dot-strip circle.ds-dot{stroke:#1b1c1f;stroke-width:.8}body.projector .dot-strip .ds-band{fill:rgba(232,178,58,.2)}
 body.projector .dot-strip .ds-axis{stroke:#8d9099}body.projector .dot-strip .ds-ev{stroke:#e8b23a}body.projector .dot-strip .ds-evl{fill:#e8b23a}
 body.projector .dot-strip .ds-med{stroke:#fff}body.projector .dot-strip .ds-also{stroke:#fff}body.projector .dot-strip .ds-alsol{fill:#fff}
 body.projector .dot-strip .ds-medl,body.projector .dot-strip .ds-tick{fill:#d0d0d0}

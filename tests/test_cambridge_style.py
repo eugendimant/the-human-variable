@@ -130,7 +130,7 @@ def test_room_screens_use_plain_labels_loop_10():
     assert 'A match is the study’s answer, its order or a figure in the range shown.' in cr
     assert 'data-act="join">Join a class</button>' in ap and ">${st.fcTouched ? sure + '%' : '?'}<" not in ap
     for src in (cr, ap):
-        assert 'Changes in both directions cancel in the totals' in src
+        assert 'Some people moved the other way, so the totals change by less than the number who changed.' in src and 'cancel in the totals' not in src   # loop 14: true whenever it shows
     assert not re.search(r"join\('; '\)", cr), 'a visible list joined with semicolons'   # the solo game's tutor citation (app.js) matches server/tutor.py and is not a Cambridge screen
 
 
@@ -150,7 +150,7 @@ def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
 def test_d1_reveal_shows_no_average_place_and_no_jargon():
     for name in ('app.js', 'classroom.js'):
         src = (ROOT / 'src' / name).read_text(encoding='utf-8')
-        assert 'neighbouring pair' not in src and 'more than one swap' not in src.replace('// How many', '') and 'close to the starting order' in src, name   # loop 13
+        assert 'neighbouring pair' not in src and 'more than one swap' not in src.replace('// How many', '') and 'close to the starting order' not in src and 'movedLine' not in src, name   # loop 14: no starting-order line on any screen
     cr = (ROOT / 'src/classroom.js').read_text(encoding='utf-8'); ap = (ROOT / 'src/app.js').read_text(encoding='utf-8')
     assert 'Room’s average place' not in cr and 'class="rp-room"' not in cr and 'average place for each' not in ap and 'Number(mp[i])' not in ap
 
@@ -183,7 +183,7 @@ console.log(JSON.stringify([note(['r', 'm', 't', 'o', 'e']), note(['o']), note([
 def test_d4_names_the_information_group_in_one_phrase_everywhere():
     phrase = 'In the group that received the information, the sign-up rate went up to 32.0 per cent.'
     hits = [(cid, f['q']) for cid, c in C.items() for f in c.get('follow', []) if '32.0' in f['a']]
-    assert hits and all(phrase in f['a'] and 'In the control condition 23.5 per cent' in f['a'] and 'job-matching' not in f['a'] and 'true figure' not in f['a']
+    assert hits and all(phrase in f['a'] and 'In the control condition, 23.5 per cent of participants preferred to sign their wives up' in f['a'] and 'job-matching' not in f['a'] and 'true figure' not in f['a']
                         for c in C.values() for f in c.get('follow', []) if '32.0' in f['a'])
     assert 'job-matching' not in json.dumps(B, ensure_ascii=False)
 
@@ -216,3 +216,29 @@ def test_results_headline_claims_a_match_only_where_every_decision_has_answers()
 def test_the_options_of_the_ten_items_keep_british_spelling():
     bad = [(cid, o) for cid in P['ids'] for o in C[cid].get('options') or [] if BAD.search(o)]
     assert not bad, bad
+
+
+# ---- loop 14 (2026-12-21) ----
+def test_loop14_d4_follow_up_matches_the_stored_p3010_quote_and_d3_names_the_baseball_question():
+    quote = next(q['quote'] for q in json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['misperceived-norms-action'] if 'p. 3010' in q['location'])
+    assert 'prefer to sign up their wives for the job service as opposed to taking the gift card payment' in quote
+    want = 'In the control condition, 23.5 per cent of participants preferred to sign their wives up for the job service rather than take a gift card payment.'
+    for cid in ('misperceived-norms-support', 'misperceived-norms-action'):
+        a = C[cid]['follow'][0]['a']; assert a.startswith(want) and 'chose to sign' not in a and a.endswith('went up to 32.0 per cent.'), (cid, a)
+    d3 = C['dimant-proximity-estimate']['implication']
+    assert 'such as an answer to a baseball question' in d3 and 'quiz answer' not in d3
+    assert 'baseball' in C['dimant-proximity-estimate']['boundary']
+
+
+def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_every_figure():
+    ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['dimant-deviant-choice']
+    assert any('in isolation, neither weak punishment nor empirical/normative information increase' in q['quote'] for q in ev)
+    di = C['dimant-deviant-choice']['implication']; assert 'a message on its own did not raise the share sent back' in di and di.endswith('Test a message before you pair it with a fine.') and 'raised the share sent back from 28.7% with neither to 42.7%' in C['dimant-deviant-choice']['explain']
+    e, i = C['biz05']['explain'], C['biz05']['implication']
+    for figure in ('290 households', 'San Marcos, California', '10.15 to 11.13 kWh', 'longer term', 'smiley face', '21.29 kWh', '22.32 at baseline', 'a drop that was not statistically significant'): assert figure in e, figure
+    assert 'less than average' in i and 'sign of approval' in i and 'pilot it first' in i and len(e.split()) + len(i.split()) <= 115
+
+
+def test_loop14_launch_notes_give_only_the_pinned_archive_address():
+    t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 100 ' in t and (ROOT / 'VERSION').read_text().strip() == '100'

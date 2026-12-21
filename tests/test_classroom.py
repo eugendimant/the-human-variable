@@ -335,7 +335,7 @@ def test_no_rank_reveal_names_the_rooms_first_place():
     for f in ('src/app.js', 'src/classroom.js'):
         src = __import__('pathlib').Path(__file__).resolve().parents[1].joinpath(f).read_text(encoding='utf-8')
         assert 'The room put <strong>' not in src and 'function firstLine' not in src, f
-        assert 'function movedLine' in src, f
+        assert 'movedLine' not in src and 'close to the starting order' not in src, f   # loop 14: the starting-order line is gone from every screen
 
 def test_a_ranking_never_opens_on_a_hint_nor_one_swap_from_full_marks():
     """Loop 9: the projected list in the start order must not be ascending or descending in the measured value, and the one move the lock demands cannot give 100."""
