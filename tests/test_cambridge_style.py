@@ -96,7 +96,7 @@ def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('Sending back enough, called complying, was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
+    assert c['scene'].count('Sending enough back (complying) was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
     assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
@@ -106,13 +106,13 @@ def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
 def test_d3_reveal_keeps_to_the_papers_own_comparison():
     c = C['dimant-proximity-estimate']; t = c['explain'] + ' ' + c['implication']
     assert 'copied far more' not in t and 'spread faster' not in t
-    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'bad examples pulled harder than good ones' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
+    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'Showing what peers do can backfire' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
     assert not re.search(r'violation|compliance|proximity', t + ' ' + c['boundary'], re.I)
 
 
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
-    assert c['answerTitle'] == 'Late collections rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
+    assert c['answerTitle'] == 'Lateness rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
     assert c['chart']['values'] == [7.25, 12.5, 15.25]   # centre 1 of the six fined centres (Table 2, late-coming parents)
     assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 107 ' in t and (ROOT / 'VERSION').read_text().strip() == "107"
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 108 ' in t and (ROOT / 'VERSION').read_text().strip() == "108"
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
@@ -259,7 +259,7 @@ def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_na
 
 def test_loop16_the_projector_stage_uses_only_what_the_decision_already_says():
     """Every number on a study panel is already in the decision's chart or explanation, and every takeaway word is in its implication (joining words aside)."""
-    loose = {'and', 'a', 'then', 'the'}
+    loose = {'and', 'a', 'then', 'the', 'even'}
     for cid in P['ids']:
         c = C[cid]; st = c['stage']; words = lambda t: set(re.findall(r'[a-z’]+', t.lower()))
         assert words(st['takeaway']) <= words(c['implication']) | loose, (cid, words(st['takeaway']) - words(c['implication']))

@@ -123,8 +123,8 @@ const noConf = c => true;
 function fcSync() { st.touched = st.tf != null && st.fcTouched; st.resp = st.tf == null ? 50 : st.tf ? st.fcSure : 100 - st.fcSure }
 function lockReady(c) { return S.ready(c, st.resp) && (!needsTouch(c) || st.touched) && (noConf(c) || st.confTouched) }
 function lockHint(c) {
-  if (c.format === 'poll') return EDITION ? 'This poll is not scored.' : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
-  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'This is a starting order. Move at least one item with the arrows, then lock.' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to lock' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
+  if (c.format === 'poll') return EDITION ? (S.ready(c, st.resp) ? '' : 'This poll is not scored.') : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
+  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Move at least one item with the arrows' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to answer' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
   return '';
 }
 function syncLock() { const c = card(); const b = qs('#lock-btn'); if (!c || !b) return; b.disabled = !lockReady(c); const h = qs('.actionbar .kicker'); if (h) h.textContent = lockHint(c) }
@@ -146,9 +146,10 @@ async function lock() {
   finalize(c, st.resp, noConf(c) ? null : st.conf);
   st.phase = 'reveal'; render(true);
 }
-function finalize(c, response, confidence) {
+function finalize(c, response, confidence, room) {
   const res = S.score(c, response);
   const rec = { id: c.id, format: c.format, score: Math.round(res.score * 1000) / 1000, correct: res.correct, confidence, response, at: new Date().toISOString(), seed: st.seed, detail: res.detail, title: c.title, answerTitle: c.answerTitle, implication: c.implication };
+  if (room) rec.room = room;   // set before saving, so a reloaded laptop still finds its own answers
   if (c.format === 'forecast') rec.outcome = c.forecast.truth ? 1 : 0;
   { const w = answerWords(c, response); if (w) { rec.said = w.said; rec.found = w.found; rec.dist = w.dist } }
   rec.base = S.baseline(c);   // computed while the evidence is loaded
@@ -246,18 +247,18 @@ function instrument(c) {
   if (c.format === 'choice' || c.format === 'causal' || c.format === 'multi' || c.format === 'poll') {
     const isEv = i => c.format === 'poll' ? false : c.format === 'multi' ? c.multiAnswers.includes(i) : i === c.answer;
     const picked = i => Array.isArray(r) ? r.includes(i) : r === i;
-    return `${c.format === 'causal' && c.dag ? dag(c.dag, rev) + (rev ? '' : '<p class="hint dag-hint">The factors in play. The reveal draws the links the study found.</p>') : ''}<div class="opts" role="group" aria-label="Answer options">${optionOrder(c).map((o, j) => `<button class="opt ${rev && isEv(o.i) ? 'is-ev' : ''}" data-choice="${o.i}" aria-pressed="${picked(o.i)}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(o.t)}</span>${rev && (isEv(o.i) || picked(o.i)) ? `<span class="mark">${picked(o.i) ? '<span class="k-you">Your answer</span>' : ''}${isEv(o.i) ? `<span class="k-ev">${EDITION ? 'The study' : 'Evidence'}</span>` : ''}</span>` : ''}</button>`).join('')}</div>`;
+    return `${c.format === 'causal' && c.dag ? dag(c.dag, rev) + (rev ? '' : '<p class="hint dag-hint">The factors in play. The reveal draws the links the study found.</p>') : ''}<div class="opts" role="group" aria-label="Answer options">${optionOrder(c).map((o, j) => `<button class="opt ${rev && isEv(o.i) ? 'is-ev' : ''}" data-choice="${o.i}" aria-pressed="${picked(o.i)}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(o.t)}</span>${rev && (isEv(o.i) || picked(o.i)) ? `<span class="mark">${EDITION && picked(o.i) && isEv(o.i) ? '<span class="k-ev">Your answer and the study</span>' : `${picked(o.i) ? '<span class="k-you">Your answer</span>' : ''}${isEv(o.i) ? `<span class="k-ev">${EDITION ? 'The study' : 'Evidence'}</span>` : ''}`}</span>` : ''}</button>`).join('')}</div>`;
   }
   if (c.format === 'estimate') {
     const e = c.estimate, v = r ?? Math.round((e.min + e.max) / 2);
     return `<div class="meter est-meter"><div class="meter-read"><span class="est-label" id="est-label">${esc(e.label)}</span><b class="${r === null ? 'empty' : ''}" id="est-read">${r === null ? '00%' : esc(mn(r + (e.unit ?? '%')))}</b></div>
-      <div class="ruler">${ruler(e.min, e.max, null, null, null, e.unit ?? '%', e.step || 1)}<input type="range" id="est" aria-labelledby="est-label" min="${e.min}" max="${e.max}" step="${e.step || 1}" value="${v}" class="${r === null ? 'untouched' : ''}" style="--fill:${r === null ? 0 : (v - e.min) / (e.max - e.min) * 100}%" ${rev ? 'disabled' : ''}></div>${st.room && !rev ? `<p class="hint est-rule">Full score at the study’s figure, half at ${mn(e.tolerance)}${(e.unit ?? '%') === '%' ? ' points' : ''} away, none from ${mn(2 * e.tolerance)} away.</p>` : ''}</div>`;   // the scoring rule stands under the slider before anyone locks (loop 19); the same measuring scale as the home page (redesign, round 36)
+      <div class="ruler">${ruler(e.min, e.max, null, null, null, e.unit ?? '%', e.step || 1)}<input type="range" id="est" aria-labelledby="est-label" min="${e.min}" max="${e.max}" step="${e.step || 1}" value="${v}" class="${r === null ? 'untouched' : ''}" style="--fill:${r === null ? 0 : (v - e.min) / (e.max - e.min) * 100}%" ${rev ? 'disabled' : ''}></div>${st.room && !rev ? `<p class="hint est-rule">Exact: 100 points. ${mn(e.tolerance)} away: 50. ${mn(2 * e.tolerance)} or more away: 0.</p>` : ''}</div>`;   // the scoring rule stands under the slider before anyone locks (loop 19); the same measuring scale as the home page (redesign, round 36)
   }
   if (c.format === 'forecast') {
     const tf = st.tf, sure = st.fcSure;   // the stored answer stays a probability: sure% if True, 100 - sure% if False
     return `<div class="opts tf" role="group" aria-label="True or false">${[[1, 'True'], [0, 'False']].map(([v, l], k) => `<button class="opt" data-tf="${v}" aria-pressed="${tf === v}" ${rev ? 'disabled' : ''}><span class="k" aria-hidden="true">${k + 1}</span><span>${l}</span><span class="mark"></span></button>`).join('')}</div>
       <div class="conf-row"><label for="fc">How sure are you? Move the slider.</label><input type="range" id="fc" min="50" max="100" step="5" value="${sure}" aria-valuetext="${st.fcTouched ? sure + ' per cent sure' : 'not chosen yet'}" class="${st.fcTouched ? '' : 'untouched'}" style="--fill:${st.fcTouched ? (sure - 50) * 2 : 0}%" ${rev ? 'disabled' : ''}><output id="fc-read" class="num ${st.fcTouched ? '' : 'empty'}" for="fc">${st.fcTouched ? sure + '%' : ''}</output></div>
-      <div class="axis fc-axis"><span>50%: a coin flip</span><span>100%: certain</span></div>`;
+      <div class="axis fc-axis"><span>50%: a coin flip</span><span>100%: certain</span></div>${EDITION && !rev ? '<p class="hint est-rule">The surer you are of a wrong answer, the less you score.</p>' : ''}`;
   }
   if (c.format === 'rank') {
     return `${EDITION ? '' : '<p class="hint">First place goes at the top. Use the arrows to reorder.</p>'}<ol class="rank-list">${r.map((oi, k) => `<li class="rank-item"><span class="pos">${k + 1}</span><span>${esc(c.options[oi])}</span><span class="rank-move"><button data-rank="${k}" data-dir="-1" aria-label="Move ${esc(c.options[oi])} up" ${k === 0 || rev ? 'disabled' : ''}>↑</button><button data-rank="${k}" data-dir="1" aria-label="Move ${esc(c.options[oi])} down" ${k === r.length - 1 || rev ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ol>`;
@@ -340,8 +341,8 @@ function rankPairNote(c, rec) {
 function gapFigure(c, rec) {
   if (EDITION && c.stage && c.chart && c.format !== 'rank') c = { ...c, chart: null };   // the study's chart is on the projector at the same moment, the laptop keeps the answer (loop 22)
   const r = rec.response; let body = '', cap = '';
-  if (c.format === 'estimate') { const e = c.estimate; const u = (e.unit ?? '%') === '%' ? ' points' : e.unit, f = x => mn(x + (e.unit ?? '%')); body = (e.label ? `<p class="plate-h">${esc(e.label)}</p>` : '') + gapHead(f(r), f(e.target), EDITION ? (r === e.target ? 'Exactly right' : rec.detail.gap <= e.tolerance ? 'Close enough to match' : `You were ${rec.detail.gap}${u} too ${r > e.target ? 'high' : 'low'}`) : rec.detail.gap <= e.tolerance ? 'Inside the band' : `${rec.detail.gap}${u} off`.replace(/ /g, '\u00a0')) + (EDITION ? '' : gapAxis({ min: e.min, max: e.max, unit: e.unit ?? '%', you: r, ev: e.target, band: e.tolerance, evLabel: 'Study', bare: true })); cap = c.chart ? '' : srcLine(c) }
-  else if (c.format === 'forecast') { body = gapHead(r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False', c.forecast.truth ? 'True' : 'False', r === 50 ? 'You sat at 50%' : `You were ${Math.max(r, 100 - r)}% sure`, 'You said', 'The claim is') + (EDITION && c.forecast.truth ? '' : `<p class="gap-claim">“${esc(c.forecast.claim)}”</p>`) + (EDITION ? '' : gapAxis({ min: 0, max: 100, you: r, ev: c.forecast.truth ? 100 : 0, evText: c.forecast.truth ? 'Claim true' : 'Claim false', fmt: x => x === 0 ? 'False' : x === 100 ? 'True' : '', bare: true })); cap = c.chart ? '' : srcLine(c) }   // the scoring rule lives in the record's "How scoring works", not on every forecast (review 37, m6)
+  if (c.format === 'estimate') { const e = c.estimate; const u = (e.unit ?? '%') === '%' ? ' points' : e.unit, f = x => mn(x + (e.unit ?? '%')); body = (e.label ? `<p class="plate-h">${esc(e.label)}</p>` : '') + gapHead(f(r), f(e.target), EDITION ? (r === e.target ? 'Exactly right' : rec.detail.gap <= e.tolerance ? 'Close enough to match' : '') : rec.detail.gap <= e.tolerance ? 'Inside the band' : `${rec.detail.gap}${u} off`.replace(/ /g, '\u00a0')) + (EDITION ? '' : gapAxis({ min: e.min, max: e.max, unit: e.unit ?? '%', you: r, ev: e.target, band: e.tolerance, evLabel: 'Study', bare: true })); cap = c.chart ? '' : srcLine(c) }
+  else if (c.format === 'forecast') { body = (EDITION ? `<p class="gap-claim">“${esc(c.forecast.claim)}”</p>` : '') + gapHead(r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False', c.forecast.truth ? 'True' : 'False', EDITION ? '' : r === 50 ? 'You sat at 50%' : `You were ${Math.max(r, 100 - r)}% sure`, EDITION ? `You said, ${Math.max(r, 100 - r)}% sure` : 'You said', 'The claim is') + (EDITION ? '' : `<p class="gap-claim">“${esc(c.forecast.claim)}”</p>`) + (EDITION ? '' : gapAxis({ min: 0, max: 100, you: r, ev: c.forecast.truth ? 100 : 0, evText: c.forecast.truth ? 'Claim true' : 'Claim false', fmt: x => x === 0 ? 'False' : x === 100 ? 'True' : '', bare: true })); cap = c.chart ? '' : srcLine(c) }   // the scoring rule lives in the record's "How scoring works", not on every forecast (review 37, m6)
   else if (c.format === 'rank') {
     const truth = c.rankAnswer, ties = c.rankTies || [];
     const tied = (a, b) => ties.some(t => t.includes(a) && t.includes(b));
@@ -369,7 +370,7 @@ function gapFigure(c, rec) {
 }
 // The signature moment of a numeric reveal: your number against the study's, large, with the gap between them.
 function gapHead(you, ev, gap, youLab = 'Your answer', evLab = 'The study') {
-  return `<div class="gap-head"><div class="gh-cell"><span>${esc(youLab)}</span><b class="num gh-you">${esc(you)}</b></div><div class="gh-cell"><span>${esc(evLab)}</span><b class="num gh-ev">${esc(ev)}</b></div><p class="gh-gap">${esc(gap)}</p></div>`;
+  return `<div class="gap-head"><div class="gh-cell"><span>${esc(youLab)}</span><b class="num gh-you">${esc(you)}</b></div><div class="gh-cell"><span>${esc(evLab)}</span><b class="num gh-ev">${esc(ev)}</b></div>${gap ? `<p class="gh-gap">${esc(gap)}</p>` : ''}</div>`;
 }
 // The study at a glance, under the evidence: who, how, where it was published and how it was checked.
 // Wide reveals: this call beside your other calls on the same principle, on one skill scale (review 25 to 27: the empty right column; Tufte: a second comparison at the same scale)
@@ -437,7 +438,7 @@ function play() {
     const verb = { estimate: 'estimate', allocate: 'split', rank: 'ranking', delegate: 'routing' }[c.format] || 'answer';
     return `<section class="focus">${top}<article class="focus-card" aria-labelledby="q-h">${CLASS_LOCK && !st.room && !BY_ID[c.id].answerTitle ? '<p class="lock-note" role="note">A live class is running on this server, so results for decisions it has not reached open after it reveals them. You can still answer it now.</p>' : ''}
       <div class="q-col"><p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}
-      ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1><p class="hint fc-ask">${EDITION ? 'The surer you are of a wrong answer, the less you score.' : 'Is this what the study found? Choose true or false, then how sure you are.'}</p>` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>${c.format === 'multi' && !EDITION ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
+      ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1>${EDITION ? '' : '<p class="hint fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>'}` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>${c.format === 'multi' && !EDITION ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
       </div><div class="a-col">${instrument(c)}</div></article>
       <div class="actionbar"><div class="actionbar-in"><span class="kicker">${lockHint(c)}</span><button class="btn btn-you btn-lg" data-act="lock" id="lock-btn" ${ready ? '' : 'disabled'}>Lock my ${verb}</button></div></div></section>`;
   }
@@ -450,9 +451,11 @@ function play() {
   const nextLabel = st.i >= st.deck.length - 1 ? 'See how you did' : c.case && c.case.step < c.case.of ? 'Next step' : 'Next decision';
   const say = EDITION && c.stage && c.stage.brief != null ? c.stage.brief : c.explain;   // the laptop adds what the projector does not show (loop 24)
   const own = EDITION && c.format === 'poll' && !rec.missed, was = own && c.compare && st.room && st.room.answers ? st.room.answers[c.compare] : null, opt = i => esc(c.options[i] ?? '');   // after a poll the person's own answer is the headline (loop 24)
+  const said = rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.';
+  const mine = EDITION && st.room && !own;   // a class laptop leads with the person's own result, the finding is the projector's headline (loop 32)
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
-      <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? `You kept your answer: ${opt(was)}.` : `Before the message you chose: ${opt(was)}. After it you chose: ${opt(rec.response)}.` : esc(c.answerTitle)}</h1>
-      ${own ? '' : `<p class="verdict">${rec.missed ? `<strong>You did not answer this one.</strong>${st.room && st.room.lockClosed === c.id ? ' ' + CLOSED_LOCK : ''}` : c.format === 'poll' ? `${c.compare && st.room && st.room.answers && st.room.answers[c.compare] != null ? `<strong>${st.room.answers[c.compare] === rec.response ? 'You kept your answer.' : `Before the message you chose ${esc(c.options[st.room.answers[c.compare]] ?? '')}. After it you chose ${esc(c.options[rec.response] ?? '')}.`}</strong> ` : ''}<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.'}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>`}${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (EDITION ? !['multi', 'choice'].includes(c.format) : st.room) ? `<p class="score-how${rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? '' : ' how-plain'}">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
+      <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? 'You kept your answer.' : 'You changed your answer.' : mine ? (rec.missed ? 'You did not answer this one.' : said) : esc(c.answerTitle)}</h1>
+      ${own ? was == null || was === rec.response ? '' : `<p class="reveal-body">After the message you chose: ${opt(rec.response)}.</p>` : mine ? (rec.missed ? `<p class="reveal-body">${st.room.lockClosed === c.id ? CLOSED_LOCK + ' ' : ''}${esc(c.answerTitle)}.</p>` : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`) : `<p class="verdict">${rec.missed ? `<strong>You did not answer this one.</strong>${st.room && st.room.lockClosed === c.id ? ' ' + CLOSED_LOCK : ''}` : c.format === 'poll' ? `${c.compare && st.room && st.room.answers && st.room.answers[c.compare] != null ? `<strong>${st.room.answers[c.compare] === rec.response ? 'You kept your answer.' : `Before the message you chose ${esc(c.options[st.room.answers[c.compare]] ?? '')}. After it you chose ${esc(c.options[rec.response] ?? '')}.`}</strong> ` : ''}<strong>Your answer: ${esc(c.options[rec.response] ?? '')}.</strong> <span class="num">Not scored</span>` : `<strong class="${rec.correct ? 'v-ok' : ''}">${said}</strong> <span class="num">Score ${mn(pct(rec.score))}${st.room || EDITION ? ' out of 100' : ''}</span>${rec.confidence !== null ? `<span class="conf-in">${rec.confidence}% sure</span>` : ''}`}</p>`}${c.format === 'rank' && !rec.missed ? `<p class="rank-why">${rankPairNote(c, rec)}</p>` : ''}${!rec.missed && c.format !== 'poll' && c.format !== 'rank' && (EDITION ? !['multi', 'choice'].includes(c.format) : st.room) ? `<p class="score-how${rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? '' : ' how-plain'}">${esc(scoreHow(c))}</p>` : ''}${c.case ? label : ''}
       ${EDITION && c.format === 'poll' ? '' : st.room && st.room.agg ? `<div class="rv-side">${rec.missed || c.format === 'poll' ? '' : gapFigure(c, rec)}${EDITION && !rec.missed ? '' : classPanel(c, st.room.agg)}</div>` : rec.missed || c.format === 'poll' ? '' : gapFigure(c, rec)}
       ${say ? `<p class="reveal-body">${esc(say)}</p>` : ''}
       <p class="action-note"><strong>For a manager:</strong> ${esc(c.implication)}</p>
@@ -779,7 +782,7 @@ async function roomPoll() {
       else if (phaseChanged || d.phase === 'revealed') {
         R.challenge = d.challenge; st.view = 'play';
         const c = card();
-        if (d.phase === 'revealed' && c && st.pending && c.answerTitle && !answered().some(r => r.id === c.id && r.room === R.code)) { const rec = finalize(c, st.pending.response, st.pending.confidence); rec.room = R.code; st.pending = null }
+        if (d.phase === 'revealed' && c && st.pending && c.answerTitle && !answered().some(r => r.id === c.id && r.room === R.code)) { finalize(c, st.pending.response, st.pending.confidence, R.code); st.pending = null }
         render(phaseChanged);
       }
       else if (newEdition && st.view === 'play') render();   // a reloaded phone learns the edition on its first poll: the scoring line is written again (council loop 4)
@@ -792,14 +795,14 @@ async function roomPoll() {
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
-function roomHead() { const m = st.room.mine; return m && m.answered ? `You matched the study on ${m.matched}\u00a0of\u00a0${m.answered} ${m.answered === 1 ? 'decision' : 'decisions'}.` : 'The room’s results are on the screen at the front.' }
+function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw">${m.matched} of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
-  const R = st.room, mine = st.session.filter(r => r.room === R.code), m = R.mine;
+  const R = st.room, mine = [...new Map(records.filter(r => r.room === R.code).map(r => [r.id, r])).values()], m = R.mine;   // from the saved record, one per decision, so a reload keeps the list
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
-    ${partial ? '' : `<ul class="hist room-mine">${mine.map(r => `<li><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
+  return `<p class="scene">Your average score was <strong class="num">${avg}</strong>${EDITION ? '' : ' out of 100'}.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
+    ${partial ? '' : `<ul class="hist room-mine">${EDITION ? '<li class="rm-h"><span></span><span>Score out of 100</span></li>' : ''}${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }
 // What a person answered and what the study found, in words, for the "biggest miss" line. Taken while the evidence is loaded (at reveal) and stored on the record, because the served bank carries no answers before.
 function answerWords(c, r) {
@@ -823,12 +826,12 @@ function biggestMiss(recs) {
   const put = t => (end(t).match(/^(.+) first$/) || [])[1], [a, b] = [put(low.said), put(low.found)];   // a ranking: what stood first (loop 25)
   return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} ${a && b ? `You put “${esc(a)}” first. In the study, “${esc(b)}” came first.` : `You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.`}</p>`;
 }
-// "N of M who answered both changed their answer" in plain words for zero, one and many
+// "N of M changed their answer" in plain words for zero, one and many
 const CANCEL_NOTE = 'Some people moved the other way, so the totals change by less than the number who changed.';
 function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Math.max(0, v - m.bothBefore[i]), 0); return m.moved > net }
 function changedLine(moved, both) {
-  if (both === 1) return moved ? 'The one person who answered both changed their answer.' : 'The one person who answered both kept their answer.';
-  return moved === 0 ? `None of the ${both} who answered both changed their answer.` : `${moved} of the ${both} who answered both changed their answer.`;
+  if (both === 1) return moved ? 'The one person changed their answer.' : 'The one person kept their answer.';
+  return moved === 0 ? `None of the ${both} changed their answer.` : `${moved} of the ${both} changed their answer.`;
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? 0} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }
@@ -837,7 +840,7 @@ function adoptStored(d, R) {   // a reloaded laptop: the room already holds an a
   if (a == null || st.room !== R || R.challenge !== d.challenge || st.pending || R.failed) return;
   const c = card(); if (!c || c.id !== d.challenge || answered().some(r => r.id === c.id && r.room === R.code)) return;
   st.pending = { response: a, confidence: null }; R.answers = R.answers || {}; R.answers[c.id] = a; R.sent = true; R.sentMsg = 'Your answer is in.'; st.phase = 'reveal';
-  if (d.phase === 'revealed' && c.answerTitle) { const rec = finalize(c, a, null); rec.room = R.code; st.pending = null }
+  if (d.phase === 'revealed' && c.answerTitle) { finalize(c, a, null, R.code); st.pending = null }
   if (st.view === 'play') render(true);
 }
 const CLOSED_LOCK = 'Answers closed before yours arrived, so it is not counted.';
@@ -873,20 +876,20 @@ function roomFocus() { const h = qs('.room-wait h1'); if (h && (document.activeE
 function roomWait() {
   const R = st.room;
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
-    <h1 class="q" tabindex="-1">${R.phase === 'results' ? roomHead() : R.phase === 'lobby' || !R.challenge ? (EDITION ? 'You are in. The first decision opens shortly.' : 'You are in. The first decision appears when your instructor opens it.') : 'Waiting for the next decision.'}</h1>${EDITION ? (R.phase === 'results' ? R.name || R.number : R.name && (R.phase === 'lobby' || !R.challenge)) ? `<p class="room-id room-who">On the scoreboard you are ${esc(R.name || 'participant ' + R.number)}.</p>` : '' : `<p class="room-id">Room ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>`}
+    <h1 class="q" tabindex="-1">${R.phase === 'results' ? roomHead() : R.phase === 'lobby' || !R.challenge ? (EDITION ? 'You are in. The first decision opens shortly.' : 'You are in. The first decision appears when your instructor opens it.') : 'Waiting for the next decision.'}</h1>${EDITION ? R.phase === 'results' && !R.name && R.number ? `<p class="room-id room-who">On the scoreboard you are ${esc(R.name || 'participant ' + R.number)}.</p>` : '' : `<p class="room-id">Room ${esc(R.code)}${R.number ? ', you are participant ' + esc(R.number) : ''}${R.name ? ', shown as ' + esc(R.name) : ''}.</p>`}
     ${R.phase === 'results' ? roomMine() : `${EDITION ? '' : '<p class="scene">Keep this page open.</p>'}${!EDITION && (R.phase === 'lobby' || !R.challenge) ? `<p class="scene score-rule">${esc(scoreRule())}</p>` : ''}
-    <form data-form="room-name" class="room-name"><label for="room-name-in">${EDITION && R.number && !R.name ? 'Your name for the scoreboard (optional)' : 'Your name, optional. It shows on the room’s scoreboard.'}</label><span class="tutor-line"><input id="room-name-in" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}"><button class="btn btn-quiet">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
+    <form data-form="room-name" class="room-name"><label for="room-name-in">${EDITION && R.number ? 'Your name for the scoreboard (optional)' : 'Your name, optional. It shows on the room’s scoreboard.'}</label><span class="tutor-line"><input id="room-name-in" autocomplete="off" spellcheck="false" value="${esc(R.name || '')}"><button class="btn ${EDITION && !R.name ? 'btn-solid' : 'btn-quiet'}">${R.name ? 'Change name' : 'Save name'}</button></span></form>`}
     <p class="kicker" id="room-live">${roomLine()}</p><button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></section>`;
 }
 // What this phone sent, in words, for the locked screen (council loop 7): the person sees their own answer while the room waits
 function lockedEcho(c, r) {
   if (r == null) return '';
   const o = i => c.options && c.options[i] != null ? c.options[i] : null, list = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0];
-  if (c.format === 'estimate') return `Your estimate: ${fmtU(mn(r), c.estimate.unit ?? '%')}`;
-  if (c.format === 'forecast') return r > 50 ? `Your answer: true, ${r}% sure` : r < 50 ? `Your answer: false, ${100 - r}% sure` : 'Your answer: not sure either way';
-  if (c.format === 'rank' && Array.isArray(r)) return 'Your order: ' + r.map((i, k) => `${k + 1}. ${o(i)}`).join(', ');
-  if (c.format === 'multi' && Array.isArray(r)) { const low = (t, k) => k && /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t, xs = r.map(o).filter(Boolean).map(low); return !xs.length ? '' : EDITION ? 'Your answer: ' + list(r.map(o).filter(Boolean).map(t => `“${t}”`)) : 'You chose: ' + list(xs) }   // later options join mid-sentence, so they open in lower case (loop 8)
-  if (typeof r === 'number' && o(r) != null) return (EDITION ? 'Your answer: ' : 'You chose: ') + o(r);
+  if (c.format === 'estimate') return (EDITION ? '' : 'Your estimate: ') + fmtU(mn(r), c.estimate.unit ?? '%');
+  if (c.format === 'forecast') return EDITION && r !== 50 ? `${r > 50 ? 'True' : 'False'}, ${Math.max(r, 100 - r)}% sure` : r > 50 ? `Your answer: true, ${r}% sure` : r < 50 ? `Your answer: false, ${100 - r}% sure` : 'Your answer: not sure either way';
+  if (c.format === 'rank' && Array.isArray(r)) return EDITION ? r.map(o).join(', ') : 'Your order: ' + r.map((i, k) => `${k + 1}. ${o(i)}`).join(', ');
+  if (c.format === 'multi' && Array.isArray(r)) { const low = (t, k) => k && /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t, xs = r.map(o).filter(Boolean).map(low); return !xs.length ? '' : EDITION ? list(r.map(o).filter(Boolean).map(t => `“${t}”`)) : 'You chose: ' + list(xs) }   // later options join mid-sentence, so they open in lower case (loop 8)
+  if (typeof r === 'number' && o(r) != null) return (EDITION ? '' : 'You chose: ') + o(r);
   return '';
 }
 function roomLocked(c) {
@@ -963,7 +966,7 @@ function render(moveFocus) {
   if (st.view === 'almanac' && !libraryLoaded) loadLibrary();
   v.innerHTML = st.view === 'home' ? home() : st.view === 'atlas' ? atlas() : st.view === 'almanac' ? almanac() : st.view === 'record' ? record() : play();
   document.body.classList.toggle('in-play', st.view === 'play');
-  fitQuestion(); tieEnds(v); fitHeadings(v); balanceReveal(); balanceRecord();   // the reveal is balanced last: the tied pairs and smaller headings change the heights it measures
+  fitQuestion(); tieEnds(v); fitHeadings(v); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal(); balanceRecord();   // the reveal is balanced last: the tied pairs and smaller headings change the heights it measures
   qa('.nav button').forEach(b => b.setAttribute('aria-current', (b.dataset.nav === st.view || (b.dataset.nav === 'almanac' && st.view === 'atlas')) ? 'page' : 'false'));
   qs('.nav').classList.toggle('open', st.menu);
   const c = card();
@@ -974,6 +977,7 @@ function render(moveFocus) {
 function fitQuestion() {   // on a large screen the question and its instrument scale up to use the room, instead of sitting small in the middle (owner, 2026-11-12)
   const root = document.documentElement, card = st.view === 'play' && st.phase === 'predict' ? qs('.focus-card') : null, base = card && card.querySelector('.q-col') ? 1240 : 820;
   root.style.removeProperty('--fitw'); qa('.focus-card').forEach(e => { e.style.zoom = ''; e.style.minHeight = '' });
+  if (EDITION && st.room) return fitClass(root);
   if (!card || innerWidth < 1000) return;
   const natural = () => Math.max(...[...card.children].map(e => e.offsetHeight)), avail = innerHeight - 230;
   let z = Math.max(1, Math.min(1.25, innerWidth / (base === 1240 ? 1010 : 760), avail * 0.97 / natural()));
@@ -982,6 +986,16 @@ function fitQuestion() {   // on a large screen the question and its instrument 
     if (natural() * z <= avail * 0.98) break; z = Math.max(1, z - 0.08);
   }
   if (z <= 1) { root.style.removeProperty('--fitw'); card.style.zoom = ''; card.style.minHeight = ''; return }
+}
+function fitClass(root) {   // a live class: question, answer sent and result share one width, one left edge, one top and one type size, scaled to the laptop (loop 32)
+  const box = qs('.focus-card,.room-wait'); if (!box) return;
+  box.style.zoom = ''; root.style.removeProperty('--class-top'); if (innerWidth < 1000 || innerHeight < 560) return;
+  const bar = qs('.actionbar'), room = innerHeight - (bar ? bar.offsetHeight : 0) - 60, top = Math.max(0, innerHeight * .13 - 32);
+  for (let z = Math.min(1.9, innerWidth / 990, innerHeight / 560); z >= 1; z -= .05) {
+    root.style.setProperty('--fitw', Math.min(1240 * z, innerWidth) + 'px'); box.style.zoom = z; root.style.setProperty('--class-top', '0px');
+    const left = room - box.getBoundingClientRect().height; if ((left < 0 || document.documentElement.scrollHeight > innerHeight) && z > 1.05) continue;
+    root.style.setProperty('--class-top', Math.max(0, Math.min(top, left - 4)) / z + 'px'); return;
+  }
 }
 function balanceRecord() {   // the record page's two columns end together: "By area" goes under "This round" when the left column is the taller one (review 47, m-5)
   const g = qs('.rec-grid'); if (!g) return; const [a, b] = g.querySelectorAll(':scope>.rec-col'); if (!a || !b) return;
@@ -998,7 +1012,7 @@ function balanceReveal() {   // the shorter column takes the study card and the 
   else if (gLeft < gWide && fb > lb) { rv.classList.add('meta-left'); const gap = meta.getBoundingClientRect().top - lb - 24; if (gap > 0) meta.style.marginTop = -gap / zz + 'px' }   // a tall figure: the card sits under the text, pulled up beside the figure
   else rv.classList.add('meta-wide');
 }
-let balT; addEventListener('resize', () => { clearTimeout(balT); balT = setTimeout(() => { fitQuestion(); fitHeadings(qs('#view') || document); balanceReveal() }, 150) });
+let balT; addEventListener('resize', () => { clearTimeout(balT); balT = setTimeout(() => { fitQuestion(); fitHeadings(qs('#view') || document); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal() }, 150) });
 function animateReveal() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // the study's number counts up from the player's call: the one orchestrated moment of the reveal
@@ -1122,7 +1136,7 @@ if (PUBLIC) { TUTOR_REMOTE = '/api/tutor'; refreshLock() }
 if (location.protocol.startsWith('http')) {
   fetch('/api/tutor/status').then(r => r.ok ? r.json() : null).then(d => { if (d && d.enabled) { TUTOR_REMOTE = '/api/tutor'; TUTOR_AI = true; if (st.view === 'play' && st.phase === 'reveal') render() } }).catch(() => { });
 }
-try { document.fonts && document.fonts.ready.then(() => { fitHeadings(qs('#view') || document); balanceReveal(); const old = { ...TW }; for (const k in TW) delete TW[k]; const moved = Object.keys(old).some(k => { const i = k.indexOf('|'); return Math.abs(textWidth(k.slice(i + 1), +k.slice(0, i)) - old[k]) > .5 }); if (moved && document.querySelector('svg.dag')) { const f = document.activeElement && document.activeElement.matches('h1, h2') ? document.activeElement.id || document.activeElement.className : null; render(); if (f) { const e = document.getElementById(f) || document.querySelector('.' + String(f).split(' ')[0]); e && e.focus() } } }) } catch { }   // redraw only if the real font measures differently, and keep focus (audit 33)
+try { document.fonts && document.fonts.ready.then(() => { fitHeadings(qs('#view') || document); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal(); const old = { ...TW }; for (const k in TW) delete TW[k]; const moved = Object.keys(old).some(k => { const i = k.indexOf('|'); return Math.abs(textWidth(k.slice(i + 1), +k.slice(0, i)) - old[k]) > .5 }); if (moved && document.querySelector('svg.dag')) { const f = document.activeElement && document.activeElement.matches('h1, h2') ? document.activeElement.id || document.activeElement.className : null; render(); if (f) { const e = document.getElementById(f) || document.querySelector('.' + String(f).split(' ')[0]); e && e.focus() } } }) } catch { }   // redraw only if the real font measures differently, and keep focus (audit 33)
 if (PARAM.get('room')) { render(); roomJoin(PARAM.get('room')) } else if (PARAM.get('play') && BY_ID[PARAM.get('play')]) { const c = ALL.find(x => x.id === PARAM.get('play')); if (c) start([c], 1); else render() } else { const v = fromHash(location.hash); if (v !== 'play') st.view = v; render(); if (PARAM.get('play')) notice('That decision link is out of date. Pick a decision from the list.') }
 if (!PUBLIC || PARAM.has('debug')) window.THV = { st, ALL, BY_ID, records: () => records, curated, tutorChips, biggestMiss, scoreHow, answerWords }; // test hook (offline file only)
 })();
