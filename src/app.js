@@ -965,7 +965,7 @@ function render(moveFocus) {
   if (st.view === 'almanac' && !libraryLoaded) loadLibrary();
   v.innerHTML = st.view === 'home' ? home() : st.view === 'atlas' ? atlas() : st.view === 'almanac' ? almanac() : st.view === 'record' ? record() : play();
   document.body.classList.toggle('in-play', st.view === 'play');
-  fitQuestion(); tieEnds(v); fitHeadings(v); balanceReveal(); balanceRecord();   // the reveal is balanced last: the tied pairs and smaller headings change the heights it measures
+  fitQuestion(); tieEnds(v); fitHeadings(v); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal(); balanceRecord();   // the reveal is balanced last: the tied pairs and smaller headings change the heights it measures
   qa('.nav button').forEach(b => b.setAttribute('aria-current', (b.dataset.nav === st.view || (b.dataset.nav === 'almanac' && st.view === 'atlas')) ? 'page' : 'false'));
   qs('.nav').classList.toggle('open', st.menu);
   const c = card();
@@ -989,11 +989,11 @@ function fitQuestion() {   // on a large screen the question and its instrument 
 function fitClass(root) {   // a live class: question, answer sent and result share one width, one left edge, one top and one type size, scaled to the laptop (loop 32)
   const box = qs('.focus-card,.room-wait'); if (!box) return;
   box.style.zoom = ''; root.style.removeProperty('--class-top'); if (innerWidth < 1000 || innerHeight < 560) return;
-  const bar = qs('.actionbar'), room = innerHeight - (bar ? bar.offsetHeight : 0) - 52, top = Math.max(0, innerHeight * .13 - 32);
+  const bar = qs('.actionbar'), room = innerHeight - (bar ? bar.offsetHeight : 0) - 60, top = Math.max(0, innerHeight * .13 - 32);
   for (let z = Math.min(1.9, innerWidth / 990, innerHeight / 560); z >= 1; z -= .05) {
     root.style.setProperty('--fitw', Math.min(1240 * z, innerWidth) + 'px'); box.style.zoom = z; root.style.setProperty('--class-top', '0px');
-    const left = room - box.getBoundingClientRect().height; if (left < 0 && z > 1.05) continue;
-    root.style.setProperty('--class-top', Math.max(0, Math.min(top, left)) / z + 'px'); return;
+    const left = room - box.getBoundingClientRect().height; if ((left < 0 || document.documentElement.scrollHeight > innerHeight) && z > 1.05) continue;
+    root.style.setProperty('--class-top', Math.max(0, Math.min(top, left - 4)) / z + 'px'); return;
   }
 }
 function balanceRecord() {   // the record page's two columns end together: "By area" goes under "This round" when the left column is the taller one (review 47, m-5)
@@ -1011,7 +1011,7 @@ function balanceReveal() {   // the shorter column takes the study card and the 
   else if (gLeft < gWide && fb > lb) { rv.classList.add('meta-left'); const gap = meta.getBoundingClientRect().top - lb - 24; if (gap > 0) meta.style.marginTop = -gap / zz + 'px' }   // a tall figure: the card sits under the text, pulled up beside the figure
   else rv.classList.add('meta-wide');
 }
-let balT; addEventListener('resize', () => { clearTimeout(balT); balT = setTimeout(() => { fitQuestion(); fitHeadings(qs('#view') || document); balanceReveal() }, 150) });
+let balT; addEventListener('resize', () => { clearTimeout(balT); balT = setTimeout(() => { fitQuestion(); fitHeadings(qs('#view') || document); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal() }, 150) });
 function animateReveal() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // the study's number counts up from the player's call: the one orchestrated moment of the reveal
@@ -1135,7 +1135,7 @@ if (PUBLIC) { TUTOR_REMOTE = '/api/tutor'; refreshLock() }
 if (location.protocol.startsWith('http')) {
   fetch('/api/tutor/status').then(r => r.ok ? r.json() : null).then(d => { if (d && d.enabled) { TUTOR_REMOTE = '/api/tutor'; TUTOR_AI = true; if (st.view === 'play' && st.phase === 'reveal') render() } }).catch(() => { });
 }
-try { document.fonts && document.fonts.ready.then(() => { fitHeadings(qs('#view') || document); balanceReveal(); const old = { ...TW }; for (const k in TW) delete TW[k]; const moved = Object.keys(old).some(k => { const i = k.indexOf('|'); return Math.abs(textWidth(k.slice(i + 1), +k.slice(0, i)) - old[k]) > .5 }); if (moved && document.querySelector('svg.dag')) { const f = document.activeElement && document.activeElement.matches('h1, h2') ? document.activeElement.id || document.activeElement.className : null; render(); if (f) { const e = document.getElementById(f) || document.querySelector('.' + String(f).split(' ')[0]); e && e.focus() } } }) } catch { }   // redraw only if the real font measures differently, and keep focus (audit 33)
+try { document.fonts && document.fonts.ready.then(() => { fitHeadings(qs('#view') || document); if (EDITION && st.room) fitClass(document.documentElement); balanceReveal(); const old = { ...TW }; for (const k in TW) delete TW[k]; const moved = Object.keys(old).some(k => { const i = k.indexOf('|'); return Math.abs(textWidth(k.slice(i + 1), +k.slice(0, i)) - old[k]) > .5 }); if (moved && document.querySelector('svg.dag')) { const f = document.activeElement && document.activeElement.matches('h1, h2') ? document.activeElement.id || document.activeElement.className : null; render(); if (f) { const e = document.getElementById(f) || document.querySelector('.' + String(f).split(' ')[0]); e && e.focus() } } }) } catch { }   // redraw only if the real font measures differently, and keep focus (audit 33)
 if (PARAM.get('room')) { render(); roomJoin(PARAM.get('room')) } else if (PARAM.get('play') && BY_ID[PARAM.get('play')]) { const c = ALL.find(x => x.id === PARAM.get('play')); if (c) start([c], 1); else render() } else { const v = fromHash(location.hash); if (v !== 'play') st.view = v; render(); if (PARAM.get('play')) notice('That decision link is out of date. Pick a decision from the list.') }
 if (!PUBLIC || PARAM.has('debug')) window.THV = { st, ALL, BY_ID, records: () => records, curated, tutorChips, biggestMiss, scoreHow, answerWords }; // test hook (offline file only)
 })();

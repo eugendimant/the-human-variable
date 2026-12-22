@@ -903,3 +903,5 @@ body.edition .study-line,body.edition .rev-meta,body.edition .deep,body.edition 
 /* loop 32: a class laptop sets the score large and lists only the person's pick and the study's, the options nobody needs any more are gone */
 body.edition .focus-card.reveal .verdict .num{font-size:24px;font-weight:700;color:var(--you-ink)}
 body.edition .focus-card.reveal .gap .opt:not([aria-pressed="true"]):not(.is-ev){display:none}
+body.edition .focus-card.reveal .gap .opt{grid-template-columns:34px 1fr;row-gap:2px;padding:14px 0}body.edition .focus-card.reveal .gap .opt .mark{grid-column:2}body.edition .focus-card.reveal .gap .opts{margin-top:0;border-bottom:0}
+body.edition .focus-card.reveal .gap .opt:not(.opt[aria-pressed="true"]~.opt,.is-ev~.opt){border-top:0;padding-top:0}
