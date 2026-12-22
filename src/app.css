@@ -475,9 +475,7 @@ body.in-play{background:var(--paper)}
 
 .lock-note{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ev-soft);color:var(--ev-ink);font-size:var(--t6);line-height:1.4}
 
-/* untouched inputs: a quiet prompt instead of a big placeholder, and a faint thumb so the start position is not an anchor */
-input[type=range].untouched::-webkit-slider-thumb{opacity:.4}
-input[type=range].untouched::-moz-range-thumb{opacity:.4}
+
 
 #start.section{padding-top:clamp(24px,3vw,40px)}
 .dimant>div:first-child{position:sticky;top:96px}
@@ -703,9 +701,8 @@ p,li,dd{text-wrap:pretty}
 .ruler-scale i.l{height:28px;width:2px;background:var(--ink);transform:translateX(-1px)}
 .ruler-scale em{position:absolute;bottom:12px;transform:translateX(-50%);font-style:normal;font-size:14px;font-weight:650;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .ruler input[type=range]{position:absolute;left:0;right:0;bottom:28px;height:40px}
-.ruler input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:0;background:linear-gradient(to right,var(--you) var(--fill,50%),transparent var(--fill,50%))}
-.ruler input[type=range]::-moz-range-track{height:3px;background:transparent}
-.ruler input[type=range]::-webkit-slider-thumb{width:26px;height:26px;margin-top:-11.5px}
+.ruler input[type=range]::-webkit-slider-runnable-track{height:6px}
+.ruler input[type=range]::-moz-range-track{height:6px}
 .r-band{position:absolute;bottom:40px;height:40px;background:rgba(224,160,28,.18);border-left:1.5px solid var(--ev);border-right:1.5px solid var(--ev)}
 .r-gap{position:absolute;bottom:122px;height:10px;border:1.5px solid var(--ink);border-bottom:0}
 .r-gap b{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font-size:15px}
@@ -913,6 +910,6 @@ body.edition:not(.projector) .focus-card.reveal .gap,body.edition:not(.projector
 /* loop 36: laptop results: no discs that look like ranks, the two figures stand side by side, the final record uses both columns */
 body.edition .focus-card.reveal .gap .opt .k{display:none}body.edition .focus-card.reveal .gap .opt>:not(.mark):not(.k){grid-column:1/-1}
 body.edition .gap-claim{font-family:inherit;font-weight:650;margin:0 0 18px;color:var(--ink)}
-@media (min-width:900px){body.edition:not(.projector) .focus .q-claim{font-size:inherit;letter-spacing:-.025em;line-height:1.15;font-weight:760}}
+@media (min-width:900px){body.edition:not(.projector) .focus .q-claim{font-size:clamp(26px,3.2vw,40px);letter-spacing:-.025em;line-height:1.15;font-weight:760}}
 .rm-h{color:var(--ink-2)}body.edition .room-mine .hit .num{color:var(--ev-ink)}
 @media (min-width:1000px){body.edition .room-wait:has(.room-mine){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:56px;align-content:start}body.edition .room-wait:has(.room-mine)>*{grid-column:1}body.edition .room-wait>.room-mine{grid-column:2;grid-row:1/span 6;max-width:none;margin-top:0}}

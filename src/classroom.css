@@ -293,10 +293,10 @@ ol.present-opts.nonum{list-style:none;padding-left:0}   /* options shuffled per 
 body.projector{--u:min(1vw,1.7778vh)}
 body.projector .wrap{max-width:none;padding-top:calc(var(--u)*.8) !important;padding-inline:calc(var(--u)*2.4)}
 /* a question or a reveal is on: one slim strip, so a latecomer can still join */
-body.projector .join-banner.join-slim{background:none;border:0;box-shadow:none;padding:0 2px;position:relative;min-height:0}
+body.projector .join-banner.join-slim{background:none;border:0;box-shadow:none;padding:0 0 0 calc(var(--u)*3);position:relative;min-height:0}
 body.projector .join-slim .join-text{display:flex;align-items:baseline;gap:calc(var(--u)*2.6)}
 body.projector .join-slim .join-code,body.projector .join-slim .join-url,body.projector .join-slim .join-url.join-short{font-size:calc(var(--u)*2.1);line-height:1.3;letter-spacing:0}
-body.projector .join-slim .join-code{letter-spacing:.08em}
+body.projector .join-slim .join-line:first-child{display:none}   /* loop 38: the address opens the room by itself, so the code beside it says the same thing twice */
 body.projector .join-slim .join-line{gap:calc(var(--u)*.7)}
 body.projector .join-slim .join-line .kicker:nth-child(3),body.projector .join-slim .qr{display:none}
 body.projector .join-slim .join-end{position:absolute;right:0;top:0}

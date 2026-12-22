@@ -1595,8 +1595,8 @@
 "Was real money at stake?": "Yes. When people also saw who had answered a baseball question correctly, extra taking fel",
 "Who benefited most?": "Seeing peers’ choices cut donations by about 20%. The paper reports that donations in the ",
 "Was the difference significant?": "The paper reports that donations in the group that saw its peers’ choices were about 20 pe",
-"Should we use this when we hire?": "Showing people what their peers do can make people less generous, so test it first. Bad ex",
-"Should we roll this out right now?": "Showing people what their peers do can make people less generous, so test it first. Bad ex",
+"Should we use this when we hire?": "Showing people what their peers do can make people less generous, so test it first. Peers ",
+"Should we roll this out right now?": "Showing people what their peers do can make people less generous, so test it first. Peers ",
 "Is it ethical to act on this?": "The study records what happened. What is right is your call. What it covers: Repeated givi"
 },
 "dimant-requiem-forecast": {
@@ -1915,8 +1915,8 @@
 "Was real money at stake?": "Design: Online platform with moral dilemmas for self-driving cars. Sample: Over 2.3 millio",
 "Who benefited most?": "Before and after the message. The message was scripted in advance and no AI model wrote it",
 "Was the difference significant?": "The message was scripted in advance and no AI model wrote it. It was accurate, from the pl",
-"Should we use this when we hire?": "When an AI reports what most people prefer, it signals a norm. Test what such a message do",
-"Should we roll this out right now?": "When an AI reports what most people prefer, it signals a norm. Test what such a message do",
+"Should we use this when we hire?": "When an AI reports what most people prefer, it tells them what is normal. Test what such a",
+"Should we roll this out right now?": "When an AI reports what most people prefer, it tells them what is normal. Test what such a",
 "Is it ethical to act on this?": "The study records what happened. What is right is your call. What it covers: An online pla"
 },
 "mm-class-dilemma-poll": {

@@ -1,5 +1,5 @@
 """Loops 34 to 36 (22 Dec 2026): shorter scenes and headlines, and donations described as an index, because on average both groups took money. Idempotent."""
-import json, pathlib
+import json, pathlib, re
 p = pathlib.Path(__file__).resolve().parents[1] / 'src/bank.json'; b = json.loads(p.read_text(encoding='utf-8')); D = {c['id']: c for c in b['challenges']}
 def put(cid, **k):
     for f, v in k.items(): D[cid][f] = v
@@ -12,10 +12,12 @@ put('dimant-polarizednorms-choice', scene='US adults in pairs each put 0 to 4 in
 put('mm-class-dilemma-poll', scene='A self-driving car’s brakes fail. If it stays in its lane, it hits one person crossing on a green light. If it swerves, it hits two people crossing on a red light. Nobody in the car is hurt.')
 put('mm-class-dilemma-ai-poll', scene='Same car, same crossing. An AI assistant reports what people chose on an online platform, the Moral Machine:')
 put('biz05', scene='Cards on household doors compared each home’s electricity use with the neighbourhood average. Some added a smiley face for light users and a sad face for heavy users.')
-put('dimant-deviant-choice', scene='Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.', question='What clearly raised the share sent back?')
-x = D['dimant-proximity-estimate']; x['stage'].update(takeaway='Bad examples can pull harder than good ones.', brief='')
-x['implication'] = x['implication'].replace('Here, bad examples pulled harder than good ones.', 'Bad examples can pull harder than good ones.')
+put('dimant-deviant-choice', scene='Players held an investor’s money. Sending enough back (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.', question='What clearly raised the share sent back?')
+x = D['dimant-proximity-estimate']; x['stage'].update(takeaway='Peers who take can pull harder than peers who give.', brief='')
+x['implication'] = re.sub('(Here, b|B)ad examples (can pull|pulled) harder than good ones\\.', 'Peers who take can pull harder than peers who give.', x['implication'])
+D['civic-wallet-experts']['forecast']['claim'] = 'Fewer than a third of them predicted a rise.'
 x = D['bz08']; x['stage'].update(takeaway='A fine can turn a duty into a price.', brief=''); x['implication'] = 'A fine can turn a duty into a price that people simply pay. Before introducing one, ask what it will tell them.'
+x = D['mm-class-dilemma-ai-poll']; x['implication'] = x['implication'].replace('it signals a norm', 'it tells them what is normal'); x['stage']['takeaway'] = 'When an AI reports what people prefer, it tells them what is normal.'
 x = D['dimant-polarizednorms-choice']['stage']['groups'][0]; x['label'] = 'How far apart choices were'
 D['dimant-deviant-choice']['stage']['groups'][0]['label'] = 'Share sent back when complying was cheap'
 p.write_text(json.dumps(b, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

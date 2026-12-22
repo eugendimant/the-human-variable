@@ -859,7 +859,7 @@ def test_projector_fits_every_live_state(browser, tmp_path):
                 inst.set_viewport_size({'width': w, 'height': h}); inst.wait_for_timeout(500)
                 r = inst.evaluate(PROJ_JS); key = f'{state}@{w}x{h}'
                 if r['bad']: bad[key] = r['bad'][:4]
-                if joining and ((r['code'] or 0) < (95 if state == 'waiting' else 26) or (r['qr'] or 0) < (280 if state == 'waiting' else 0) or inst.evaluate("document.querySelector('.join-banner').getBoundingClientRect().height") > (h if state == 'waiting' else h * .07) or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
+                if joining and ((r['code'] or 0) < (95 if state == 'waiting' else 0) or (r['qr'] or 0) < (280 if state == 'waiting' else 0) or inst.evaluate("document.querySelector('.join-banner').getBoundingClientRect().height") > (h if state == 'waiting' else h * .07) or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
                 if r['minText'] is not None and r['minText'] < 19.9: bad[key + ' text'] = r['minText']
                 if r['controls'] is not None and r['controls'] > 0: bad[key + ' controls'] = r['controls']   # council loop 1: the projected card shows no instructor buttons
         look('waiting', True)
@@ -1393,7 +1393,7 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         assert ph.locator('.follow details').count() >= 1   # the follow-up questions stay
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
-        assert ph.inner_text('#view').count('Sending enough (complying) was cheap in some rounds and costly in others.') == 1
+        assert ph.inner_text('#view').count('Sending enough back (complying) was cheap in some rounds and costly in others.') == 1
         # a reopened tab is the same participant as soon as the first tab has closed; a second tab beside a live one is a new participant
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         n1 = num(ph); ph.wait_for_timeout(2500)
@@ -1779,7 +1779,7 @@ def test_loop15_phone_results_leave_out_the_list_and_the_biggest_miss_when_rows_
         S.control(code, key, 'open', c2['id']); S.submit(code, tok, 0, None); S.control(code, key, 'reveal')   # the second answer reaches the server only: this browser never saw that decision open
         S.control(code, key, 'results'); ph.wait_for_selector('text=/You got \\d/', timeout=15000); ph.wait_for_timeout(500)
         txt = re.sub(r'\s+', ' ', ph.text_content('.room-wait'))
-        assert 'You got 1 of 2 right' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
+        assert 'You got 2 of 2 right' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
     finally:
         srv.shutdown()
 

@@ -96,7 +96,7 @@ def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('Sending enough (complying) was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
+    assert c['scene'].count('Sending enough back (complying) was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
     assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
@@ -106,7 +106,7 @@ def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
 def test_d3_reveal_keeps_to_the_papers_own_comparison():
     c = C['dimant-proximity-estimate']; t = c['explain'] + ' ' + c['implication']
     assert 'copied far more' not in t and 'spread faster' not in t
-    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'Bad examples can pull harder than good ones' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
+    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'Peers who take can pull harder than peers who give' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
     assert not re.search(r'violation|compliance|proximity', t + ' ' + c['boundary'], re.I)
 
 

@@ -5774,7 +5774,7 @@
    "scene": "279 academic economists were asked how adding cash to a lost US wallet would change reporting.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "Fewer than a third of the economists predicted a rise in reporting.",
+    "claim": "Fewer than a third of them predicted a rise.",
     "truth": true
    },
    "answerTitle": "Only 29% of economists expected a rise in reporting",
@@ -6771,7 +6771,7 @@
    },
    "answerTitle": "Seeing peers’ choices cut donations by about 20%",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
-   "implication": "Showing people what their peers do can make people less generous, so test it first. Bad examples can pull harder than good ones. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
+   "implication": "Showing people what their peers do can make people less generous, so test it first. Peers who take can pull harder than peers who give. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
    "sources": [
     "prox22"
@@ -6800,7 +6800,7 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "Bad examples can pull harder than good ones.",
+    "takeaway": "Peers who take can pull harder than peers who give.",
     "brief": "",
     "question": "If donations were 100 in the group that saw nothing, what were they where people saw peers’ choices?"
    }
@@ -6874,7 +6874,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.",
+   "scene": "Players held an investor’s money. Sending enough back (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
@@ -8810,7 +8810,7 @@
    ],
    "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "When an AI reports what most people prefer, it signals a norm. Test what such a message does to a choice before you deploy it.",
+   "implication": "When an AI reports what most people prefer, it tells them what is normal. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8837,7 +8837,7 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "When an AI reports what people prefer, it signals a norm.",
+    "takeaway": "When an AI reports what people prefer, it tells them what is normal.",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
    }
