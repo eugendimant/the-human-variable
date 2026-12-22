@@ -908,3 +908,5 @@ body.edition .focus-card.reveal .gap .opt:not(.opt[aria-pressed="true"]~.opt,.is
 /* loop 33: on a class laptop the labels are larger than the source, and the line that says how to unlock the button stands beside it */
 body.edition .actionbar-in .kicker{margin-left:auto;font-size:18px;text-align:right;letter-spacing:0}body.edition .focus-card.reveal .gap .opt .mark{font-size:17px}body.edition .focus-card.reveal .gap .gap-caption{font-size:15px}body.edition .focus-card.reveal .gap .gh-lab{font-size:18px}
 @media (max-width:700px){.edition .fc-ask{margin:-6px 0 18px}}
+body.edition:not(.projector) .focus-card.reveal .gap,body.edition:not(.projector) .focus-card.reveal .gap .plate{background:none;border:0;padding:0}body.edition:not(.projector) .ruler-scale i:not(.l){display:none}
+@media (max-width:899px){body.edition:not(.projector) .room-wait{background:none;border:0;box-shadow:none;padding:24px 0 0}}

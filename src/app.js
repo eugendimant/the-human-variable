@@ -341,7 +341,7 @@ function rankPairNote(c, rec) {
 function gapFigure(c, rec) {
   if (EDITION && c.stage && c.chart && c.format !== 'rank') c = { ...c, chart: null };   // the study's chart is on the projector at the same moment, the laptop keeps the answer (loop 22)
   const r = rec.response; let body = '', cap = '';
-  if (c.format === 'estimate') { const e = c.estimate; const u = (e.unit ?? '%') === '%' ? ' points' : e.unit, f = x => mn(x + (e.unit ?? '%')); body = (e.label ? `<p class="plate-h">${esc(e.label)}</p>` : '') + gapHead(f(r), f(e.target), EDITION ? (r === e.target ? 'Exactly right' : rec.detail.gap <= e.tolerance ? 'Close enough to match' : `You were ${rec.detail.gap}${u} too ${r > e.target ? 'high' : 'low'}`) : rec.detail.gap <= e.tolerance ? 'Inside the band' : `${rec.detail.gap}${u} off`.replace(/ /g, '\u00a0')) + (EDITION ? '' : gapAxis({ min: e.min, max: e.max, unit: e.unit ?? '%', you: r, ev: e.target, band: e.tolerance, evLabel: 'Study', bare: true })); cap = c.chart ? '' : srcLine(c) }
+  if (c.format === 'estimate') { const e = c.estimate; const u = (e.unit ?? '%') === '%' ? ' points' : e.unit, f = x => mn(x + (e.unit ?? '%')); body = (e.label ? `<p class="plate-h">${esc(e.label)}</p>` : '') + gapHead(f(r), f(e.target), EDITION ? (r === e.target ? 'Exactly right' : rec.detail.gap <= e.tolerance ? 'Close enough to match' : '') : rec.detail.gap <= e.tolerance ? 'Inside the band' : `${rec.detail.gap}${u} off`.replace(/ /g, '\u00a0')) + (EDITION ? '' : gapAxis({ min: e.min, max: e.max, unit: e.unit ?? '%', you: r, ev: e.target, band: e.tolerance, evLabel: 'Study', bare: true })); cap = c.chart ? '' : srcLine(c) }
   else if (c.format === 'forecast') { body = gapHead(r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False', c.forecast.truth ? 'True' : 'False', r === 50 ? 'You sat at 50%' : `You were ${Math.max(r, 100 - r)}% sure`, 'You said', 'The claim is') + (EDITION && c.forecast.truth ? '' : `<p class="gap-claim">“${esc(c.forecast.claim)}”</p>`) + (EDITION ? '' : gapAxis({ min: 0, max: 100, you: r, ev: c.forecast.truth ? 100 : 0, evText: c.forecast.truth ? 'Claim true' : 'Claim false', fmt: x => x === 0 ? 'False' : x === 100 ? 'True' : '', bare: true })); cap = c.chart ? '' : srcLine(c) }   // the scoring rule lives in the record's "How scoring works", not on every forecast (review 37, m6)
   else if (c.format === 'rank') {
     const truth = c.rankAnswer, ties = c.rankTies || [];
@@ -370,7 +370,7 @@ function gapFigure(c, rec) {
 }
 // The signature moment of a numeric reveal: your number against the study's, large, with the gap between them.
 function gapHead(you, ev, gap, youLab = 'Your answer', evLab = 'The study') {
-  return `<div class="gap-head"><div class="gh-cell"><span>${esc(youLab)}</span><b class="num gh-you">${esc(you)}</b></div><div class="gh-cell"><span>${esc(evLab)}</span><b class="num gh-ev">${esc(ev)}</b></div><p class="gh-gap">${esc(gap)}</p></div>`;
+  return `<div class="gap-head"><div class="gh-cell"><span>${esc(youLab)}</span><b class="num gh-you">${esc(you)}</b></div><div class="gh-cell"><span>${esc(evLab)}</span><b class="num gh-ev">${esc(ev)}</b></div>${gap ? `<p class="gh-gap">${esc(gap)}</p>` : ''}</div>`;
 }
 // The study at a glance, under the evidence: who, how, where it was published and how it was checked.
 // Wide reveals: this call beside your other calls on the same principle, on one skill scale (review 25 to 27: the empty right column; Tufte: a second comparison at the same scale)

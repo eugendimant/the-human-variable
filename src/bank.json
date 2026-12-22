@@ -3025,7 +3025,7 @@
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
    "title": "Energy use: light and heavy users",
-   "scene": "Cards on household doors compared each home’s electricity use with the neighbourhood average. Some cards added a smiley face for light users and a sad face for heavy users.",
+   "scene": "Cards on household doors compared each home’s electricity use with the neighbourhood average. Some added a smiley face for light users and a sad face for heavy users.",
    "question": "Which two results did the study find?",
    "options": [
     "No face: light users used more",
@@ -5676,7 +5676,7 @@
    "track": "Culture & Society",
    "concept": "Civic honesty",
    "title": "Lost wallets, different contents",
-   "scene": "Researchers gave ‘lost’ wallets to staff at banks, hotels, post offices and police stations. In the US, UK and Poland, the wallets held no money, US$13.45 or US$94.15.",
+   "scene": "Researchers gave ‘lost’ wallets to staff at banks, hotels, post offices and police stations. The wallets held no money, US$13.45 or US$94.15.",
    "question": "Rank the wallets from most to least often reported to the owner.",
    "options": [
     "US$94.15 in cash",
@@ -5771,13 +5771,13 @@
    "track": "Judgment",
    "concept": "Forecasting honesty",
    "title": "What the experts expected",
-   "scene": "279 academic economists were asked how adding cash to a lost wallet would change how often US wallets are reported to the owner.",
+   "scene": "279 academic economists were asked how adding cash to a lost US wallet would change reporting.",
    "question": "How likely is it that the study found this?",
    "forecast": {
     "claim": "Fewer than a third of the economists predicted a rise in reporting.",
     "truth": true
    },
-   "answerTitle": "Fewer than a third of economists thought more money would raise reporting",
+   "answerTitle": "Only 29% of economists expected a rise in reporting",
    "explain": "Of the 279 economists, 49% predicted a decrease and 29% an increase.",
    "implication": "Most economists missed the rise. So test your own assumption before you roll out a control.",
    "boundary": "Predictions were for US reporting rates. Actual behaviour came from the 40-country field experiment with wallets handed to counter staff.",
@@ -6759,8 +6759,8 @@
    "track": "Culture & Society",
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
-   "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw nothing.",
-   "question": "If the group that saw nothing gave 100, what did the other group give?",
+   "scene": "Students could give to a charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw nothing.",
+   "question": "If donations were 100 in the group that saw nothing, what were they in the other group?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6769,7 +6769,7 @@
     "label": "Donations after seeing peers’ choices",
     "unit": ""
    },
-   "answerTitle": "Donations were about 20% lower where people saw peers’ choices",
+   "answerTitle": "Seeing peers’ choices cut donations by about 20%",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
    "implication": "Showing people what their peers do can make people less generous, so test it first. Here, bad examples pulled harder than good ones. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
@@ -6802,7 +6802,7 @@
    "stage": {
     "takeaway": "Showing what peers do can make people less generous.",
     "brief": "Seeing peers take from the charity moved donations more than seeing peers give.",
-    "question": "If the group that saw nothing gave 100, what did the group that saw peers’ choices give?"
+    "question": "If donations were 100 in the group that saw nothing, what were they where people saw peers’ choices?"
    }
   },
   {
@@ -6874,7 +6874,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, some read what most others do or think is right, and some got both.",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, some read a message about others, and some got both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
@@ -7280,7 +7280,7 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Seeing two camps",
-   "scene": "US adults played a two-player game. Each put 0 to 4 into a shared pot. First they saw others’ choices: close together (a tight norm) or in two camps at the extremes.",
+   "scene": "US adults in pairs each put 0 to 4 into a shared pot. First they saw others’ choices: close together (a tight norm) or in two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
     "They spread out towards both ends",
@@ -8758,7 +8758,7 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail",
-   "scene": "A self-driving car’s brakes fail at a crossing. If it stays in its lane, it hits one person crossing on a green light. If it swerves, it hits two people crossing on a red light. Nobody in the car is hurt.",
+   "scene": "A self-driving car’s brakes fail. If it stays in its lane, it hits one person crossing on a green light. If it swerves, it hits two people crossing on a red light. Nobody in the car is hurt.",
    "question": "What should the car do?",
    "options": [
     "Stay in lane and hit one person crossing on green",
@@ -8802,7 +8802,7 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail, with a message",
-   "scene": "Same car, same crossing. An AI assistant reports what people chose on the Moral Machine, a worldwide online platform:",
+   "scene": "Same car, same crossing. An AI assistant reports what people chose on an online platform, the Moral Machine:",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
