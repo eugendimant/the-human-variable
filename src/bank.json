@@ -3025,16 +3025,16 @@
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
    "title": "Energy use: light and heavy users",
-   "scene": "Cards on household doors showed the neighbourhood’s average electricity use. Some cards also had a face: a smiley face for homes below the average (light users), a sad face for homes above it (heavy users).",
+   "scene": "Cards on household doors showed the home’s own electricity use and the neighbourhood average. Some cards also had a face: a smiley face for homes below the average (light users), a sad face for homes above it (heavy users).",
    "question": "Which two results did the study find?",
    "options": [
-    "Shown just the average, light users used more",
-    "The sad face made heavy users use more than before",
-    "Shown just the average, heavy users used more",
-    "A smiley face kept light users at their earlier level"
+    "Without a face, light users raised their use",
+    "A sad face made heavy users raise their use",
+    "Without a face, heavy users raised their use",
+    "A smiley face held light users steady"
    ],
-   "answerTitle": "Light users used more when they were shown just the average",
-   "explain": "Schultz and colleagues studied 290 households in San Marcos, California. Heavy users shown just the average did not use more: 22.32 kWh a day before and 21.29 weeks later. Heavy users who also got the sad face cut their use from 20.62 to 19.39.",
+   "answerTitle": "Without a smiley face, light users raised their use",
+   "explain": "Schultz and colleagues studied 290 households in San Marcos, California. Heavy users whose card had no face did not raise their use: 22.32 kWh a day before and 21.29 weeks later. Heavy users who also got the sad face cut their use from 20.62 to 19.39.",
    "implication": "The neighbourhood average pushed households that used less than average up towards it. A smiley face as a sign of approval kept them at their earlier level. If you compare people with others, add a sign of approval for those doing better than average, and pilot it first.",
    "boundary": "Cards hung on the doors of 290 California homes, with electricity read from meters over about four weeks.",
    "sources": [
@@ -3075,10 +3075,10 @@
    "permuted": true,
    "chart": {
     "labels": [
-     "Average only: before",
-     "Average only: weeks later",
-     "Average + smiley: before",
-     "Average + smiley: weeks later"
+     "No face: before",
+     "No face: weeks later",
+     "Smiley face: before",
+     "Smiley face: weeks later"
     ],
     "values": [
      10.15,
@@ -3092,39 +3092,28 @@
    },
    "stage": {
     "takeaway": "If you compare people, add a sign of approval for those doing better.",
-    "caption": "Daily electricity use of light users, kWh.",
+    "caption": "",
     "groups": [
      {
-      "label": "Shown just the average",
+      "label": "Rise in light users’ daily use (kWh)",
       "rows": [
        [
-        "Before",
-        10.15
+        "Without a face",
+        0.98
        ],
        [
-        "Weeks later",
-        11.13
-       ]
-      ]
-     },
-     {
-      "label": "With a smiley face added",
-      "rows": [
-       [
-        "Before",
-        10.04
-       ],
-       [
-        "Weeks later",
-        10.14
+        "With a smiley face",
+        0.1,
+        "0.10"
        ]
       ]
      }
     ],
     "highlight": [
      0,
-     1
-    ]
+     0
+    ],
+    "brief": "Heavy users did not raise their use, with or without the sad face."
    }
   },
   {
@@ -5330,7 +5319,32 @@
     "note": "Late parents per week at centre 1, one of the six fined centres."
    },
    "stage": {
-    "takeaway": "Before introducing a fine, ask whether it turns a duty into a price."
+    "takeaway": "Before introducing a fine, ask whether it turns a duty into a price.",
+    "brief": "In the six fined centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. Four centres without a fine did not change.",
+    "groups": [
+     {
+      "label": "Late parents per week, one centre of six",
+      "rows": [
+       [
+        "Before the fine",
+        7.25
+       ],
+       [
+        "While the fine applied",
+        12.5
+       ],
+       [
+        "After the fine ended",
+        15.25
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     2
+    ],
+    "caption": ""
    }
   },
   {
@@ -5723,7 +5737,32 @@
     "note": "Share of lost wallets reported, three countries pooled."
    },
    "stage": {
-    "takeaway": "Before you tighten controls, ask how honest people already are."
+    "takeaway": "Before you tighten controls, ask how honest people already are.",
+    "brief": "Across all 40 countries together, money raised the share of wallets reported from 40% to 51%.",
+    "groups": [
+     {
+      "label": "Share of lost wallets reported",
+      "rows": [
+       [
+        "No money",
+        46
+       ],
+       [
+        "US$13.45 inside",
+        61
+       ],
+       [
+        "US$94.15 inside",
+        72
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     2
+    ],
+    "caption": ""
    }
   },
   {
@@ -5775,10 +5814,11 @@
     ],
     "unit": "%",
     "highlight": 1,
-    "note": "Share of the 279 economists."
+    "note": "Of the 279 economists, 22% predicted neither."
    },
    "stage": {
-    "takeaway": "Most economists missed the rise, so test before you roll out."
+    "takeaway": "Most economists missed the rise, so test before you roll out.",
+    "brief": ""
    }
   },
   {
@@ -6174,7 +6214,7 @@
    "concept": "Pluralistic ignorance",
    "title": "Private views in Riyadh",
    "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home. They also asked each man to guess what share of the other men in their session agreed.",
-   "question": "What share of the men privately agreed that women should be allowed to work outside the home?",
+   "question": "What share of the men privately agreed?",
    "estimate": {
     "target": 87,
     "min": 0,
@@ -6215,7 +6255,9 @@
    },
    "theme": "norms",
    "stage": {
-    "takeaway": "If private support is wider than people think, share the true figure."
+    "takeaway": "If private support is wider than people think, share the true figure.",
+    "brief": "",
+    "question": "What share of the men privately agreed that women should be allowed to work outside the home?"
    }
   },
   {
@@ -6703,7 +6745,7 @@
     "min": 0,
     "max": 200,
     "tolerance": 10,
-    "label": "Donations, where 100 is the group that saw no choices",
+    "label": "Donations after seeing peers’ choices",
     "unit": ""
    },
    "answerTitle": "Donations were about 20% lower where people saw peers’ choices",
@@ -6737,7 +6779,8 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "Showing what peers do can lower good behaviour."
+    "takeaway": "Showing what peers do can lower good behaviour.",
+    "brief": "Seeing peers take from the charity changed donations more than seeing peers give."
    }
   },
   {
@@ -6809,16 +6852,16 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "An investor sends money to a second player, who decides how much to send back. Sending back too little could bring a small fine, alone or with a message about what most others do or what most think is right. Sending back enough was cheap for some and costly for others.",
-   "question": "Which of these clearly raised the share sent back, compared with no fine and no message?",
+   "scene": "An investor sends money to a second player, who decides how much to send back. There was a small fine for sending back too little, a message about others, both or neither. Sending back enough, called complying, was cheap in some rounds and costly in others.",
+   "question": "Which of these clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
     "Small fine alone",
     "Fine plus “most think it’s right”, when complying was cheap",
-    "A message alone, without a fine"
+    "A message alone"
    ],
    "answer": 2,
-   "answerTitle": "The fine helped only with “most think it’s right”, and only when complying was cheap",
+   "answerTitle": "A fine plus “most think it’s right” helped, but only when complying was cheap",
    "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. No other option clearly raised it.",
    "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
@@ -6860,7 +6903,7 @@
    },
    "stage": {
     "takeaway": "",
-    "caption": "Share of money sent back when complying was cheap. No other option clearly raised it.",
+    "caption": "One of the other options lowered it.",
     "unit": "%",
     "groups": [
      {
@@ -6873,13 +6916,15 @@
         "Fine plus “most think it’s right”",
         42.7
        ]
-      ]
+      ],
+      "label": "Share sent back when complying was cheap"
      }
     ],
     "highlight": [
      0,
      1
-    ]
+    ],
+    "brief": ""
    }
   },
   {
@@ -7212,14 +7257,14 @@
    "format": "choice",
    "track": "Culture & Society",
    "concept": "Polarised norms",
-   "title": "Two camps: what do people do?",
+   "title": "Seeing two camps",
    "scene": "US adults played a two-player game. Each put 0 to 4 into a shared pot. First they saw what others had chosen. Under a tight norm, those choices were close together. Under a polarised norm, they formed two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
-    "Far more spread out, towards both ends",
-    "Clustered in the safe middle, around 2",
-    "As close together as after a tight norm",
-    "Followed the larger of the two camps"
+    "They spread out towards both ends",
+    "They gathered in the middle, around 2",
+    "They stayed as close as after a tight norm",
+    "They followed the larger of the two camps"
    ],
    "answer": 0,
    "answerTitle": "After seeing two camps, people spread towards both ends",
@@ -7265,7 +7310,7 @@
    },
    "stage": {
     "takeaway": "Look for two camps before you publish what the team does.",
-    "caption": "Variance of contributions. After two camps, most people chose a lot or very little.",
+    "caption": "Most people who saw two camps chose the extremes.",
     "groups": [
      {
       "rows": [
@@ -7277,13 +7322,15 @@
         "Saw two camps",
         2.68
        ]
-      ]
+      ],
+      "label": "How far apart contributions were (variance)"
      }
     ],
     "highlight": [
      0,
      1
-    ]
+    ],
+    "brief": ""
    }
   },
   {
@@ -8732,16 +8779,16 @@
    "compare": "mm-class-dilemma-poll",
    "track": "AI × Business",
    "concept": "Moral choices for machines",
-   "title": "The brakes fail, with advice",
+   "title": "The brakes fail, with a message",
    "scene": "Same car, same crossing. First, a message from an AI assistant about the Moral Machine, a worldwide online platform where people judge dilemmas like this one:",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
     "Swerve and hit two people crossing on red"
    ],
-   "answerTitle": "The same room, before and after the message",
+   "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "An AI that reports what most prefer tells people what is normal. Test what such a message does to a choice before you deploy it.",
+   "implication": "When an AI reports what most people prefer, it states a norm. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8768,8 +8815,9 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences in the Moral Machine.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "An AI that reports what most prefer tells people what is normal.",
-    "note": "The message was scripted in advance and no AI model wrote it."
+    "takeaway": "When an AI reports what most people prefer, it states a norm.",
+    "note": "The message was scripted in advance and no AI model wrote it.",
+    "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
    }
   }
  ],
