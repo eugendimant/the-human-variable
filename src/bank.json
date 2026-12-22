@@ -5279,7 +5279,7 @@
    },
    "answerTitle": "Lateness rose with the fine and stayed high after it ended",
    "explain": "In Gneezy and Rustichini’s six fined centres, lateness settled at almost twice the earlier rate and stayed there after the fine ended. At centre 1, late parents rose from 7.25 to 15.25 a week. Four centres without a fine did not change.",
-   "implication": "Before introducing a fine, ask whether it turns a duty into a price that people simply pay.",
+   "implication": "A fine can turn a duty into a price that people simply pay. Before introducing one, ask what it will tell them.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
    "sources": [
     "gneezy00"
@@ -5319,8 +5319,8 @@
     "note": "Late parents per week at centre 1, one of the six fined centres."
    },
    "stage": {
-    "takeaway": "Before introducing a fine, ask whether it turns a duty into a price.",
-    "brief": "Across the six fined centres, lateness settled at almost twice the earlier rate.",
+    "takeaway": "A fine can turn a duty into a price.",
+    "brief": "",
     "groups": [
      {
       "label": "Late parents per week, one centre of six",
@@ -6771,7 +6771,7 @@
    },
    "answerTitle": "Seeing peers’ choices cut donations by about 20%",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
-   "implication": "Showing people what their peers do can make people less generous, so test it first. Here, bad examples pulled harder than good ones. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
+   "implication": "Showing people what their peers do can make people less generous, so test it first. Bad examples can pull harder than good ones. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
    "sources": [
     "prox22"
@@ -6800,8 +6800,8 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "Showing what peers do can make people less generous.",
-    "brief": "Seeing peers take from the charity moved donations more than seeing peers give.",
+    "takeaway": "Bad examples can pull harder than good ones.",
+    "brief": "",
     "question": "If donations were 100 in the group that saw nothing, what were they where people saw peers’ choices?"
    }
   },
@@ -6874,7 +6874,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, some read a message about others, and some got both.",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",

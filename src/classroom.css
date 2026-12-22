@@ -411,3 +411,5 @@ body.projector .play-grid>.card[data-told]:not(:has(.rv)){grid-template-columns:
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){background:none;border-color:transparent}
 .tf-ask{display:none;margin:0;color:#e8b23a;font-weight:700;font-size:40px;line-height:1.2}body.projector .tf-ask.proj-only{display:block}
 body.projector .play-grid>.card:has(.claim.pull)>.scene{font-size:min(clamp(28px,2.9vw,42px),5vh)}body.projector .play-grid>.card:has(.claim.pull)>.claim.pull{font-size:min(clamp(34px,3.4vw,50px),5.8vh);line-height:1.28;text-wrap:balance;margin:14px 0 30px;padding-left:22px;border-left:4px solid #e8b23a}body.projector .play-grid>.card:has(.claim.pull)>.stage-h{font-size:min(clamp(40px,4.4vw,66px),7.8vh)}
+.pic-base{stroke:#a8abb3;stroke-width:4}.pic-num.huge{font-size:72px}.pic-wal{fill:none;stroke:#c4c7ce;stroke-width:5;stroke-linejoin:round}.pic-wal.ev{stroke:#e8b23a}
+.stg-fin .fin-rows .stg-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr)}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.5)))}.fin-top li:not(:has(b)){font-size:calc(var(--u)*3.8)}

@@ -106,7 +106,7 @@ def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
 def test_d3_reveal_keeps_to_the_papers_own_comparison():
     c = C['dimant-proximity-estimate']; t = c['explain'] + ' ' + c['implication']
     assert 'copied far more' not in t and 'spread faster' not in t
-    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'bad examples pulled harder than good ones' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
+    assert 'seeing peers take from the charity changed donations significantly more than seeing peers give' in c['explain'] and 'Bad examples can pull harder than good ones' in c['implication']   # loop 11: the stored claim (violations significantly larger than compliance), said plainly
     assert not re.search(r'violation|compliance|proximity', t + ' ' + c['boundary'], re.I)
 
 

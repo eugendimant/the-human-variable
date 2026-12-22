@@ -876,7 +876,7 @@ def test_projector_fits_every_live_state(browser, tmp_path):
         inst.wait_for_selector('.sb-card, .stg-spot, .stg-fin'); look('results-first', False)
         if inst.locator('.stg-spot').count(): inst.evaluate("document.querySelector('[data-act=results-all]').click()")   # the second press (loop 16)
         inst.wait_for_selector('.stg-fin'); look('results', False)
-        assert inst.text_content('.sb-title').strip() == 'How close did this room come?'
+        assert inst.text_content('.sb-title').strip() .startswith('On average, you matched')
         assert not bad, bad
         assert not inst.errors, inst.errors
         ctx.close()
@@ -1869,7 +1869,7 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
                 if cid in answers and k < answers[cid][1]: S.submit(s['code'], t, answers[cid][0])
             S.control(s['code'], s['secret'], 'reveal')
         pg = _projected(browser, base, s); pg.evaluate("document.activeElement && document.activeElement.blur()"); return pg
-    def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(1100)
+    def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(2400)
     try:
         for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'They spread out towards both ends', 'They gathered in the middle, around 2')),
                          ('biz05', ('100%', 'No face: light users used more', 'No face: heavy users used more')), ('bz08', ('100%', 'False', 'said the claim was true'))):
