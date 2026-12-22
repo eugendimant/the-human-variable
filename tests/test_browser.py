@@ -946,14 +946,14 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         ph.wait_for_selector('#lock-btn', timeout=10000); answer(ph, cl.CHALLENGES[seq[0]]); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
         agg = app.STORE.aggregate(code, seq[0]); assert agg['nMoved'] == 0 and all(v is not None for v in agg['meanPosition'])   # loop 10: the average counts every answer, and the count of answers that moved more than one pair is kept apart
         app.STORE.submit(code, app.STORE.join(code)['token'], list(cl.CHALLENGES[seq[0]]['rankAnswer']))   # a laptop that really ordered the wallets
-        inst.wait_for_timeout(700); inst.keyboard.press('Enter'); inst.wait_for_selector('.stg')
+        inst.wait_for_timeout(3200); inst.keyboard.press('Enter'); inst.wait_for_selector('.stg')
         assert not inst.is_visible('.rp-first') and 'starting order' not in inst.inner_text('body') and 'Something in between' in inst.inner_text('.stg')   # loop 13: the projector never names the starting order; loop 19: the four rows say how far each order is from the study's
         assert 'The room put' not in inst.inner_text('.stg') and 'none yet' not in inst.inner_text('.stg') and 'average place' not in inst.inner_text('.stg').lower() and 'neighbouring' not in inst.inner_text('body') and inst.locator('.rp-room').count() == 0   # loop 11: no average place on the wall, because the lowest average is the room's first place
         assert inst.locator('.stg .proj-controls [data-open]').is_visible()
         ph.wait_for_selector('#r-h', timeout=10000)
         assert ph.locator('#class-h').count() == 0   # loop 20: a scored decision shows the room's answers on the projector only
         assert ph.locator('.rp-first').count() == 0 and 'starting order' not in ph.inner_text('body')   # loop 14: the phone and laptop say nothing about the starting order either, as GOALS says and 'The room put' not in ph.text_content('.panel.gap') and 'average place' not in ph.text_content('.panel.gap').lower() and 'The study’s order, first to last.' in ph.text_content('.panel.gap')
-        inst.wait_for_timeout(700); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
+        inst.wait_for_timeout(3200); inst.keyboard.press('Space'); inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=('“' + cl.CHALLENGES[seq[1]]['forecast']['claim'] + '”') if cl.CHALLENGES[seq[1]]['format'] == 'forecast' else cl.CHALLENGES[seq[1]]['question'])   # a forecast's claim is the projected headline (loop 4)
         assert not inst.errors and not ph.errors, (inst.errors, ph.errors)
     finally:
         srv.shutdown()
@@ -1140,7 +1140,7 @@ def test_m1_clicker_never_reveals_the_first_poll(browser, tmp_path):
             inst.keyboard.press(key); inst.wait_for_selector('text=Answers are closed.', timeout=10000)
             assert 'mm-class-dilemma-poll' not in app.STORE.state(code, admin=True)['revealed']
             inst.wait_for_selector('.play-grid .proj-controls .btn-solid[data-open="mm-class-dilemma-ai-poll"]')   # stopped: the primary button is Next
-            inst.wait_for_timeout(700); inst.keyboard.press(key)
+            inst.wait_for_timeout(3200); inst.keyboard.press(key)
             inst.wait_for_function('q => document.querySelector(".stage-h") && document.querySelector(".stage-h").textContent === q', arg=cl.CHALLENGES['mm-class-dilemma-ai-poll']['question'])
             assert not inst.locator('.rv').count()   # no split was ever shown on the way
             assert 'mm-class-dilemma-poll' not in app.STORE.state(code, admin=True)['revealed']

@@ -3025,7 +3025,7 @@
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
    "title": "Energy use: light and heavy users",
-   "scene": "Cards on household doors showed the home’s own electricity use and the neighbourhood average. Some cards also had a face: a smiley face for homes below the average (light users) and a sad face for homes above it (heavy users).",
+   "scene": "Cards on household doors compared each home’s electricity use with the neighbourhood average. Some cards added a smiley face for light users and a sad face for heavy users.",
    "question": "Which two results did the study find?",
    "options": [
     "No face: light users used more",
@@ -6874,8 +6874,8 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine for sending too little. Some read that most others comply, or that most think it’s right.",
-   "question": "Which of these clearly raised the share sent back?",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine, some read what most others do or think is right, and some got both.",
+   "question": "What clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
     "Small fine alone",

@@ -363,14 +363,14 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 .pic-mid{font-size:26px;font-weight:700}.stg-pic .dimmed{fill:#a8abb3}.pic-sq{fill:#c4c7ce}.pic-sq.no{fill:#7d808a}.pic-sq.ev{fill:#e8b23a}.pic-num.no{fill:#a8abb3}.pic-box{fill:#c4c7ce}.pic-box.ev{fill:#e8b23a}
 .stg .stg-panel.stg-wide h3{justify-content:flex-start}.stg .stg-panel h3 .fl-after{margin-left:auto;color:#fff}
 .fl-lab{font-size:26px}.fl path{fill:none;stroke:#6a6d75;stroke-width:4;stroke-dasharray:1 1}.fl circle{fill:#c4c7ce}.fl.mv path{stroke:#e8b23a}.fl.mv circle{fill:#e8b23a}.fl.aw path{stroke:#fff}.fl.aw circle{fill:#fff}.pic-face circle{fill:#c4c7ce}.pic-face path{fill:none;stroke:#1b1c1f;stroke-width:4;stroke-linecap:round}.pic-ref.old{stroke:#c4c7ce;stroke-width:3}.stg-strip .ds-fall{fill:none;stroke:#e8b23a;stroke-width:7}.stg-strip .ds-head{fill:#e8b23a}body.projector .stg-strip.dot-strip .ds-band{fill:rgba(255,255,255,.13)}
-.stg-strip.dot-strip .ds-dot.hit{fill:#e8b23a}.stg-wide .stg-pic{flex:1 1 1px}.gap-axis{stroke:#6a6d75;stroke-width:3}.stg-strip .ds-ref{stroke:#a8abb3;stroke-width:2;stroke-dasharray:3 7}
-.gap-line{fill:none;stroke:#e8b23a;stroke-width:10;stroke-dasharray:1 1}.gap-num{font-size:150px;font-weight:800;letter-spacing:-.03em}.stg-pic .gap-num.ev{fill:#e8b23a}.gap-lab{font-size:30px}
+.stg-strip.dot-strip .ds-dot.hit{fill:#e8b23a}.stg-wide .stg-pic{flex:1 1 1px}.stg-strip .ds-ref{stroke:#a8abb3;stroke-width:2;stroke-dasharray:3 7}
+.gap-num{font-size:var(--z);font-weight:800;letter-spacing:-.03em}.stg-pic .ev .gap-num{fill:#e8b23a}.gap-lab{font-size:34px}.pic-gap{fill:none;stroke:#c5c7ce;stroke-width:4}.pic-gap.ev{stroke:#e8b23a}
 @keyframes ln-draw{from{stroke-dashoffset:1}}@keyframes dot-lit{from{fill:#d5d7dc}}@keyframes fade{from{opacity:0}}
 .stg-play .fl:not(.mv) path{animation:ln-draw .9s ease-in-out calc(var(--i)*25ms) backwards}.stg-play .fl.mv path{animation:ln-draw 1s ease-in-out calc(var(--late) + var(--i)*70ms) backwards}.stg-play .fl .to{animation:fade .2s linear calc(.9s + var(--i)*25ms) backwards}.stg-play .fl.mv .to{animation-delay:calc(var(--late) + 1s + var(--i)*70ms)}
-.stg-play .ds-dot.hit{animation:dot-lit .4s linear var(--late) backwards}.spot-play .gap-line{animation:ln-draw 1.1s ease-in-out calc(.5s + var(--el)) backwards}.spot-play .late{animation:fade .4s linear calc(1.5s + var(--el)) backwards}
+.stg-play .ds-dot.hit{animation:dot-lit .4s linear var(--late) backwards}.spot-play .late{animation:fade .4s linear calc(1.5s + var(--el)) backwards}
 .stg-play .stg-take{animation-delay:calc(var(--late) + 2.4s)}.stg-play .stg-field b{animation:fade .3s linear calc(var(--late) + 1.1s) backwards}
 .stg-play .pic-sq{animation:fade .12s linear calc(var(--late) + .35s + var(--i)*14ms) backwards}
-@media (prefers-reduced-motion:reduce){.fl path,.fl circle,.gap-line,.ds-dot.hit,.pic-sq,.stg-field b,.stg-take,.spot-play .late{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.fl path,.fl circle,.ds-dot.hit,.pic-sq,.stg-field b,.stg-take,.spot-play .late{animation:none!important}}
 /* the press that reveals: the room first, the study's result after --late */
 @keyframes stg-in{from{opacity:0;transform:translateY(8px)}}
 @keyframes stg-mark{from{background:#a8abb3}}

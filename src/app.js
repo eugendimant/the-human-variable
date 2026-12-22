@@ -146,9 +146,10 @@ async function lock() {
   finalize(c, st.resp, noConf(c) ? null : st.conf);
   st.phase = 'reveal'; render(true);
 }
-function finalize(c, response, confidence) {
+function finalize(c, response, confidence, room) {
   const res = S.score(c, response);
   const rec = { id: c.id, format: c.format, score: Math.round(res.score * 1000) / 1000, correct: res.correct, confidence, response, at: new Date().toISOString(), seed: st.seed, detail: res.detail, title: c.title, answerTitle: c.answerTitle, implication: c.implication };
+  if (room) rec.room = room;   // set before saving, so a reloaded laptop still finds its own answers
   if (c.format === 'forecast') rec.outcome = c.forecast.truth ? 1 : 0;
   { const w = answerWords(c, response); if (w) { rec.said = w.said; rec.found = w.found; rec.dist = w.dist } }
   rec.base = S.baseline(c);   // computed while the evidence is loaded
@@ -781,7 +782,7 @@ async function roomPoll() {
       else if (phaseChanged || d.phase === 'revealed') {
         R.challenge = d.challenge; st.view = 'play';
         const c = card();
-        if (d.phase === 'revealed' && c && st.pending && c.answerTitle && !answered().some(r => r.id === c.id && r.room === R.code)) { const rec = finalize(c, st.pending.response, st.pending.confidence); rec.room = R.code; st.pending = null }
+        if (d.phase === 'revealed' && c && st.pending && c.answerTitle && !answered().some(r => r.id === c.id && r.room === R.code)) { finalize(c, st.pending.response, st.pending.confidence, R.code); st.pending = null }
         render(phaseChanged);
       }
       else if (newEdition && st.view === 'play') render();   // a reloaded phone learns the edition on its first poll: the scoring line is written again (council loop 4)
@@ -796,7 +797,7 @@ async function roomPoll() {
 }
 function roomHead() { const m = st.room.mine; return m && m.answered ? `You matched the study on ${m.matched}\u00a0of\u00a0${m.answered} ${m.answered === 1 ? 'decision' : 'decisions'}.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
-  const R = st.room, mine = st.session.filter(r => r.room === R.code), m = R.mine;
+  const R = st.room, mine = [...new Map(records.filter(r => r.room === R.code).map(r => [r.id, r])).values()], m = R.mine;   // from the saved record, one per decision, so a reload keeps the list
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
@@ -839,7 +840,7 @@ function adoptStored(d, R) {   // a reloaded laptop: the room already holds an a
   if (a == null || st.room !== R || R.challenge !== d.challenge || st.pending || R.failed) return;
   const c = card(); if (!c || c.id !== d.challenge || answered().some(r => r.id === c.id && r.room === R.code)) return;
   st.pending = { response: a, confidence: null }; R.answers = R.answers || {}; R.answers[c.id] = a; R.sent = true; R.sentMsg = 'Your answer is in.'; st.phase = 'reveal';
-  if (d.phase === 'revealed' && c.answerTitle) { const rec = finalize(c, a, null); rec.room = R.code; st.pending = null }
+  if (d.phase === 'revealed' && c.answerTitle) { finalize(c, a, null, R.code); st.pending = null }
   if (st.view === 'play') render(true);
 }
 const CLOSED_LOCK = 'Answers closed before yours arrived, so it is not counted.';

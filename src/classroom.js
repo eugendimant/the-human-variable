@@ -113,7 +113,9 @@ function stage() {
 // On the press that reveals, the room's answers come first and the study's result about 1.5 s later. A reload, a window opened later and
 // prefers-reduced-motion show the final state at once: only a window that itself saw the answers turn into the reveal plays the delay.
 const STUDY_DELAY = 1500; let revealAt = 0, spotAt = 0, spotOn = 0;   // the projected results after a press: 1 the biggest miss, 2 the closing screen; 0 after a reload, the full card
+let sinceStep = -1e9;   // when the class last moved on: a clicker press that comes too soon after it is a second press by mistake
 function noteReveal(prev, next) {
+  if (prev && (prev.phase !== next.phase || prev.challenge !== next.challenge)) sinceStep = performance.now();
   if (next.phase !== 'revealed') { revealAt = 0; return }
   if (prev && prev.challenge === next.challenge && (prev.phase === 'open' || prev.phase === 'closed') && !matchMedia('(prefers-reduced-motion: reduce)').matches) revealAt = performance.now();
 }
@@ -136,8 +138,8 @@ function studyPicture(c, groups, unit, hi) {
   if (c.id === 'bz08') { const X = [0, 112, 448, 560], Y = v => 268 - v * 13;   // four weeks before, twelve with the fine, four after
     return pic(330, R.map((r, i) => { const m = (X[i] + X[i + 1]) / 2, w = r[0] === 'While the fine applied' ? [r[0]] : r[0].split(/ (?=the fine$|fine ended)/); return `<g class="pic-in" style="--i:${i}">${i === 1 ? `<path d="M${X[1]},${Y(R[0][1])}H560" class="pic-ref old"/>` : ''}<rect x="${X[i]}" y="${Y(r[1])}" width="${X[i + 1] - X[i]}" height="${268 - Y(r[1])}" class="pic-area${i ? ' ev' : ''}"/><path d="M${X[i]},${Y(r[1])}H${X[i + 1]}" class="pic-line${i ? ' ev' : ''}"/><g>${T(i === 2 ? 560 : m, Y(r[1]) - 14, String(r[1]), 'num' + (i ? ' ev' : ''), i === 2 ? 'end' : 'middle')}${w.map((t, j) => T(m, 294 + j * 25, t, 'lab')).join('')}</g></g>` }).join('')) }
   if (c.id === 'biz05') return pic(300, R.map((r, i) => { const x = i ? 320 : 20, y0 = 234, y = y0 - r[1] * 136, e = on(i) ? ' ev' : ''; return `<g class="pic-in" style="--i:${i}"><path d="M${x},${y0}H${x + 200}" class="pic-ref"/><path d="M${x},${y0}L${x + 200},${y}" class="pic-line${e}"/><circle cx="${x}" cy="${y0}" r="9" class="pic-dot"/>${/smiley/i.test(r[0]) ? `<g class="pic-face"><circle cx="${x + 200}" cy="${y}" r="21"/><path d="M${x + 193},${y - 6}v1M${x + 207},${y - 6}v1M${x + 191},${y + 5}q9,9 18,0"/></g>` : `<circle cx="${x + 200}" cy="${y}" r="13" class="pic-dot${e}"/>`}${T(x + 216, y - 42, '+' + (r[2] || r[1]), 'num' + e, 'end')}${T(x - 10, 282, r[0], 'lab', 'start')}</g>` }).join(''));   // both rises start from one line
-  if (c.id === 'dimant-polarizednorms-choice') { const H = (cx, y, mus) => `M${cx - 74},${y}` + Array.from({ length: 61 }, (_, i) => { const u = -1 + i / 30; return `L${(cx + u * 74).toFixed(1)},${(y - 66 * Math.max(...mus.map(m => Math.exp(-(((u - m) / (mus.length > 1 ? .13 : .19)) ** 2) / 2)))).toFixed(1)}` }).join('') + 'Z', cx = 376, w = R.map(r => Math.sqrt(r[1]) * 112);   // left, what people saw. Right, how far apart they then chose: the length is the square root of the variance, a distance
-    return pic(300, `<path d="M${cx - w[0]},60V262M${cx + w[0]},60V262" class="pic-ref"/>` + R.map((r, i) => { const y = 106 + i * 136; return `<g class="pic-in" style="--i:${i}"><path d="${H(80, y, i ? [-.6, .6] : [0])}" class="pic-hill"/><g>${T(6, y + 32, r[0], 'lab', 'start')}</g><g><rect x="${cx - w[0]}" y="${y - 34}" width="${2 * w[0]}" height="30" class="pic-box"/>${i ? `<rect x="${cx - w[1]}" y="${y - 34}" width="${w[1] - w[0]}" height="30" class="pic-box ev"/><rect x="${cx + w[0]}" y="${y - 34}" width="${w[1] - w[0]}" height="30" class="pic-box ev"/>` : ''}</g></g>` }).join('')) }
+  if (c.id === 'dimant-polarizednorms-choice') { const H = (cx, y, mus) => `M${cx - 74},${y}` + Array.from({ length: 61 }, (_, i) => { const u = -1 + i / 30; return `L${(cx + u * 74).toFixed(1)},${(y - 66 * Math.max(...mus.map(m => Math.exp(-(((u - m) / (mus.length > 1 ? .13 : .19)) ** 2) / 2)))).toFixed(1)}` }).join('') + 'Z', cx = 376, w = R.map(r => Math.sqrt(r[1]) * 103);   // left, what people saw. Right, how far apart they then chose: the length is the square root of the variance, a distance
+    return pic(300, R.map((r, i) => { const y = 106 + i * 136, e = i ? ' ev' : ''; return `<g class="pic-in" style="--i:${i}"><path d="${H(80, y, i ? [-.6, .6] : [0])}" class="pic-hill"/><g>${T(6, y + 32, r[0], 'lab', 'start')}</g><g><path d="M${cx - w[i]},${y - 20}H${cx + w[i]}" class="pic-gap${e}"/><circle cx="${cx - w[i]}" cy="${y - 20}" r="13" class="pic-dot${e}"/><circle cx="${cx + w[i]}" cy="${y - 20}" r="13" class="pic-dot${e}"/></g></g>` }).join('')) }
   return '';
 }
 function studyPanel(c) {
@@ -186,13 +188,10 @@ function revealStage(c, a, controls) {
   const src = BANK.sources[c.sources[0]], q = f === 'forecast' ? `The claim: “${esc(c.forecast.claim)}”` : c.message ? `“${esc(c.message)}”` : esc(c.question), left = revealAt ? STUDY_DELAY - (performance.now() - revealAt) : -9999, play = left > -500, late = lateHead ? ' late' : '';
   return `<div class="stg${play ? ' stg-play' : ''}${cmp ? ' stg-m2' : ''}"${play ? ` style="--late:${Math.round(left)}ms"` : ''}><h2 class="stage-h stg-q${f === 'forecast' && !c.forecast.truth ? '' : ' sr-only'}" tabindex="-1">${q}</h2><p class="stg-head${late}"${headSize(head)}>${esc(head)}</p>${sub ? `<p class="stg-sub${late}">${esc(sub.trim()).replace(/^\d+ moved to “[^”]+”/, '<strong>$&</strong>')}</p>` : ''}<div class="stg-panels">${body}</div>${st.takeaway ? `<p class="stg-take late"><span class="sb-take-k">Takeaway</span> ${esc(st.takeaway)}</p>` : ''}<p class="stg-cite late">${note ? esc(note) + ' ' : ''}${esc(src.authors)} (${src.year}), ${esc(src.venue)}.${st.cite ? ' ' + esc(st.cite) : ''}</p><div class="next-row proj-controls">${controls}</div></div>`;
 }
-// How far the room was from the study, on the scale people answered on
-function gapPicture(med, e, text) {
-  const W = 1200, x = v => 40 + (v - e.min) / (e.max - e.min) * (W - 80), a = x(med), b = x(e.target), u = e.unit ?? '%', left = a < b, f = v => String(v).replace(/^-/, '\u2212') + u;
-  // the two numbers lean away from each other, so they never read as one, and each starts at its own dot
-  const w = t => String(t).length * 86, put = (X, n, l) => l ? (X + 20 - w(n) < 20 ? [20, 'start'] : [X + 20, 'end']) : (X - 20 + w(n) > W - 20 ? [W - 20, 'end'] : [X - 20, 'start']);
-  const [ax, aa] = put(a, text, left), [bx, ba] = put(b, f(e.target), !left), y = 176;
-  return `<section class="stg-panel stg-wide"><svg class="stg-pic" viewBox="0 0 ${W} 400" role="img" aria-label="${esc(`Room median ${text}. The study, ${f(e.target)}`)}"><line x1="40" x2="${W - 40}" y1="296" y2="296" class="gap-axis"/><path pathLength="1" d="M${a},296H${b}" class="gap-line"/><circle cx="${a}" cy="296" r="20" class="pic-dot"/><circle cx="${b}" cy="296" r="20" class="pic-dot ev late"/><text x="${ax}" y="${y}" text-anchor="${aa}" class="gap-num">${esc(text)}</text><text x="${ax}" y="${y + 50}" text-anchor="${aa}" class="gap-lab">Room median</text><g class="late"><text x="${bx}" y="${y}" text-anchor="${ba}" class="gap-num ev">${esc(f(e.target))}</text><text x="${bx}" y="${y + 50}" text-anchor="${ba}" class="gap-lab">The study</text></g></svg></section>`;
+// The room's middle answer and the study's figure, alone and as large as the box allows
+function gapPicture(e, text) {
+  const f = String(e.target).replace(/^-/, '\u2212') + (e.unit ?? '%'), z = Math.min(230, 860 / Math.max(text.length, f.length)), n = (x, t, l, c) => `<g class="${c}"><text x="${x}" y="250" text-anchor="middle" class="gap-num" style="--z:${z.toFixed(0)}px">${esc(t)}</text><text x="${x}" y="316" text-anchor="middle" class="gap-lab">${l}</text></g>`;
+  return `<section class="stg-panel stg-wide"><svg class="stg-pic" viewBox="0 0 1200 400" role="img" aria-label="${esc(`Room median ${text}. The study, ${f}`)}">${n(300, text, 'Room median', '')}${n(900, f, 'The study', 'late ev')}</svg></section>`;
 }
 // The first results screen: the decision where the largest share of the room agreed on a wrong answer, alone at full size. The next press shows the full card.
 function spotlight(sb) {
@@ -200,7 +199,7 @@ function spotlight(sb) {
   const c = BY[d.id], pct = d.miss.pct + '%', who = (/^\d+% of (.+?) (?:chose|said|estimated|put) /.exec(d.miss.parts[0][1]) || [])[1] || 'this room', q = t => '“' + t + '”';
   const big = (t, cap) => `<p class="spot-big${t.length > 8 ? ' words' : ''}">${esc(t)}</p>${cap ? `<p class="spot-cap">${esc(cap)}</p>` : ''}`; let room, study, gap = '', line = '';
   if (d.format === 'estimate') { const u = c.estimate.unit ?? '%', m = x => x.map(([b, t]) => b ? `<strong>${esc(t)}</strong>` : esc(t)).join(''); room = big(d.popular.text, 'Room median'); study = big(String(c.estimate.target).replace(/^-/, '\u2212') + u, c.estimate.label);
-    const med = parseFloat(String(d.popular.text).replace('\u2212', '-')); if (!isNaN(med)) gap = gapPicture(med, c.estimate, d.popular.text) }
+    const med = parseFloat(String(d.popular.text).replace('\u2212', '-')); if (!isNaN(med)) gap = gapPicture(c.estimate, d.popular.text) }
   else if (d.format === 'forecast') { room = big(pct, `of ${who} said the claim was ${d.popular.text}`); study = big(c.forecast.truth ? 'True' : 'False', 'is what the study found') }
   else { const right = d.format === 'multi' ? c.multiAnswers.map(i => q(c.options[i])).join(' and ') : d.format === 'allocate' ? '' : q(c.options[c.answer]); if (!right) return '';
     room = big(pct, `of ${who} chose ${d.miss.parts.slice(1, d.format === 'multi' ? 4 : 2).map(x => x[1]).join('')}`); study = big(right, '') }
@@ -446,7 +445,8 @@ document.addEventListener('keydown', async e => {
   if (!S || !state || busy || e.repeat || e.altKey || e.ctrlKey || e.metaKey || ![' ', 'Enter', 'PageDown'].includes(e.key)) return;
   const t = e.target; if (t && t.closest && t.closest('button, a, input, select, textarea, summary, [contenteditable]')) return;
   const b = qs('.play-grid .proj-controls .btn-solid'); if (!b) return;
-  e.preventDefault(); busy = true; try { b.click(); await new Promise(r => setTimeout(r, 600)) } finally { busy = false }
+  e.preventDefault(); if (performance.now() - sinceStep < (state.phase === 'open' ? 3000 : 2200)) return;
+  busy = true; try { b.click(); await new Promise(r => setTimeout(r, 600)) } finally { busy = false }
 });
 document.addEventListener('input', e => { if (e.target.id === 'f-q') { filter.q = e.target.value; const tmp = document.createElement('div'); tmp.innerHTML = picker(); qs('#pick-list')?.replaceWith(tmp.querySelector('#pick-list')) } });
 document.addEventListener('change', e => { if (e.target.id === 'f-track') { filter.track = e.target.value; render() } if (e.target.id === 'f-format') { filter.format = e.target.value; render() } });

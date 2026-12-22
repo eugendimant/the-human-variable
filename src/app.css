@@ -907,3 +907,4 @@ body.edition .focus-card.reveal .gap .opt{grid-template-columns:34px 1fr;row-gap
 body.edition .focus-card.reveal .gap .opt:not(.opt[aria-pressed="true"]~.opt,.is-ev~.opt){border-top:0;padding-top:0}
 /* loop 33: on a class laptop the labels are larger than the source, and the line that says how to unlock the button stands beside it */
 body.edition .actionbar-in .kicker{margin-left:auto;font-size:18px;text-align:right;letter-spacing:0}body.edition .focus-card.reveal .gap .opt .mark{font-size:17px}body.edition .focus-card.reveal .gap .gap-caption{font-size:15px}body.edition .focus-card.reveal .gap .gh-lab{font-size:18px}
+@media (max-width:700px){.edition .fc-ask{margin:-6px 0 18px}}
