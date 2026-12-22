@@ -3028,10 +3028,10 @@
    "scene": "Cards on household doors showed the home’s own electricity use and the neighbourhood average. Some cards also had a face: a smiley face for homes below the average (light users), a sad face for homes above it (heavy users).",
    "question": "Which two results did the study find?",
    "options": [
-    "Without a face, light users raised their use",
-    "A sad face made heavy users raise their use",
-    "Without a face, heavy users raised their use",
-    "A smiley face held light users steady"
+    "Light users with no face used more",
+    "Heavy users with a sad face used more",
+    "Heavy users with no face used more",
+    "Light users with a smiley face held steady"
    ],
    "answerTitle": "Light users raised their use when the card had no face",
    "explain": "Schultz and colleagues studied 290 households in San Marcos, California. Heavy users whose card had no face did not raise their use: 22.32 kWh a day before and 21.29 weeks later. Heavy users who also got the sad face cut their use from 20.62 to 19.39.",
@@ -5817,7 +5817,7 @@
     "note": "Of the 279 economists, 22% predicted neither."
    },
    "stage": {
-    "takeaway": "Most economists missed the rise, so test before you roll out.",
+    "takeaway": "Even economists missed the rise, so test before you roll out.",
     "brief": "",
     "groups": [
      {
@@ -6234,7 +6234,7 @@
    "track": "Culture & Society",
    "concept": "Pluralistic ignorance",
    "title": "Private views in Riyadh",
-   "scene": "Researchers anonymously asked 500 men aged 18 to 35 in Riyadh whether women should be allowed to work outside the home.",
+   "scene": "Researchers anonymously asked 500 married men in Riyadh whether women should be allowed to work outside the home.",
    "question": "What share of the men privately agreed?",
    "estimate": {
     "target": 87,
@@ -6760,7 +6760,7 @@
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
    "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw no choices.",
-   "question": "If donations were 100 in the group that saw no choices, what were they in the other group?",
+   "question": "If the group that saw no choices gave 100, what did the group that saw choices give?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6873,7 +6873,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "An investor sent money to a second player, who decided how much to send back. There was a small fine for sending back too little, a message about others, both or neither. Sending back enough, called complying, was cheap in some rounds and costly in others.",
+   "scene": "A player received money from an investor and chose how much to send back. Some faced a small fine for sending too little. Some saw a message about others. Sending back enough, called complying, was cheap in some rounds and costly in others.",
    "question": "Which of these clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
@@ -6882,7 +6882,7 @@
     "A message alone"
    ],
    "answer": 2,
-   "answerTitle": "A fine plus “most think it’s right” helped, but only when complying was cheap",
+   "answerTitle": "A fine plus “most think it’s right” helped when complying was cheap",
    "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. No other option clearly raised it.",
    "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
@@ -6938,26 +6938,14 @@
         42.7
        ]
       ],
-      "label": "Share sent back, after a fine plus “most think it’s right”"
+      "label": "Share sent back when complying was cheap"
      }
     ],
     "highlight": [
      0,
      1
     ],
-    "brief": "",
-    "pairs": [
-     [
-      "When complying was costly",
-      36.5,
-      31.6
-     ],
-     [
-      "When complying was cheap",
-      28.7,
-      42.7
-     ]
-    ]
+    "brief": ""
    }
   },
   {
@@ -7291,7 +7279,7 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Seeing two camps",
-   "scene": "US adults played a two-player game. Each put 0 to 4 into a shared pot. First they saw what others had chosen. Under a tight norm, those choices were close together. Under a polarised norm, they formed two camps at the extremes.",
+   "scene": "US adults played a two-player game. Each put 0 to 4 into a shared pot. First they saw others’ choices: close together (a tight norm) or in two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
     "They spread out towards both ends",
@@ -7343,7 +7331,7 @@
    },
    "stage": {
     "takeaway": "Look for two camps before you publish what the team does.",
-    "caption": "The variance more than doubled, from 1.26 to 2.68.",
+    "caption": "",
     "groups": [
      {
       "rows": [
@@ -7363,7 +7351,8 @@
      0,
      1
     ],
-    "brief": ""
+    "brief": "",
+    "cite": "Variance 1.26 and 2.68."
    }
   },
   {
@@ -8821,7 +8810,7 @@
    ],
    "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "When an AI reports what most people prefer, it states a norm. Test what such a message does to a choice before you deploy it.",
+   "implication": "When an AI reports what most people prefer, it signals a norm. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8848,7 +8837,7 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "When an AI reports what most people prefer, it states a norm.",
+    "takeaway": "When an AI reports what people prefer, it signals a norm.",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
    }

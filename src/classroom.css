@@ -403,3 +403,5 @@ body.projector:has(.stg) .join-banner{display:none}
 body.projector .stg{min-height:calc(100vh - var(--u)*3)}
 .proj-only{display:none}body.projector .proj-only{display:inline}.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em;opacity:.7}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
 body.projector .play-grid>.card:not(:has(.rv)) .fc-ask,body.projector .play-grid>.card[data-told]:not(:has(.rv)) .present-opts{display:none}
+/* loop 32: the counter is a number and four words. The laptops carry the answer options, so the question gets the screen */
+body.projector .play-grid>.card[data-told]:not(:has(.rv)){grid-template-columns:minmax(0,3.7fr) minmax(0,1fr)}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .count-row{border-left:0}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .meter-bar{display:none}

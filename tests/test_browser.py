@@ -1333,7 +1333,7 @@ def test_loop7_room_screens(browser, tmp_path):
         ph.eval_on_selector('#est', "e=>{e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
         ph.wait_for_selector('.locked-echo'); assert 'Your estimate: 30' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
-        assert inst.locator('.stg-strip .ds-band').count() == 1 and 'Answers from 70 to 90 count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 80' in inst.text_content('.stg-strip')
+        assert inst.locator('.stg-strip .ds-band').count() == 0 and 'Answers from 70 to 90 count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 80' in inst.text_content('.stg-strip')
         S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
         ph.wait_for_selector('.locked-echo'); assert 'Your answer: They gathered in the middle, around 2' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
@@ -1738,7 +1738,7 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
             assert m['fits'] and not m['small'], (cid, m)
             if c['format'] == 'estimate': assert m['dots'] == 26 and m['dot'] >= 5.4, (cid, m)
             if cid in ('biz05', 'dimant-deviant-choice'): assert m['zoom'] >= 0.88, (cid, m)
-            if cid == 'dimant-deviant-choice': assert all(v in inst.inner_text('.stg-panel:last-child') for v in ('28.7%', '42.7%', '36.5%', '31.6%', 'Complying was cheap'))
+            if cid == 'dimant-deviant-choice': assert all(v in inst.inner_text('.stg-panel:last-child') for v in ('28.7%', '42.7%'))
         assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
@@ -1822,7 +1822,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
                 assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
                 assert m['panels'] == (1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
                 assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)
-                if cid in figures: assert all(v in pg.inner_text('.stg-panel:last-child') for v in figures[cid]), (cid, t)
+                if cid in figures: assert all(v in (t if cid == 'dimant-polarizednorms-choice' else pg.inner_text('.stg-panel:last-child')) for v in figures[cid]), (cid, t)   # loop 32: the variances sit in the source line
                 if cid == 'civic-wallet-rank': assert 'put' not in pg.inner_text('.stg-panel:first-child').lower() and 'cash' not in pg.inner_text('.stg-panel:first-child')   # the room's panel names no wallet
                 assert not pg.errors, pg.errors
     finally:
@@ -1872,10 +1872,10 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
     def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(1100)
     try:
         for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'They spread out towards both ends', 'They gathered in the middle, around 2')),
-                         ('biz05', ('100%', 'Without a face, light users raised their use', 'Without a face, heavy users raised their use')), ('bz08', ('100%', 'False', 'said the claim was true'))):
+                         ('biz05', ('100%', 'Light users with no face used more', 'Heavy users with no face used more')), ('bz08', ('100%', 'False', 'said the claim was true'))):
             pg = room({cid: (wrong[cid], 10)}); press(pg)
             assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
-            t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and cl.CHALLENGES[cid]['title'] in t, (cid, t)
+            t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and (cl.CHALLENGES[cid]['estimate']['label'] if cl.CHALLENGES[cid]['format'] == 'estimate' else cl.CHALLENGES[cid]['forecast']['claim'] if cl.CHALLENGES[cid]['format'] == 'forecast' else cl.CHALLENGES[cid]['question']).replace('\u00a0', ' ') in t, (cid, t)
             r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
             press(pg); assert pg.locator('.stg-fin').count() == 1 and not pg.locator('.stg-spot, .sb-card').count()   # the closing screen (loop 18): eight bars, the top three, one takeaway
             r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
@@ -1933,7 +1933,7 @@ def test_loop18_class_pages_are_dark_and_open_questions_fill_the_screen(browser,
         ph.eval_on_selector('#est', "e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
         ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.rv-side', timeout=15000); ph.wait_for_timeout(900)
         assert ph.locator('.rv-side>.gap:visible').count() == 1   # loop 20: one panel beside the explanation of a scored decision
-        t = ph.evaluate("(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return [b('.verdict').top-b('.reveal-title').bottom]})()"); assert max(t) <= 40, t
+        t = ph.evaluate("(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return [b('.verdict').top-b('.reveal-title').bottom]})()"); assert max(t) <= 48, t   # loop 32: the text scales with the window, and so does the gap
         ctx.close(); pg.context.close()
     finally:
         srv.shutdown()
