@@ -864,7 +864,7 @@ def test_projector_fits_every_live_state(browser, tmp_path):
                 if r['controls'] is not None and r['controls'] > 0: bad[key + ' controls'] = r['controls']   # council loop 1: the projected card shows no instructor buttons
         look('waiting', True)
         for cid in ('civic-wallet-rank', 'dimant-deterrence-choice'):   # the rank plate and the longest options in the sequence
-            inst.evaluate(f"document.querySelector('[data-open=\"{cid}\"]').click()"); inst.wait_for_timeout(600)
+            inst.evaluate(f"(document.querySelector('[data-open=\"{cid}\"]') || (document.querySelector('[data-act=picker]').click(), document.querySelector('[data-open=\"{cid}\"]'))).click()"); inst.wait_for_timeout(600)
             look('open-' + cid, True)
             c = next(x for x in LIVE if x['id'] == cid)
             for ph in phs[:2]:
@@ -903,7 +903,7 @@ def test_console_runs_the_sequence_in_order(browser, tmp_path):
             inst.click('text=Reveal to the room'); inst.wait_for_selector('.rv'); inst.wait_for_timeout(700)   # an instructor's pace, inside the console's write budget
         assert inst.locator('.card [data-open]').count() == 0 and inst.locator('.card [data-act=results]').count() == 1
         inst.click('.card [data-act=results]'); inst.wait_for_selector('.sb-card')
-        assert inst.locator('#pick-list [data-open]').count() > len(seq)   # the free picker is still there
+        inst.click('[data-act=picker]'); assert inst.locator('#pick-list [data-open]').count() > len(seq)   # the free picker is still there
         assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
@@ -1107,7 +1107,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
             small = [(round(s, 1), t) for s, t in inst.evaluate(scan) if s < 19.9]
             assert not small, (cid, small)
             if cid == 'mm-class-dilemma-ai-poll':
-                assert inst.locator('.stg-panel').count() == 2 and inst.locator('.stg-panel .stg-row').count() == 4   # before and after, one row per option (loop 16)
+                assert inst.locator('.stg-panel').count() == 1 and inst.locator('.stg-panel .fl').count() == 5   # every person who answered both is one line (loop 31)
                 rvt = inst.text_content('.play-grid'); assert 'of 5 who answered both changed their answer' in rvt or 'None of the 5' in rvt, rvt
                 assert 'Across the world, sparing more lives over fewer' in rvt, rvt   # loop 10: the message the room saw stays on the reveal
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card'); inst.wait_for_timeout(700)
@@ -1195,7 +1195,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
         mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
         sb = S.state(code, admin=True)['scoreboard']; board = {p['number']: p['average'] for p in sb['top']}
         every = {p['number']: p for p in S._tally(code)[4].values()}; assert mine == S._average(every[num]), (mine, every[num])
-        assert 'Your biggest miss:' in ph.text_content('.room-wait') and re.search('You said|You put', ph.text_content('.room-wait')) and re.search('The study (found|put)', ph.text_content('.room-wait'))
+        assert 'Your biggest miss:' in ph.text_content('.room-wait') and re.search('You said|You put', ph.text_content('.room-wait')) and re.search('(The study found|In the study)', ph.text_content('.room-wait'))
         if num in board: assert board[num] == mine
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
@@ -1221,7 +1221,7 @@ def test_loop5_room_screens(browser, tmp_path):
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         inst.reload(); inst.wait_for_selector('.stage-h')
-        assert 'Open the link' in inst.inner_text('body') and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open the link')[0], re.I), inst.inner_text('.panel.card')[:400]
+        assert 'Open this address' in inst.inner_text('body') and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open this address')[0], re.I), inst.inner_text('.panel.card')[:400]
         assert not banned.search(chrome(inst, PJ)), chrome(inst, PJ)
         assert 'most often reported to its owner' not in inst.inner_text('body')
         others = [S.join(code, f'P{i}')['token'] for i in range(8)]
@@ -1229,7 +1229,7 @@ def test_loop5_room_screens(browser, tmp_path):
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
             c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
             ph.wait_for_selector('#lock-btn', timeout=10000)
-            if cid == 'civic-wallet-rank': assert 'Put first the one that staff most often reported to its owner.' in ph.text_content('.q')
+            if cid == 'civic-wallet-rank': assert 'from most to least often reported to the owner.' in ph.text_content('.q')
             if f == 'poll': assert 'not scored' in ph.text_content('.actionbar .kicker')
             if f == 'poll':
                 inst.reload(); inst.wait_for_selector('.stage-h'); assert 'Not scored.' in inst.text_content('.stage-meta')
@@ -1335,7 +1335,7 @@ def test_loop7_room_screens(browser, tmp_path):
         S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
         assert inst.locator('.stg-strip .ds-band').count() == 1 and 'Answers from 70 to 90 count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 80' in inst.text_content('.stg-strip')
         S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
-        ph.wait_for_selector('.locked-echo'); assert 'You chose: They gathered in the middle, around 2' in ph.text_content('.locked-echo')
+        ph.wait_for_selector('.locked-echo'); assert 'Your answer: They gathered in the middle, around 2' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
         labels = inst.eval_on_selector_all('.stg-panel:first-child .stg-lab', 'es=>es.map(e=>e.textContent.trim())')
         assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
@@ -1366,7 +1366,7 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         inst.reload(); inst.wait_for_selector('#joined-count')
-        assert inst.text_content('#joined-count').strip() == '11' and 'Open the link' in inst.inner_text('body') and 'Join the live class' not in inst.inner_text('body')
+        assert inst.text_content('#joined-count').strip() == '11' and 'Open this address' in inst.inner_text('body') and 'Join the live class' not in inst.inner_text('body')
         assert inst.evaluate("(()=>{const e=document.querySelector('#joined-count'),c=getComputedStyle(e);return parseFloat(c.fontSize)>=80&&c.color==='rgb(232, 178, 58)'})()")   # the amber numeral of the question screens
         # M2: the reveal needs no shrink, so the QR keeps its size, and the count is not said twice
         for cid in ('mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll'):
@@ -1738,7 +1738,7 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
             assert m['fits'] and not m['small'], (cid, m)
             if c['format'] == 'estimate': assert m['dots'] == 26 and m['dot'] >= 5.4, (cid, m)
             if cid in ('biz05', 'dimant-deviant-choice'): assert m['zoom'] >= 0.88, (cid, m)
-            if cid == 'dimant-deviant-choice': assert all(v in inst.inner_text('.stg-panel:last-child') for v in ('28.7%', '42.7%', 'complying was cheap'))
+            if cid == 'dimant-deviant-choice': assert all(v in inst.inner_text('.stg-panel:last-child') for v in ('28.7%', '42.7%', '36.5%', '31.6%', 'Complying was cheap'))
         assert not inst.errors, inst.errors
     finally:
         srv.shutdown()
@@ -1806,7 +1806,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
                'bz08': ('7.25', '12.5', '15.25', 'one centre of six'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
     probe = """() => { const z = +document.body.style.zoom || 1, R = e => e.getBoundingClientRect(), px = e => { const v = e.ownerSVGElement; return parseFloat(getComputedStyle(e).fontSize) * (v ? R(v).width / v.viewBox.baseVal.width : z) };
       const min = q => { const a = [...document.querySelectorAll(q)].map(px); return a.length ? Math.min(...a) : null }, p = [...document.querySelectorAll('.stg-panel')].map(R);
-      return { zoom: z, num: min('.stg-row b, .stg-ev, .stg-med'), lab: min('.stg-lab, .stg-cap, .stg-cite, .stg-q, .stg-strip text'), head: px(document.querySelector('.stg-head')), panels: p.length, wide: p.reduce((a, r) => a + r.width, 0) / innerWidth,
+      return { zoom: z, num: min('.stg-row b, .stg-ev, .stg-med, .pic-num'), lab: min('.stg-lab, .stg-cap, .stg-cite, .stg-q, .stg-strip text'), head: px(document.querySelector('.stg-head')), panels: p.length, wide: p.reduce((a, r) => a + r.width, 0) / innerWidth,
         bottom: Math.max(...[...document.querySelectorAll('.stg, .stg *')].filter(e => !e.closest('.proj-controls')).map(e => R(e).bottom)), sh: document.documentElement.scrollHeight, late: [...document.querySelectorAll('.late')].map(e => +getComputedStyle(e).opacity) } }"""
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; toks = [S.join(code)['token'] for _ in range(12)]
@@ -1820,7 +1820,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
                 assert m['num'] >= 32 * h / 720 - .1 and m['lab'] >= 20 * h / 720 - .1 and m['head'] >= 37 * h / 720 * .95, (cid, w, m)
                 assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .9, (cid, w, m)
                 assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
-                assert m['panels'] == (1 if c['format'] == 'estimate' or cid == 'mm-class-dilemma-poll' else 2), (cid, m)
+                assert m['panels'] == (1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
                 assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)
                 if cid in figures: assert all(v in pg.inner_text('.stg-panel:last-child') for v in figures[cid]), (cid, t)
                 if cid == 'civic-wallet-rank': assert 'put' not in pg.inner_text('.stg-panel:first-child').lower() and 'cash' not in pg.inner_text('.stg-panel:first-child')   # the room's panel names no wallet

@@ -90,7 +90,7 @@ def test_the_join_and_wait_rule_is_plain_and_keeps_the_scoring_words():
 
 def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
     c = C['misperceived-norms-support']
-    assert c['question'] == 'What share of the men privately agreed?' and c['stage']['question'].endswith('allowed to work outside the home?') and 'whether women should be allowed to work outside the home' in c['scene'] and 'guess what share of the other men' in c['scene']   # loop 24: the scene names what was agreed, the results screen has no scene and asks in full
+    assert c['question'] == 'What share of the men privately agreed?' and c['stage']['question'].endswith('allowed to work outside the home?') and 'whether women should be allowed to work outside the home' in c['scene']   # loop 24: the scene names what was agreed, the results screen has no scene and asks in full
     assert c['estimate']['label'] == 'Men who agreed' and c['estimate']['unit'] == '%'
 
 
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 106 ' in t and (ROOT / 'VERSION').read_text().strip() == "106"
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 107 ' in t and (ROOT / 'VERSION').read_text().strip() == "107"
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():

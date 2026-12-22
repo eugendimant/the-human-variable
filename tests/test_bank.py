@@ -632,7 +632,7 @@ def test_loop5_cambridge_wording():
     """Loop 5: D1 says 'reported', D3 points at no deck, D4's title cannot be read as the 87% guessing 63 and its second tick is in the evidence,
     D5's four options are four different answers, D8 names who gets the money, the waiting blurb names no later decision."""
     C = {c['id']: c for c in BANK['challenges']}; ev = json.loads((ROOT / 'src/evidence.json').read_text())
-    assert C['civic-wallet-rank']['question'] == 'Rank the wallets. Put first the one that staff most often reported to its owner.'
+    assert C['civic-wallet-rank']['question'] == 'Rank the wallets from most to least often reported to the owner.'
     assert 'contacted' not in json.dumps(C['civic-wallet-rank'])
     d3 = C['dimant-proximity-estimate']; assert 'deck' not in d3['explain'].lower() and 'game’s money' not in d3['explain'] and 'about 20 per cent lower than in the group that saw no choices' in d3['explain']
     d4 = C['misperceived-norms-support']; also = d4['estimate']['also']
