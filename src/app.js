@@ -795,7 +795,7 @@ async function roomPoll() {
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
-function roomHead() { const m = st.room.mine; return m && m.answered ? `You matched the study on <span class="nw">${m.matched} of ${m.answered}</span> ${m.answered === 1 ? 'decision' : 'decisions'}.` : 'The room’s results are on the screen at the front.' }
+function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw">${m.matched} of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
   const R = st.room, mine = [...new Map(records.filter(r => r.room === R.code).map(r => [r.id, r])).values()], m = R.mine;   // from the saved record, one per decision, so a reload keeps the list
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)

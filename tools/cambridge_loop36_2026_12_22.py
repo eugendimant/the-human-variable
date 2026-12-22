@@ -16,4 +16,6 @@ put('dimant-deviant-choice', scene='Players chose how much of an investor’s mo
 x = D['dimant-proximity-estimate']; x['stage'].update(takeaway='Bad examples can pull harder than good ones.', brief='')
 x['implication'] = x['implication'].replace('Here, bad examples pulled harder than good ones.', 'Bad examples can pull harder than good ones.')
 x = D['bz08']; x['stage'].update(takeaway='A fine can turn a duty into a price.', brief=''); x['implication'] = 'A fine can turn a duty into a price that people simply pay. Before introducing one, ask what it will tell them.'
+x = D['dimant-polarizednorms-choice']['stage']['groups'][0]; x['label'] = 'How far apart choices were'
+D['dimant-deviant-choice']['stage']['groups'][0]['label'] = 'Share sent back when complying was cheap'
 p.write_text(json.dumps(b, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
