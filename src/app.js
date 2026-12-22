@@ -123,7 +123,7 @@ const noConf = c => true;
 function fcSync() { st.touched = st.tf != null && st.fcTouched; st.resp = st.tf == null ? 50 : st.tf ? st.fcSure : 100 - st.fcSure }
 function lockReady(c) { return S.ready(c, st.resp) && (!needsTouch(c) || st.touched) && (noConf(c) || st.confTouched) }
 function lockHint(c) {
-  if (c.format === 'poll') return EDITION ? 'This poll is not scored.' : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
+  if (c.format === 'poll') return EDITION ? (S.ready(c, st.resp) ? '' : 'This poll is not scored.') : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
   if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Move at least one item with the arrows' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to answer' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
   return '';
 }

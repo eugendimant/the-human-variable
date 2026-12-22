@@ -401,12 +401,12 @@ body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{text-wrap:pre
 /* declutter (loop 20): the join strip belongs to the questions, the reveal keeps the finding, the room and the study. Options the scenario already names are not listed twice, and the laptops carry the instructions */
 body.projector:has(.stg) .join-banner{display:none}
 body.projector .stg{min-height:calc(100vh - var(--u)*3)}
-.proj-only{display:none}body.projector .proj-only{display:inline}.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em;opacity:.7}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
+.proj-only{display:none}body.projector .proj-only{display:inline}.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
 body.projector .play-grid>.card:not(:has(.rv)) .fc-ask,body.projector .play-grid>.card[data-told]:not(:has(.rv)) .present-opts{display:none}
 /* loop 32: the counter is a number and four words. The laptops carry the answer options, so the question gets the screen */
 body.projector .play-grid>.card[data-told]:not(:has(.rv)){grid-template-columns:minmax(0,3.7fr) minmax(0,1fr)}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .count-row{border-left:0}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .meter-bar{display:none}
 /* loop 33 */
-.pic-span{stroke-width:4;stroke:#4a4e58;fill:none}.stg-pic .pic-lab.big{font-size:26px}.stg-big{align-items:flex-start;padding-top:calc(var(--u)*7)}.stg-big .stg-field b{font-size:calc(var(--u)*7.4)}.stg-big .stg-field span{font-size:calc(var(--u)*2)}.stg-panels{gap:calc(var(--u)*4.4)!important}.stg-fin .sb-title strong{color:#e8b23a}
+.pic-span{stroke-width:9;stroke-linejoin:miter;fill:none}.stg-pic .pic-lab.big{font-size:26px}.stg-big{align-items:flex-start;padding-top:calc(var(--u)*7)}.stg-big .stg-field b{font-size:calc(var(--u)*7.4)}.stg-big .stg-field span{font-size:calc(var(--u)*2)}.stg-panels{gap:calc(var(--u)*4.4)!important}.stg-fin .sb-title strong{color:#e8b23a}
 /* the question stands on the same black as the slides (loop 35) */
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){background:none;border-color:transparent}
 .tf-ask{display:none;margin:0;color:#e8b23a;font-weight:700;font-size:40px;line-height:1.2}body.projector .tf-ask.proj-only{display:block}
