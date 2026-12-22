@@ -17,7 +17,7 @@ function tieEnds(root) {
       if (m[2].trim().length > (k === 3 ? 48 : 40)) continue;
       const sp = document.createElement('span'); sp.className = 'nw'; sp.textContent = m[2];
       n.textContent = m[1] + ' '; n.after(sp);
-      if (k === 3 && /^(H[1-3]|P)$/.test(e.tagName)) {   // three tied words must not leave a stub on the line above (loop 32)
+      if (k === 3 && /^(H[1-3]|P|BLOCKQUOTE)$/.test(e.tagName)) {   // three tied words must not leave a stub on the line above (loop 32)
         const g = document.createRange(); g.selectNodeContents(n); const r = [...g.getClientRects()].pop(), q = sp.getBoundingClientRect(), box = e.getBoundingClientRect();
         if (r && q.top > r.top + r.height / 2 && r.right - box.left < .72 * box.width && box.width > 480) { sp.remove(); n.textContent = tx; continue }
       }

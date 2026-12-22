@@ -124,7 +124,7 @@ function fcSync() { st.touched = st.tf != null && st.fcTouched; st.resp = st.tf 
 function lockReady(c) { return S.ready(c, st.resp) && (!needsTouch(c) || st.touched) && (noConf(c) || st.confTouched) }
 function lockHint(c) {
   if (c.format === 'poll') return EDITION ? 'This poll is not scored.' : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
-  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'This is a starting order. Move at least one item with the arrows, then lock.' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to lock' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
+  if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Move at least one item with the arrows' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to lock' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
   return '';
 }
 function syncLock() { const c = card(); const b = qs('#lock-btn'); if (!c || !b) return; b.disabled = !lockReady(c); const h = qs('.actionbar .kicker'); if (h) h.textContent = lockHint(c) }
@@ -251,7 +251,7 @@ function instrument(c) {
   if (c.format === 'estimate') {
     const e = c.estimate, v = r ?? Math.round((e.min + e.max) / 2);
     return `<div class="meter est-meter"><div class="meter-read"><span class="est-label" id="est-label">${esc(e.label)}</span><b class="${r === null ? 'empty' : ''}" id="est-read">${r === null ? '00%' : esc(mn(r + (e.unit ?? '%')))}</b></div>
-      <div class="ruler">${ruler(e.min, e.max, null, null, null, e.unit ?? '%', e.step || 1)}<input type="range" id="est" aria-labelledby="est-label" min="${e.min}" max="${e.max}" step="${e.step || 1}" value="${v}" class="${r === null ? 'untouched' : ''}" style="--fill:${r === null ? 0 : (v - e.min) / (e.max - e.min) * 100}%" ${rev ? 'disabled' : ''}></div>${st.room && !rev ? `<p class="hint est-rule">Full score at the study’s figure, half at ${mn(e.tolerance)}${(e.unit ?? '%') === '%' ? ' points' : ''} away, none from ${mn(2 * e.tolerance)} away.</p>` : ''}</div>`;   // the scoring rule stands under the slider before anyone locks (loop 19); the same measuring scale as the home page (redesign, round 36)
+      <div class="ruler">${ruler(e.min, e.max, null, null, null, e.unit ?? '%', e.step || 1)}<input type="range" id="est" aria-labelledby="est-label" min="${e.min}" max="${e.max}" step="${e.step || 1}" value="${v}" class="${r === null ? 'untouched' : ''}" style="--fill:${r === null ? 0 : (v - e.min) / (e.max - e.min) * 100}%" ${rev ? 'disabled' : ''}></div>${st.room && !rev ? `<p class="hint est-rule">Exact: 100 points. ${mn(e.tolerance)} away: 50. ${mn(2 * e.tolerance)} or more away: 0.</p>` : ''}</div>`;   // the scoring rule stands under the slider before anyone locks (loop 19); the same measuring scale as the home page (redesign, round 36)
   }
   if (c.format === 'forecast') {
     const tf = st.tf, sure = st.fcSure;   // the stored answer stays a probability: sure% if True, 100 - sure% if False
@@ -825,12 +825,12 @@ function biggestMiss(recs) {
   const put = t => (end(t).match(/^(.+) first$/) || [])[1], [a, b] = [put(low.said), put(low.found)];   // a ranking: what stood first (loop 25)
   return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} ${a && b ? `You put “${esc(a)}” first. In the study, “${esc(b)}” came first.` : `You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.`}</p>`;
 }
-// "N of M who answered both changed their answer" in plain words for zero, one and many
+// "N of M changed their answer" in plain words for zero, one and many
 const CANCEL_NOTE = 'Some people moved the other way, so the totals change by less than the number who changed.';
 function cancels(m) { const net = (m.bothAfter || []).reduce((t, v, i) => t + Math.max(0, v - m.bothBefore[i]), 0); return m.moved > net }
 function changedLine(moved, both) {
-  if (both === 1) return moved ? 'The one person who answered both changed their answer.' : 'The one person who answered both kept their answer.';
-  return moved === 0 ? `None of the ${both} who answered both changed their answer.` : `${moved} of the ${both} who answered both changed their answer.`;
+  if (both === 1) return moved ? 'The one person changed their answer.' : 'The one person kept their answer.';
+  return moved === 0 ? `None of the ${both} changed their answer.` : `${moved} of the ${both} changed their answer.`;
 }
 function roomLine() { const R = st.room; if (R.misses) return 'Reconnecting…';   // also in the lobby, and kept across re-renders (review 37, m11)
   return `${R.participants ?? 0} joined. ${R.phase === 'open' ? (R.responses ?? 0) + ' answered so far.' : ''}` }

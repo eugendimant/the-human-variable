@@ -96,7 +96,7 @@ def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('Sending back enough, called complying, was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
+    assert c['scene'].count('Sending enough (complying) was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
     assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
@@ -112,7 +112,7 @@ def test_d3_reveal_keeps_to_the_papers_own_comparison():
 
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
-    assert c['answerTitle'] == 'Late collections rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
+    assert c['answerTitle'] == 'Lateness rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
     assert c['chart']['values'] == [7.25, 12.5, 15.25]   # centre 1 of the six fined centres (Table 2, late-coming parents)
     assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']

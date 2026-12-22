@@ -54,14 +54,14 @@
  },
  "biz05": {
   "keyed": [
-   "Light users with a smiley face held steady",
-   "Light users with no face used more"
+   "No face: light users used more",
+   "Smiley face: light users held steady"
   ],
   "options": [
-   "Heavy users with a sad face used more",
-   "Heavy users with no face used more",
-   "Light users with a smiley face held steady",
-   "Light users with no face used more"
+   "No face: heavy users used more",
+   "No face: light users used more",
+   "Sad face: heavy users used more",
+   "Smiley face: light users held steady"
   ]
  },
  "biz07": {

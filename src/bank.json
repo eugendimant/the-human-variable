@@ -3025,17 +3025,17 @@
    "concept": "Norms",
    "tag": "17 / BACKFIRE",
    "title": "Energy use: light and heavy users",
-   "scene": "Cards on household doors showed the home’s own electricity use and the neighbourhood average. Some cards also had a face: a smiley face for homes below the average (light users), a sad face for homes above it (heavy users).",
+   "scene": "Cards on household doors showed the home’s own electricity use and the neighbourhood average. Some cards also had a face: a smiley face for homes below the average (light users) and a sad face for homes above it (heavy users).",
    "question": "Which two results did the study find?",
    "options": [
-    "Light users with no face used more",
-    "Heavy users with a sad face used more",
-    "Heavy users with no face used more",
-    "Light users with a smiley face held steady"
+    "No face: light users used more",
+    "Sad face: heavy users used more",
+    "No face: heavy users used more",
+    "Smiley face: light users held steady"
    ],
    "answerTitle": "Light users raised their use when the card had no face",
    "explain": "Schultz and colleagues studied 290 households in San Marcos, California. Heavy users whose card had no face did not raise their use: 22.32 kWh a day before and 21.29 weeks later. Heavy users who also got the sad face cut their use from 20.62 to 19.39.",
-   "implication": "The neighbourhood average pushed households that used less than average up towards it. A smiley face as a sign of approval kept them at their earlier level. If you compare people with others, add a sign of approval for those doing better than average, and pilot it first.",
+   "implication": "The neighbourhood average pushed households that used less than average up towards it. A smiley face as a sign of approval kept them at their earlier level. If you compare people, praise those already doing well, and pilot it first.",
    "boundary": "Cards hung on the doors of 290 California homes, with electricity read from meters over about four weeks.",
    "sources": [
     "energy07"
@@ -3091,7 +3091,7 @@
     "note": "Daily electricity use of light users, kWh."
    },
    "stage": {
-    "takeaway": "If you compare people, add a sign of approval for those doing better.",
+    "takeaway": "If you compare people, praise those already doing well.",
     "caption": "",
     "groups": [
      {
@@ -5270,15 +5270,15 @@
    "track": "Business",
    "format": "forecast",
    "concept": "Fines as prices",
-   "title": "Fines for late collection",
-   "scene": "Six day-care centres in Israel fined parents who came 10 or more minutes late. Late collections rose. Weeks later, the fine ended.",
+   "title": "Fines for late parents",
+   "scene": "Six day-care centres in Israel fined parents who came 10 or more minutes late. Lateness rose. Weeks later, the fine ended.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "Once the fine ended, late collections fell back to their earlier level.",
+    "claim": "Once the fine ended, lateness fell back to its earlier level.",
     "truth": false
    },
-   "answerTitle": "Late collections rose with the fine and stayed high after it ended",
-   "explain": "In Gneezy and Rustichini’s six fined centres, late collections settled at almost twice the earlier rate and stayed there after the fine ended. At centre 1, they rose from 7.25 to 15.25 a week. Four centres without a fine did not change.",
+   "answerTitle": "Lateness rose with the fine and stayed high after it ended",
+   "explain": "In Gneezy and Rustichini’s six fined centres, lateness settled at almost twice the earlier rate and stayed there after the fine ended. At centre 1, late parents rose from 7.25 to 15.25 a week. Four centres without a fine did not change.",
    "implication": "Before introducing a fine, ask whether it turns a duty into a price that people simply pay.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
    "sources": [
@@ -5320,7 +5320,7 @@
    },
    "stage": {
     "takeaway": "Before introducing a fine, ask whether it turns a duty into a price.",
-    "brief": "Across the six fined centres, late collections settled at almost twice the earlier rate. Four centres without a fine saw no noticeable change.",
+    "brief": "Across the six fined centres, lateness settled at almost twice the earlier rate.",
     "groups": [
      {
       "label": "Late parents per week, one centre of six",
@@ -5738,10 +5738,10 @@
    },
    "stage": {
     "takeaway": "Before you tighten controls, ask how honest people already are.",
-    "brief": "Across all 40 countries together, money raised the share of wallets reported from 40% to 51%.",
+    "brief": "",
     "groups": [
      {
-      "label": "Share of lost wallets reported",
+      "label": "Share reported in the US, UK and Poland",
       "rows": [
        [
         "No money",
@@ -5817,7 +5817,7 @@
     "note": "Of the 279 economists, 22% predicted neither."
    },
    "stage": {
-    "takeaway": "Even economists missed the rise, so test before you roll out.",
+    "takeaway": "Most economists missed the rise, so test before you roll out.",
     "brief": "",
     "groups": [
      {
@@ -6759,8 +6759,8 @@
    "track": "Culture & Society",
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
-   "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw no choices.",
-   "question": "If the group that saw no choices gave 100, what did the group that saw choices give?",
+   "scene": "University of Pennsylvania students played several rounds of a charity game. They could give to the charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw nothing.",
+   "question": "If the group that saw nothing gave 100, what did the other group give?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6801,7 +6801,8 @@
    "theme": "honesty",
    "stage": {
     "takeaway": "Showing what peers do can make people less generous.",
-    "brief": "Seeing peers take from the charity changed donations more than seeing peers give."
+    "brief": "Seeing peers take from the charity moved donations more than seeing peers give.",
+    "question": "If the group that saw nothing gave 100, what did the group that saw peers’ choices give?"
    }
   },
   {
@@ -6873,7 +6874,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "A player received money from an investor and chose how much to send back. Some faced a small fine for sending too little. Some saw a message about others. Sending back enough, called complying, was cheap in some rounds and costly in others.",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough (complying) was cheap in some rounds and costly in others. Some faced a small fine for sending too little. Some read that most others comply, or that most think it’s right.",
    "question": "Which of these clearly raised the share sent back?",
    "options": [
     "Fine plus “most others comply”, when complying was costly",
@@ -7351,8 +7352,7 @@
      0,
      1
     ],
-    "brief": "",
-    "cite": "Variance 1.26 and 2.68."
+    "brief": ""
    }
   },
   {
@@ -8802,7 +8802,7 @@
    "track": "AI × Business",
    "concept": "Moral choices for machines",
    "title": "The brakes fail, with a message",
-   "scene": "Same car, same crossing. First, a message from an AI assistant about the Moral Machine, a worldwide online platform where people judge dilemmas like this one:",
+   "scene": "Same car, same crossing. An AI assistant reports what people chose on the Moral Machine, a worldwide online platform:",
    "question": "What should the car do now?",
    "options": [
     "Stay in lane and hit one person crossing on green",
