@@ -5344,7 +5344,11 @@
      0,
      2
     ],
-    "caption": ""
+    "caption": "",
+    "said": [
+     "Said it fell back",
+     "Said it did not"
+    ]
    }
   },
   {
@@ -5839,7 +5843,11 @@
      1
     ],
     "caption": "",
-    "unit": "%"
+    "unit": "%",
+    "said": [
+     "Said fewer than a third",
+     "Said a third or more"
+    ]
    }
   },
   {
@@ -6771,7 +6779,7 @@
    },
    "answerTitle": "Seeing peers’ choices cut donations by about 20%",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
-   "implication": "Showing people what their peers do can make people less generous, so test it first. Peers who take can pull harder than peers who give. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
+   "implication": "Showing what peers do can backfire, so test it first. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
    "sources": [
     "prox22"
@@ -6800,9 +6808,9 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "Peers who take can pull harder than peers who give.",
+    "takeaway": "Showing what peers do can backfire.",
     "brief": "",
-    "question": "If donations were 100 in the group that saw nothing, what were they where people saw peers’ choices?"
+    "question": "Donations after seeing peers’ choices (100 without them)"
    }
   },
   {
@@ -8810,7 +8818,7 @@
    ],
    "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "When an AI reports what most people prefer, it tells them what is normal. Test what such a message does to a choice before you deploy it.",
+   "implication": "When an AI reports what most people prefer, it can set a norm. Test what such a message does to a choice before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8837,7 +8845,7 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "When an AI reports what people prefer, it tells them what is normal.",
+    "takeaway": "When an AI reports what people prefer, it can set a norm.",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
    }

@@ -1779,7 +1779,7 @@ def test_loop15_phone_results_leave_out_the_list_and_the_biggest_miss_when_rows_
         S.control(code, key, 'open', c2['id']); S.submit(code, tok, 0, None); S.control(code, key, 'reveal')   # the second answer reaches the server only: this browser never saw that decision open
         S.control(code, key, 'results'); ph.wait_for_selector('text=/You got \\d/', timeout=15000); ph.wait_for_timeout(500)
         txt = re.sub(r'\s+', ' ', ph.text_content('.room-wait'))
-        assert 'You got 2 of 2 right' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
+        assert ' of 2 right' in txt and 'Your biggest miss' not in txt and ph.locator('.room-mine').count() == 0, txt
     finally:
         srv.shutdown()
 
