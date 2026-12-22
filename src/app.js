@@ -334,6 +334,7 @@ function rankPairNote(c, rec) {
   for (let i = 0; i < truth.length; i++) for (let j = i + 1; j < truth.length; j++) if (!tied(truth[i], truth[j]) && pos.get(truth[i]) > pos.get(truth[j])) wrong.push([truth[i], truth[j]]);
   const tot = rec.detail.total, ok = tot - wrong.length, lab = k => String(c.options[k] ?? '');
   const one = wrong.length === 1 ? ` Wrong way round: ${esc(lab(wrong[0][0]))} against ${esc(lab(wrong[0][1]))}.` : wrong.length === 2 ? ` Wrong way round: ${wrong.map(w => `${esc(lab(w[0]))} against ${esc(lab(w[1]))}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : '';
+  if (EDITION) return ok && wrong.length ? `You put ${ok} of ${tot} pairs in the study’s order.` : '';
   return `You put ${ok} of ${tot} pairs in the study’s order. That share is your score.${one}`;
 }
 function gapFigure(c, rec) {
@@ -363,7 +364,7 @@ function gapFigure(c, rec) {
   if (c.chart && ['forecast', 'rank', 'estimate', 'delegate', 'allocate'].includes(c.format) && !(c.format === 'rank' && c.rankValues)) { body += `<div class="plate-more"><p class="plate-h">${esc((c.chart.note || '').replace(/\.$/, ''))}</p>${bars(c.chart)}<p class="small">${srcHtml(c)}</p></div>` }   // the paper's own figure under the format's gap view
   const opt = ['choice', 'causal', 'multi'].includes(c.format), plate = !(opt && !c.chart);   // the evidence sits on a dark plate; a plain option list stays light
   const legend = opt && c.chart ? `<p class="plate-h">${esc((c.chart.note || '').replace(/\.$/, ''))}</p>` : '';   // no colour keys: every mark is labelled where it sits
-  const main = opt && !c.chart ? instrument(c) : body, caption = opt && !c.chart || !cap ? '' : `<p class="gap-caption">${cap === srcLine(c) ? srcHtml(c) : esc(cap)}</p>`;
+  const main = opt && !c.chart ? instrument(c) : body, caption = opt && !c.chart || !cap ? (EDITION && opt ? `<p class="gap-caption">${srcHtml(c)}</p>` : '') : `<p class="gap-caption">${cap === srcLine(c) ? srcHtml(c) : esc(cap)}</p>`;
   return `<figure class="gap${plate ? ' has-plate' : ''}" aria-labelledby="gap-h"><figcaption class="sr-only" id="gap-h">Your answer against the evidence</figcaption>${plate ? `<div class="plate">${legend}${main}${caption}</div>` : `${legend}${main}${caption}`}${opt && c.chart ? `<div class="opts-recap">${instrument(c)}</div>` : ''}${shortFig(c) ? themeStrip(c, rec) : ''}</figure>`;   // the study card and the principle strip sit under the finding (review 32, m9)
 }
 // The signature moment of a numeric reveal: your number against the study's, large, with the gap between them.
@@ -429,7 +430,7 @@ function play() {
   const rev = st.phase === 'reveal', rec = answered().filter(r => r.id === c.id).slice(-1)[0] || { score: 0, correct: false, confidence: null, response: null, detail: {}, missed: true };
   const seqAt = st.room && EDITION && c ? EDITION.ids.indexOf(c.id) : -1;   // in a class the bar counts the session's own decisions
   const steps = seqAt >= 0 ? EDITION.ids.map((_, k) => `<i class="${k < seqAt || (k === seqAt && rev) ? 'done' : k === seqAt ? 'now' : ''}"></i>`).join('') : st.deck.map((_, k) => `<i class="${k < st.i || (k === st.i && rev) ? 'done' : k === st.i ? 'now' : ''}"></i>`).join('');
-  const top = `<div class="focus-top"><button class="x" data-act="leave" aria-label="${st.room ? 'Leave the room' : 'Leave the round'}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="steps" aria-hidden="true">${steps}</div>${st.room ? `<span class="count" id="room-conn" aria-live="polite">${st.room.misses ? 'Reconnecting…' : EDITION ? '' : `Room ${esc(st.room.code || '')}`}</span>` : `<span class="count num" aria-live="polite">${st.i + 1} of ${st.deck.length}</span>`}</div>`;
+  const top = EDITION && st.room ? `<div class="focus-top"><span class="count" id="room-conn" aria-live="polite">${st.room.misses ? 'Reconnecting…' : ''}</span></div>` : `<div class="focus-top"><button class="x" data-act="leave" aria-label="${st.room ? 'Leave the room' : 'Leave the round'}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="steps" aria-hidden="true">${steps}</div>${st.room ? `<span class="count" id="room-conn" aria-live="polite">${st.room.misses ? 'Reconnecting…' : EDITION ? '' : `Room ${esc(st.room.code || '')}`}</span>` : `<span class="count num" aria-live="polite">${st.i + 1} of ${st.deck.length}</span>`}</div>`;
   const label = c.case ? `<p class="case-line">${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}</p>` : '';
   if (!rev) {
     const ready = lockReady(c);
@@ -791,7 +792,7 @@ async function roomPoll() {
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
-function roomHead() { const m = st.room.mine; return m && m.answered ? `You matched the study on ${m.matched} of ${m.answered} ${m.answered === 1 ? 'decision' : 'decisions'}.` : 'The room’s results are on the screen at the front.' }
+function roomHead() { const m = st.room.mine; return m && m.answered ? `You matched the study on ${m.matched}\u00a0of\u00a0${m.answered} ${m.answered === 1 ? 'decision' : 'decisions'}.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
   const R = st.room, mine = st.session.filter(r => r.room === R.code), m = R.mine;
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
@@ -820,7 +821,7 @@ function biggestMiss(recs) {
   if (!low) return '';
   const end = t => String(t).replace(/[.\s]+$/, ''), title = String(low.title || (BY_ID[low.id] || {}).title || '');
   const put = t => (end(t).match(/^(.+) first$/) || [])[1], [a, b] = [put(low.said), put(low.found)];   // a ranking: what stood first (loop 25)
-  return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} ${a && b ? `You put “${esc(a)}” first. The study put “${esc(b)}” first.` : `You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.`}</p>`;
+  return `<p class="scene miss-line"><strong>Your biggest miss:</strong> ${esc(title)}${/[?!.]$/.test(title) ? '' : '.'} ${a && b ? `You put “${esc(a)}” first. In the study, “${esc(b)}” came first.` : `You said ${esc(end(low.said))}. The study found ${esc(end(low.found))}.`}</p>`;
 }
 // "N of M who answered both changed their answer" in plain words for zero, one and many
 const CANCEL_NOTE = 'Some people moved the other way, so the totals change by less than the number who changed.';
@@ -884,8 +885,8 @@ function lockedEcho(c, r) {
   if (c.format === 'estimate') return `Your estimate: ${fmtU(mn(r), c.estimate.unit ?? '%')}`;
   if (c.format === 'forecast') return r > 50 ? `Your answer: true, ${r}% sure` : r < 50 ? `Your answer: false, ${100 - r}% sure` : 'Your answer: not sure either way';
   if (c.format === 'rank' && Array.isArray(r)) return 'Your order: ' + r.map((i, k) => `${k + 1}. ${o(i)}`).join(', ');
-  if (c.format === 'multi' && Array.isArray(r)) { const low = (t, k) => k && /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t, xs = r.map(o).filter(Boolean).map(low); return xs.length ? 'You chose: ' + list(xs) : '' }   // later options join mid-sentence, so they open in lower case (loop 8)
-  if (typeof r === 'number' && o(r) != null) return 'You chose: ' + o(r);
+  if (c.format === 'multi' && Array.isArray(r)) { const low = (t, k) => k && /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t, xs = r.map(o).filter(Boolean).map(low); return !xs.length ? '' : EDITION ? 'Your answer: ' + list(r.map(o).filter(Boolean).map(t => `“${t}”`)) : 'You chose: ' + list(xs) }   // later options join mid-sentence, so they open in lower case (loop 8)
+  if (typeof r === 'number' && o(r) != null) return (EDITION ? 'Your answer: ' : 'You chose: ') + o(r);
   return '';
 }
 function roomLocked(c) {
