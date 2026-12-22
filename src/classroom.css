@@ -334,7 +334,7 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 .stg-lab{font-size:calc(var(--u)*1.75);line-height:1.2;text-wrap:balance}
 .stg-row b{font-size:calc(var(--u)*2.8);line-height:1.05;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
 .stg-rows.stacked .stg-row{grid-template-columns:minmax(0,1fr) max(2.2ch,var(--nw,2.2ch))}.stg-tag svg{width:1.15em;height:1.15em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.stg-rows.stacked .stg-lab{grid-column:1/-1}
+.stg-rows.stacked .stg-lab{grid-column:1/-1}.stg-rows.stacked .stg-row:has(.four){grid-template-columns:minmax(0,max-content) max(2.2ch,var(--nw,2.2ch)) 1fr}
 .stg-row{font-size:calc(var(--u)*2.8)}.stg-rows.long .stg-row{grid-template-columns:minmax(0,2.9fr) minmax(0,1fr) 5.2ch}
 .stg-track{height:calc(var(--u)*1.9);background:#34363c;overflow:hidden}
 .stg-rows.no-track .stg-track{background:none}.stg-track i{display:block;height:100%;background:#a8abb3}.stg-track i.ev{background:#e8b23a}
@@ -406,7 +406,7 @@ body.projector .play-grid>.card:not(:has(.rv)) .fc-ask,body.projector .play-grid
 /* loop 32: the counter is a number and four words. The laptops carry the answer options, so the question gets the screen */
 body.projector .play-grid>.card[data-told]:not(:has(.rv)){grid-template-columns:minmax(0,3.7fr) minmax(0,1fr)}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .count-row{border-left:0}body.projector .play-grid>.card[data-told]:not(:has(.rv)) .meter-bar{display:none}
 /* loop 33 */
-.pic-span{stroke-width:9;stroke-linejoin:miter;fill:none}.stg-pic .pic-lab.big{font-size:26px}.stg-big{align-items:flex-start;padding-top:calc(var(--u)*7)}.stg-big .stg-field b{font-size:calc(var(--u)*7.4)}.stg-big .stg-field span{font-size:calc(var(--u)*2)}.stg-panels{gap:calc(var(--u)*4.4)!important}.stg-fin .sb-title strong{color:#e8b23a}
+.pic-span{stroke-width:4;stroke:#4a4e58;fill:none}.stg-pic .pic-lab.big{font-size:26px}.stg-big{align-items:flex-start;padding-top:calc(var(--u)*7)}.stg-big .stg-field b{font-size:calc(var(--u)*7.4)}.stg-big .stg-field span{font-size:calc(var(--u)*2)}.stg-panels{gap:calc(var(--u)*4.4)!important}.stg-fin .sb-title strong{color:#e8b23a}
 /* the question stands on the same black as the slides (loop 35) */
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){background:none;border-color:transparent}
 .tf-ask{display:none;margin:0;color:#e8b23a;font-weight:700;font-size:40px;line-height:1.2}body.projector .tf-ask.proj-only{display:block}

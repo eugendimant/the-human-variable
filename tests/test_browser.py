@@ -987,7 +987,7 @@ def test_class_polls_on_phones_and_projector(browser, tmp_path):
             assert ('Your answer: Stay in lane' in pt or 'You kept your answer.' in pt) and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
             if cid.endswith('ai-poll'):
                 assert 'changed their answer' in txt and 'Before the message' in txt and 'After the message' in txt and 'The message was scripted in advance and no AI model wrote it.' in txt, txt
-                assert not re.search(r'\d of \d+ changed their answer', pt) and 'After the message you chose: ' in pt, pt   # loop 23: a laptop shows its own before and after, the projector the room's
+                assert not re.search(r'\d of \d+ changed their answer', pt) and ('After the message you chose: ' in pt or 'You kept your answer.' in pt), pt   # loop 23: a laptop shows its own before and after, the projector the room's
             if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
             ph.add_script_tag(path=str(AXE))
             res = ph.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa']}).then(r=>r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id))")

@@ -6779,7 +6779,7 @@
    },
    "answerTitle": "Seeing peers’ choices cut donations by about 20%",
    "explain": "The paper reports that donations in the group that saw its peers’ choices were about 20 per cent lower than in the group that saw no choices. It also finds that seeing peers take from the charity changed donations significantly more than seeing peers give.",
-   "implication": "Showing what peers do can backfire, so test it first. Test whether showing something personal about the others softens it. Here, showing who got a baseball question right did.",
+   "implication": "Showing what peers do can backfire, so test it first. Test whether adding one fact about each person softens it. Here, showing who got a baseball question right did.",
    "boundary": "Repeated giving game with University of Pennsylvania students. A third group also saw whether each member had answered a baseball question correctly.",
    "sources": [
     "prox22"
@@ -6810,7 +6810,7 @@
    "stage": {
     "takeaway": "Showing what peers do can backfire.",
     "brief": "",
-    "question": "Donations after seeing peers’ choices (100 without them)"
+    "question": "Donations after seeing peers’ choices (100 if unseen)"
    }
   },
   {
@@ -6947,7 +6947,7 @@
         42.7
        ]
       ],
-      "label": "Share sent back when complying was cheap"
+      "label": "Share sent back"
      }
     ],
     "highlight": [
