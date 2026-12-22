@@ -640,7 +640,7 @@ def test_loop5_cambridge_wording():
     assert 'guessed that only 63% of peers' not in d4['answerTitle'] and '87% of the men agreed' in d4['answerTitle']
     assert 'also' not in __import__('server.classroom', fromlist=['x']).public_challenge(d4)['estimate']   # the men's guess names the answer's neighbour: it travels with the evidence only
     o = C['dimant-polarizednorms-choice']['options']; assert len(set(o)) == 4 and 'Close to the average of what they saw' not in o and 'Much as they did after a tight norm' not in o
-    d8 = C['dimant-deviant-choice']; assert d8['question'] == 'Which of these clearly raised the share sent back, compared with no fine and no message?' and 'combination' not in d8['question']   # loop 6: the question names its baseline and 'investor' in d8['scene']
+    d8 = C['dimant-deviant-choice']; assert d8['question'] == 'Which of these clearly raised the share sent back?' and 'combination' not in d8['question']   # loop 6: the question names its baseline and 'investor' in d8['scene']
     blurb = BANK['presets'][0]['blurb'].lower()
     assert not re.search(r'dashboard|backfire|energy|electric|fine|riyadh|day-care', blurb) and 'not scored' in blurb   # D6 (electricity) and D7 (late fines) are not named
 

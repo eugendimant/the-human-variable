@@ -331,9 +331,9 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 .stg-panel h4{margin:calc(var(--u)*.6) 0 0;font-size:calc(var(--u)*1.7);line-height:1.2;color:#c9c9c9;font-weight:600}
 .stg-rows{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:calc(var(--u)*.4);padding-top:calc(var(--u)*.5)}
 .stg-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 5.2ch;gap:0 calc(var(--u)*1);align-items:center}
-.stg-lab{font-size:calc(var(--u)*1.75);line-height:1.2;text-wrap:pretty}
+.stg-lab{font-size:calc(var(--u)*1.75);line-height:1.2;text-wrap:balance}
 .stg-row b{font-size:calc(var(--u)*2.8);line-height:1.05;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
-.stg-rows.stacked .stg-row{grid-template-columns:minmax(0,1fr) minmax(2.2ch,auto)}
+.stg-rows.stacked .stg-row{grid-template-columns:minmax(0,1fr) max(2.2ch,var(--nw,2.2ch))}.stg-tag svg{width:1.15em;height:1.15em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .stg-rows.stacked .stg-lab{grid-column:1/-1}
 .stg-row{font-size:calc(var(--u)*2.8)}.stg-rows.long .stg-row{grid-template-columns:minmax(0,2.9fr) minmax(0,1fr) 5.2ch}
 .stg-track{height:calc(var(--u)*1.9);background:#34363c;overflow:hidden}
@@ -359,7 +359,7 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 @media (prefers-reduced-motion:reduce){.stg-play .late,.stg-play .stg-panel:not(.late) .stg-track i.ev{animation:none}}
 
 /* the closing screen (loop 18): names at reading size, bars with the guessing mark */
-.stg-fin .stg-panel:first-child{flex:0 0 32%}.stg-fin .stg-panel h3{color:#e8b23a}
+.stg-fin .stg-panel:first-child{flex:0 0 32%}.stg-fin .stg-panel h3,.stg-fin .stg-panel:last-child:not(.stg-wide) h3{color:#fff}.stg-fin .stg-sub strong{color:#e8b23a}
 .fin-top{list-style:none;margin:auto 0;padding:0;display:grid;gap:calc(var(--u)*2)}
 .fin-top li{display:grid;grid-template-columns:1.1em minmax(0,1fr) auto;gap:0 calc(var(--u)*.8);align-items:baseline;font-size:calc(var(--u)*2.5)}
 .fin-top strong{font-weight:700;line-height:1.15;overflow-wrap:anywhere}.fin-top b{font-size:calc(var(--u)*4);line-height:1;font-weight:800}.fin-top li:first-child b{color:#e8b23a}
@@ -376,5 +376,5 @@ body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .stage-h{text-wrap:pre
 /* declutter (loop 20): the join strip belongs to the questions, the reveal keeps the finding, the room and the study. Options the scenario already names are not listed twice, and the laptops carry the instructions */
 body.projector:has(.stg) .join-banner{display:none}
 body.projector .stg{min-height:calc(100vh - var(--u)*3)}
-.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em;opacity:.7}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
+.proj-only{display:none}body.projector .proj-only{display:inline}.proj-pos{display:none}body.projector .proj-pos{display:inline;margin-right:1.2em;opacity:.7}body.projector .play-grid>.card:not(:has(.rv)) .stage-meta.m-open{display:none}
 body.projector .play-grid>.card:not(:has(.rv)) .fc-ask,body.projector .play-grid>.card[data-told]:not(:has(.rv)) .present-opts{display:none}

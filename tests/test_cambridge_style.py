@@ -90,13 +90,13 @@ def test_the_join_and_wait_rule_is_plain_and_keeps_the_scoring_words():
 
 def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
     c = C['misperceived-norms-support']
-    assert c['question'] == 'What share of the men privately agreed that women should be allowed to work outside the home?' and 'guess what share of the other men' in c['scene']   # loop 19: the question names what was agreed
+    assert c['question'] == 'What share of the men privately agreed?' and c['stage']['question'].endswith('allowed to work outside the home?') and 'whether women should be allowed to work outside the home' in c['scene'] and 'guess what share of the other men' in c['scene']   # loop 24: the scene names what was agreed, the results screen has no scene and asks in full
     assert c['estimate']['label'] == 'Men who agreed' and c['estimate']['unit'] == '%'
 
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('Sending back enough was cheap for some and costly for others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
+    assert c['scene'].count('Sending back enough, called complying, was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
     assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
@@ -142,7 +142,7 @@ def test_d8_stem_cannot_score_a_chance_difference_as_wrong():
 
 
 def test_d5_title_frames_the_choice_and_the_faq_states_what_the_shift_is():
-    assert C['dimant-polarizednorms-choice']['title'] == 'Two camps: what do people do?'
+    assert C['dimant-polarizednorms-choice']['title'] == 'Seeing two camps'
     f = {x['q']: x['a'] for x in C['mm-class-dilemma-ai-poll']['follow']}
     assert 'What does the room’s shift show?' in f and not re.search(r'prove|cannot|does not|illustration|chance', f['What does the room’s shift show?'])
 
@@ -190,7 +190,7 @@ def test_d4_names_the_information_group_in_one_phrase_everywhere():
 
 def test_d6_reveal_says_what_happened_to_heavy_users_with_the_stored_numbers():
     e = C['biz05']['explain']
-    assert 'Heavy users who also got the sad face cut their use from 20.62 to 19.39.' in e and 'did not use more: 22.32 kWh a day before and 21.29 weeks later' in e
+    assert 'Heavy users who also got the sad face cut their use from 20.62 to 19.39.' in e and 'did not raise their use: 22.32 kWh a day before and 21.29 weeks later' in e
     ev = json.loads((ROOT / 'src/evidence.json').read_text(encoding='utf-8'))['biz05']
     assert any('baseline M = 22.32' in x.get('quote', '') and 'longer-term M = 21.29' in x.get('quote', '') and 'n.s.' in x['quote'] for x in ev)
 
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 105 ' in t and (ROOT / 'VERSION').read_text().strip() == '105'
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 106 ' in t and (ROOT / 'VERSION').read_text().strip() == "106"
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
@@ -265,7 +265,9 @@ def test_loop16_the_projector_stage_uses_only_what_the_decision_already_says():
         assert words(st['takeaway']) <= words(c['implication']) | loose, (cid, words(st['takeaway']) - words(c['implication']))
         assert not st['takeaway'] or st['takeaway'].endswith('.') and st['takeaway'].count('.') == 1   # an empty one: the slide that follows draws the lesson
         for g in st.get('groups', []):
-            for label, v in g['rows']: assert v in (c.get('chart') or {}).get('values', []) or f'{v}%' in c['explain'], (cid, label, v)
+            for label, v, *_ in g['rows']:
+                vals = (c.get('chart') or {}).get('values', []); rises = {round(b - a, 2) for a, b in zip(vals, vals[1:])}   # loop 25: D6 shows the rise between two chart values
+                assert v in vals or v in rises or f'{v}%' in c['explain'], (cid, label, v)
         if 'note' in st: assert st['note'] in c['explain']
     from server import classroom as cl
     assert all('stage' not in cl.public_challenge(cl.CHALLENGES[cid]) for cid in P['ids'])   # it carries the answer, so it stays off the wire until the reveal

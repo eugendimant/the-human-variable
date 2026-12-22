@@ -939,7 +939,6 @@ def test_projector_keys_reload_and_plain_scores(browser, tmp_path):
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'x'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
         code = inst.text_content('.join-code').strip(); seq = cl.PRESETS['cambridge-emba-2027']['ids']
         ph = page(browser); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        assert 'scored out of 100' in ph.text_content('.room-wait')
         inst.evaluate("document.querySelector('[data-act=projector]').click()"); inst.reload(); inst.wait_for_selector('.join-code')
         assert inst.evaluate("document.body.classList.contains('projector')") and not inst.is_visible('.side')   # the console never lands on the big screen
         inst.evaluate('document.activeElement && document.activeElement.blur()')
@@ -985,10 +984,10 @@ def test_class_polls_on_phones_and_projector(browser, tmp_path):
             if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['projector ' + cid] = (r['minText'], r['bad'][:3])
             assert 'the study’s answer' not in txt and 'Matched the evidence' not in txt and 'Average score' not in txt, txt
             ph = phs[0]; ph.wait_for_selector('#r-h', timeout=10000); ph.wait_for_timeout(300); pt = ph.text_content('.reveal')
-            assert 'Your answer: Stay in lane' in pt and 'Not scored' in pt and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
+            assert ('Your answer: Stay in lane' in pt or 'You kept your answer: Stay in lane' in pt) and 'Matches the study' not in pt and 'Not what the study found' not in pt, pt
             if cid.endswith('ai-poll'):
                 assert 'who answered both changed their answer' in txt and 'Before the message' in txt and 'After the message' in txt and 'The message was scripted in advance and no AI model wrote it.' in txt, txt
-                assert '1 of the 3 who answered both changed their answer' in pt and ('Before the message you chose' in pt or 'You kept your answer.' in pt), pt
+                assert 'who answered both changed their answer' not in pt and ('Before the message you chose: ' in pt or 'You kept your answer: ' in pt), pt   # loop 23: a laptop shows its own before and after, the projector the room's
             if ph.evaluate('document.documentElement.scrollWidth > innerWidth'): bad['phone overflow ' + cid] = True
             ph.add_script_tag(path=str(AXE))
             res = ph.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa']}).then(r=>r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id))")
@@ -1019,7 +1018,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
         for i in range(3):
             ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); phs.append(ph)
         w = phs[0].text_content('.room-wait')
-        assert 'grade' not in w and 'participant number' not in w and 'scored out of 100' in w and '−100' not in w
+        assert 'grade' not in w and 'participant number' not in w and 'scored out of 100' not in w and '−100' not in w
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         # a ranking opens on the same order everywhere, and it is not the study's order
@@ -1088,7 +1087,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom'); inst.fill('#title', 'l2'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
         code = inst.text_content('.join-code').strip(); key = json.loads(inst.evaluate("sessionStorage.getItem('thv:session')"))['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        assert ph.text_content('.score-rule').startswith('Eight decisions are scored out of 100 against the published result, and two moral polls are not scored.')   # the join screen states what counts
+        assert ph.locator('.score-rule').count() == 0   # loop 24: page 5 of the slides states the scoring, a poll says 'Not scored' when it opens
         toks = [S.join(code, f'P{i}')['token'] for i in range(6)]; rnd = random.Random(3)
         inst.locator('[data-act=projector]:visible').first.click()
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
@@ -1138,7 +1137,7 @@ def test_m1_clicker_never_reveals_the_first_poll(browser, tmp_path):
             assert inst.evaluate("document.querySelector('.play-grid .proj-controls .btn-solid').dataset.act") == 'close'   # open: the primary button stops answers
             assert inst.locator('.play-grid .proj-controls .btn-quiet[data-act=reveal]').count() == 1
             inst.evaluate('document.activeElement && document.activeElement.blur()')
-            inst.keyboard.press(key); inst.wait_for_selector('text=Answers are stopped.', timeout=10000)
+            inst.keyboard.press(key); inst.wait_for_selector('text=Answers are closed.', timeout=10000)
             assert 'mm-class-dilemma-poll' not in app.STORE.state(code, admin=True)['revealed']
             inst.wait_for_selector('.play-grid .proj-controls .btn-solid[data-open="mm-class-dilemma-ai-poll"]')   # stopped: the primary button is Next
             inst.wait_for_timeout(700); inst.keyboard.press(key)
@@ -1160,7 +1159,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000); assert ph.text_content('.score-rule').startswith('Eight decisions are scored out of 100 against the published result, and two moral polls are not scored.')
+        ph.reload(); ph.wait_for_selector('.room-wait'); ph.wait_for_timeout(3000)
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         others = [S.join(code, f'P{i}')['token'] for i in range(3)]
@@ -1190,13 +1189,13 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
             if cid != 'mm-class-dilemma-poll':
                 ph.wait_for_selector('#r-h', timeout=15000)
             if cid == 'mm-class-dilemma-ai-poll':
-                assert 'Before the message you chose Stay in lane' in ph.text_content('.reveal') and 'After it you chose Swerve' in ph.text_content('.reveal')
+                assert 'Before the message you chose: Stay in lane' in ph.text_content('.reveal') and 'After it you chose: Swerve' in ph.text_content('.reveal')
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(800)
         mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
         sb = S.state(code, admin=True)['scoreboard']; board = {p['number']: p['average'] for p in sb['top']}
         every = {p['number']: p for p in S._tally(code)[4].values()}; assert mine == S._average(every[num]), (mine, every[num])
-        assert 'Your biggest miss:' in ph.text_content('.room-wait') and 'You said' in ph.text_content('.room-wait') and 'The study found' in ph.text_content('.room-wait')
+        assert 'Your biggest miss:' in ph.text_content('.room-wait') and re.search('You said|You put', ph.text_content('.room-wait')) and re.search('The study (found|put)', ph.text_content('.room-wait'))
         if num in board: assert board[num] == mine
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
@@ -1217,9 +1216,8 @@ def test_loop5_room_screens(browser, tmp_path):
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        ph.reload(); ph.wait_for_selector('.score-rule'); ph.wait_for_timeout(3000)
-        rule = ph.text_content('.score-rule')
-        assert rule == 'Eight decisions are scored out of 100 against the published result, and two moral polls are not scored.', rule   # loop 22: how sure you are is explained beside the slider
+        ph.reload(); ph.wait_for_selector('.room-wait'); ph.wait_for_timeout(3000)
+        assert ph.locator('.score-rule').count() == 0
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         inst.reload(); inst.wait_for_selector('.stage-h')
@@ -1232,7 +1230,7 @@ def test_loop5_room_screens(browser, tmp_path):
             c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
             ph.wait_for_selector('#lock-btn', timeout=10000)
             if cid == 'civic-wallet-rank': assert 'Put first the one that staff most often reported to its owner.' in ph.text_content('.q')
-            if f == 'poll': assert 'Not scored' in ph.text_content('.actionbar .kicker')
+            if f == 'poll': assert 'not scored' in ph.text_content('.actionbar .kicker')
             if f == 'poll':
                 inst.reload(); inst.wait_for_selector('.stage-h'); assert 'Not scored.' in inst.text_content('.stage-meta')
             if f == 'multi': assert 'two' in ph.inner_text('#view').lower()   # loop 20: the laptop says how many to choose, the projector leaves it out
@@ -1337,7 +1335,7 @@ def test_loop7_room_screens(browser, tmp_path):
         S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
         assert inst.locator('.stg-strip .ds-band').count() == 1 and 'Answers from 70 to 90 count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 80' in inst.text_content('.stg-strip')
         S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
-        ph.wait_for_selector('.locked-echo'); assert 'You chose: Clustered in the safe middle, around 2' in ph.text_content('.locked-echo')
+        ph.wait_for_selector('.locked-echo'); assert 'You chose: They gathered in the middle, around 2' in ph.text_content('.locked-echo')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
         labels = inst.eval_on_selector_all('.stg-panel:first-child .stg-lab', 'es=>es.map(e=>e.textContent.trim())')
         assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
@@ -1386,16 +1384,16 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         S.control(code, key, 'lobby')
         # the phone: D4 states its task before it asks, the slider names its unit, and the reveal has no note tab or tutor chips in a live class
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
-        assert 'two moral polls are not scored.' in ph.text_content('.room-wait') and 'more sure you are and wrong' not in ph.text_content('.room-wait')
+        assert 'scored out of 100' not in ph.text_content('.room-wait')
         S.control(code, key, 'open', 'misperceived-norms-support'); ph.wait_for_selector('#est', timeout=10000)
-        t = ph.inner_text('.focus-card'); assert 'What share of the men privately agreed that women should be allowed to work outside the home?' in t and 'Men who agreed' in t, t
+        t = ph.inner_text('.focus-card'); assert 'What share of the men privately agreed?' in t and 'Men who agreed' in t, t
         ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.locked-echo')
         S.control(code, key, 'reveal'); ph.wait_for_selector('#r-h', timeout=10000)
         assert ph.locator('[role=tab]').count() == 0 and ph.locator('.tutor-chips, .tutor, .note-box').count() == 0 and 'Your note' not in ph.inner_text('body')
         assert ph.locator('.follow details').count() >= 1   # the follow-up questions stay
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
-        assert ph.inner_text('#view').count('Sending back enough was cheap for some and costly for others.') == 1
+        assert ph.inner_text('#view').count('Sending back enough, called complying, was cheap in some rounds and costly in others.') == 1
         # a reopened tab is the same participant as soon as the first tab has closed; a second tab beside a live one is a new participant
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         n1 = num(ph); ph.wait_for_timeout(2500)
@@ -1593,7 +1591,7 @@ def test_loop13_join_says_a_name_is_optional_and_shows_on_the_scoreboard(browser
         pg = page(browser, 390, 844); pg.goto(base + '/?edition=cambridge'); pg.wait_for_selector('#join-name')
         assert pg.text_content('label[for=join-name]').strip() == line and pg.get_attribute('#join-name', 'maxlength') is None
         pg.goto(base + f'/?room={code}&edition=cambridge'); pg.wait_for_selector('#room-name-in')
-        assert pg.text_content('label[for=room-name-in]').strip() == line and pg.get_attribute('#room-name-in', 'maxlength') is None
+        assert pg.text_content('label[for=room-name-in]').strip() == 'Your name for the scoreboard (optional)' and pg.get_attribute('#room-name-in', 'maxlength') is None
         pg.fill('#room-name-in', 'Alexandria Konstantin'); pg.click('.room-name .btn'); pg.wait_for_selector('text=On the scoreboard you are Alexandria Konstantin', timeout=10000)
         assert not pg.errors, pg.errors
     finally:
@@ -1638,7 +1636,7 @@ def test_loop14_lock_after_stop_or_reveal_is_not_counted_on_the_phone_either(bro
         def late(route):   # the instructor acts between the tap on Lock and the answer reaching the server
             app.STORE.control(code, key, 'close' if how == 'stop' else 'reveal'); route.continue_()
         ph.route('**/responses', late); ph.click('#lock-btn')
-        msg = 'Answers had closed before you locked. This one is not counted.'
+        msg = 'Answers closed before yours arrived, so it is not counted.'
         ph.wait_for_selector(f'text={msg}', timeout=10000); ph.unroute('**/responses')
         assert ph.evaluate("THV.st.pending") is None and ph.evaluate("THV.st.session.length") == 0 and ph.evaluate("THV.records().length") == 0
         assert 'Your answer:' not in ph.inner_text('body') and ph.locator('.locked-echo').count() == 0
@@ -1804,8 +1802,8 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
     app.STORE = S = cl.Store(tmp_path / 'l16.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
-    figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('49%', '29%'), 'dimant-polarizednorms-choice': ('1.26', '2.68'), 'biz05': ('10.15', '11.13', '10.04', '10.14'),
-               'bz08': ('7.25', '12.5', '15.25', 'one of the six fined centres'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
+    figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('49%', '29%'), 'dimant-polarizednorms-choice': ('1.26', '2.68'), 'biz05': ('0.98', '0.10'),
+               'bz08': ('7.25', '12.5', '15.25', 'one centre of six'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
     probe = """() => { const z = +document.body.style.zoom || 1, R = e => e.getBoundingClientRect(), px = e => { const v = e.ownerSVGElement; return parseFloat(getComputedStyle(e).fontSize) * (v ? R(v).width / v.viewBox.baseVal.width : z) };
       const min = q => { const a = [...document.querySelectorAll(q)].map(px); return a.length ? Math.min(...a) : null }, p = [...document.querySelectorAll('.stg-panel')].map(R);
       return { zoom: z, num: min('.stg-row b, .stg-ev, .stg-med'), lab: min('.stg-lab, .stg-cap, .stg-cite, .stg-q, .stg-strip text'), head: px(document.querySelector('.stg-head')), panels: p.length, wide: p.reduce((a, r) => a + r.width, 0) / innerWidth,
@@ -1873,8 +1871,8 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
         pg = _projected(browser, base, s); pg.evaluate("document.activeElement && document.activeElement.blur()"); return pg
     def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(1100)
     try:
-        for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'Far more spread out, towards both ends', 'Clustered in the safe middle, around 2')),
-                         ('biz05', ('100%', 'Shown just the average, light users used more', 'Shown just the average, heavy users used more')), ('bz08', ('100%', 'False', 'said the claim was true'))):
+        for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'They spread out towards both ends', 'They gathered in the middle, around 2')),
+                         ('biz05', ('100%', 'Without a face, light users raised their use', 'Without a face, heavy users raised their use')), ('bz08', ('100%', 'False', 'said the claim was true'))):
             pg = room({cid: (wrong[cid], 10)}); press(pg)
             assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
             t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and cl.CHALLENGES[cid]['title'] in t, (cid, t)

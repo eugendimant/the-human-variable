@@ -119,7 +119,7 @@ def popular(c: dict, answers: list, joined: int | None = None) -> dict:
             if k != truth: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} said the claim was '], [1, k], [0, '. The study found it '], [1, truth], [0, '.']]}, m, sum(1 for a in answers if (a > 50) == (truth == 'true') and a != 50))
     elif f == 'estimate':
         e = c['estimate']; u = e.get('unit', '%'); lo, hi = e['target'] - e['tolerance'], e['target'] + e['tolerance']
-        out['popular'] = {'label': 'Room median', 'text': _num(statistics.median(answers), u), 'pct': None}
+        out['popular'] = {'label': 'Room median', 'text': _num(int(statistics.median(answers) + .5) if all(float(x).is_integer() and x >= 0 for x in answers) else statistics.median(answers), u), 'pct': None}
         gap = _num(e['tolerance'], '') + (' percentage points' if u == '%' else ' ' + u.strip() if u.strip() else '')
         k, m = tally(f'more than {gap} below' if a < lo else f'more than {gap} above' if a > hi else None for a in answers)
         if k: wrong_most({'pct': pct(m), 'parts': [[0, f'{pct(m)}% of {room} estimated '], [1, k], [0, ' the study’s '], [1, _num(e['target'], u)], [0, '.']]}, m, sum(1 for a in answers if lo <= a <= hi))   # says how far off, not a band edge (round 2 review, m10)

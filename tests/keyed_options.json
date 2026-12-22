@@ -54,14 +54,14 @@
  },
  "biz05": {
   "keyed": [
-   "A smiley face kept light users at their earlier level",
-   "Shown just the average, light users used more"
+   "A smiley face held light users steady",
+   "Without a face, light users raised their use"
   ],
   "options": [
-   "A smiley face kept light users at their earlier level",
-   "Shown just the average, heavy users used more",
-   "Shown just the average, light users used more",
-   "The sad face made heavy users use more than before"
+   "A sad face made heavy users raise their use",
+   "A smiley face held light users steady",
+   "Without a face, heavy users raised their use",
+   "Without a face, light users raised their use"
   ]
  },
  "biz07": {
@@ -385,7 +385,7 @@
    "Fine plus “most think it’s right”, when complying was cheap"
   ],
   "options": [
-   "A message alone, without a fine",
+   "A message alone",
    "Fine plus “most others comply”, when complying was costly",
    "Fine plus “most think it’s right”, when complying was cheap",
    "Small fine alone"
@@ -415,13 +415,13 @@
  },
  "dimant-polarizednorms-choice": {
   "keyed": [
-   "Far more spread out, towards both ends"
+   "They spread out towards both ends"
   ],
   "options": [
-   "As close together as after a tight norm",
-   "Clustered in the safe middle, around 2",
-   "Far more spread out, towards both ends",
-   "Followed the larger of the two camps"
+   "They followed the larger of the two camps",
+   "They gathered in the middle, around 2",
+   "They spread out towards both ends",
+   "They stayed as close as after a tight norm"
   ]
  },
  "axe11": {
