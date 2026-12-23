@@ -1,48 +1,41 @@
-# Starting the Cambridge class
+# Starting the class
 
-**Once, the day before**
-1. Get the current game by one of two routes. Both end in the same check: the black window prints a build line such as `Build 108 <hash>` (the number from the VERSION file, then the short commit hash), and the hash must start with the commit hash pinned in START_HERE. Use that commit, not whatever master is on the day.
-   - **Zip.** Download the zip of the pinned commit, and only that one, from `https://github.com/eugendimant/the-human-variable/archive/<hash>.zip`, with the commit hash pinned in START_HERE in place of `<hash>` (Route B in START_HERE gives the same address). GitHub writes the commit hash into the file `BUILD` inside the zip, so the zip prints the same hash as a git copy. If you already have a game folder with a `.cloudflared` folder inside it, replace everything in it with the contents of the new zip and keep `.cloudflared`, so cloudflared is not downloaded again. A game folder from an earlier download is out of date, so replace it before the trial. Do not use **Extract All** inside the game folder: the paths become too long for Windows. Follow START_HERE: extract the zip to the short path `C:\thv_tmp`, then move the one folder inside it to `game_new` next to the old `game` folder, copy `.cloudflared` across and rename `game_new` to `game`.
-   - **Git.** In an existing clone run `git fetch origin`, then `git checkout` the commit named in START_HERE. The black window then reads the hash from git.
-   - If the line shows only the number (for example `Build 108`), the copy is a hand-made one without the hash. Download the pinned zip again from the address above.
-2. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH** in the installer.
-3. Double-click **start_cambridge.bat**, then join once from a second device with the link on screen. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared. The first run downloads cloudflared (about 55 MB) into the `.cloudflared` folder inside the game folder, so make the trial from the folder you will use on the day. A fresh zip downloads it again unless you copy `.cloudflared` across. The answers database does not live in the game folder: the launcher puts it in a new temporary folder (named `thv_data_...`, in the Windows temporary location) and deletes that folder when the launcher ends normally (Ctrl+C in the black window, or `quit` and Enter). If you close the black window with its X instead, Windows ends the launcher without the clean-up and the folder stays in the temporary folder, so the next launch removes `thv_data_` folders that are more than three hours old. A Dropbox or OneDrive folder therefore never syncs or locks it. Only `cloudflared.exe` stays in the game folder, so if the game folder is synced, let the sync finish before the trial and do not move or open the folder during the class.
-4. Make Chrome the default browser (Windows Settings, Apps, Default apps, Google Chrome, Set default), or at least have Chrome installed. The launcher opens the instructor console in Chrome when it finds it and otherwise in the default browser, which is Edge on most Windows laptops. Chrome must be installed. If the console opens in Edge, close the black window, install Chrome and double-click again, because copying the address does not work. Do not click the black window until it says READY, and check that it prints Build followed by the number and the hash you expect (zip and git print the same). Press Enter in the black window to open the console again.
-5. Check the black window. READY must print a short join link (is.gd/... or tinyurl.com/...). Write down which one answered, then open that short link once on a phone and say what appears. It should go straight to the game. If you see a preview or warning page from the shortener, close this window and double-click again to get a different short link, and see the section below if none works. If it prints **NO SHORT LINK**, see the section below.
+**Once, before the day**
+1. Put the game in a short folder such as `C:\thv\game`. From a zip: download `https://github.com/eugendimant/the-human-variable/archive/<hash>.zip`, extract it to `C:\thv_tmp` and move the one folder inside it to its place. Copy an existing `.cloudflared` folder across, so cloudflared (about 55 MB) is not downloaded again.
+2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
+3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
+4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
+5. Check that the black window says READY with the build you expect (`Build 109 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
+6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 
-**Before the class starts (arrive at 14:15, 30 minutes before the 14:45 start)**
-1. Plug in the laptop and connect the projector. Press **Windows key + P** and choose **Extend**.
-2. Double-click **start_cambridge.bat** no later than 14:30, which is 15 minutes before the start. If the first try prints NO SHORT LINK or an error, there is still time for one more. A black window opens. After about half a minute, and at most a few minutes, the browser shows the instructor console with the session already created.
-3. On the right of the console, click **Projector view**, drag that browser window to the projector screen and press **F11**. The screen shows the room code, the short join link and a QR code. The projected card shows no buttons. Space, Enter or a clicker's Page Down press the main button (Reveal, then Next, then the results; on the first moral poll it is Stop answers, then Next, see below). Move the mouse to the bottom right to see the buttons, and press **Esc** to leave the projector view.
-4. Open the deck in Adobe Acrobat or SumatraPDF, not in Edge, and run the game in Chrome. In Windows, open Settings, System, Multitasking and set the Alt+Tab list to **Open windows only**. Once the deck and the game are both full screen, click no other window during the run, because Alt+Tab only toggles the two most recent windows. Open the deck full screen on the projector, and check that it is on the projector before the first Alt+Tab. Alt+Tab switches between the deck and the game. Practise that switch ten times the day before. On the day, press Alt+Tab once, then press the clicker once. If the screen did not change, look before pressing again, because a second press in the game window reveals or moves on. The one exception is 14:53: after the first Alt+Tab to the waiting screen, do not press. The room joins for three minutes, and the first press, at 14:56, opens the first wallet question. Use only the forward button of the clicker in the game window and leave its blank-screen and start buttons alone.
-5. Keep the black window open. While it is open the laptop does not go to sleep. Do not close the lid.
+**On the day**
+1. Connect the projector and press **Windows key + P**. Duplicate and Extend both work.
+2. Double-click **start_cambridge.bat** 15 minutes before the start. After about half a minute the show opens in Chrome on page 1.
+3. If the projector is a second screen, drag the window there. Press **F** for full screen.
+4. The forward button of the clicker runs the whole session: slides, join screen, questions, results, closing page.
+5. Keep the black window open and the lid up. The laptop stays awake.
+
+**Keys in the show**
+
+| Key | What it does |
+|---|---|
+| Forward, Space, Page Down | The next step |
+| Back, Page Up | One step back. A decision the room has seen never opens again |
+| A page number, then Enter | Jump to that page. From a backup page, forward returns to where you were |
+| S | Swap the day-care decision for the spare one, or back. Before it opens |
+| R | Play the picture again |
+| B | Black screen on and off |
+| T | Time spent on each page |
+| F | Full screen on and off |
 
 **How the room joins**
-- The room opens the short link on a laptop. The link already carries the five-letter room code, so nobody types it and the room is in straight away. The code on screen is the backup for anyone who opens the plain address. On the plain address the page offers solo play, so the room is told: if a page asks for a code, type the code and press Join a class. The QR code is for phones.
-- The link shown is the short one when a shortener answered. Otherwise it is the long tunnel address with the code, for example `brave-lemon-quiet-river.trycloudflare.com/?room=AB2CD`.
+The short link carries the room code. If a page asks for a code, type the five letters on the screen and press Join a class. The QR code is for phones. Someone who joins after the first question opens shows as Participant N unless they set a name there.
 
-**No short link**
-The black window prints `NO SHORT LINK` when is.gd and TinyURL both failed. The room would then have to type the long address. Close the window and double-click again once. If it fails again, paste the long link and the code into the programme chat or write them on the board, and carry on. The long link is printed in the black window on a line starting `Long join link:`, whether or not a short link exists. With a short link that fails at the venue, copy the long link from the black window, or click **Copy join link** on the console (it goes to the clipboard and shows a short "Join link copied" message), and paste it into the programme chat. The room code is on the screen.
+**If something goes wrong**
+- **Show closed:** click the black window and press **Enter** once. It opens again at the same place.
+- **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
+- **NO SHORT LINK:** close the black window and double-click once more. If it fails again, paste the line `Long join link:` into the programme chat.
+- **THE PUBLIC LINK IS DOWN:** the answers are safe on the laptop. Press Enter to open the console and download them (CSV). Double-click again for a new link, and the room joins again.
+- **Black window closed:** double-click again. There is a new link and the room joins again.
 
-**If something closes**
-- Browser tab closed: click the black window and press **Enter** once. The launcher switches Windows text selection off, so one press is enough, and a second press within 5 seconds is ignored. If nothing opens after 5 seconds, press Enter once more. The console opens again on the same session. The black window is then the second most recent window, so hold Alt and press Tab until the deck is chosen, and check the screen before pressing the clicker. You can also type `console` and press Enter. Any other typing is ignored.
-- A white console page appears on the projector over the deck: the reopened console can open on the projector screen. Look at the laptop screen, drag the white window back to it and press **F11** there. Then hold Alt and press Tab until the deck is chosen. Do not press the clicker until the screen shows the deck or the game you expect.
-- The black window says **THE PUBLIC LINK IS DOWN**: only the tunnel stopped. The game server keeps running and no answer is lost or deleted. Press Enter in the black window to open the console on this laptop (a local address), download the answers (CSV) from it, and type `quit` and press Enter when you are done. The room cannot reach the game until you double-click again, which gives a new link and a new session.
-- Black window closed: the class link ends. Double-click again. There is a new link and a new session, so the room joins again.
-- A fresh session without closing anything: type `new` and press Enter. The room joins again with the new code.
-
-**The two moral polls (M1, then M2)**
-M1 is the first poll (the brakes fail). M2 is the same dilemma with the AI message, and it compares with M1. The room must not see its own M1 split before M2, so on M1 the main button never reveals:
-1. M1 is open. When most answers are in, press Space, Enter or the clicker once. That stops answers. Nothing is shown to the room.
-2. Press once more. That opens M2, "The brakes fail, with advice". Still nothing about M1 is shown.
-3. When M2 answers are in, press once. That reveals both splits and how many changed their answer. A second press opens the next question (energy feedback), so wait until pages 10 and 11 are done before pressing again.
-
-Reveal to the room stays on the console as a quiet button for M1. If you click it by mistake, carry on: M2 still compares, but the room has seen its first split. On every other decision the main button is still Reveal, then Next, then the results.
-
-Every reveal is one press: the room's answers appear first and the study's result follows about 1.5 seconds later, so wait for the amber figures before you speak to them.
-
-The results take two presses after the last decision. The first press shows one decision at full size, the one where the largest share of the room agreed and the evidence did not. The second press shows the full results screen. If no decision had a majority on a wrong answer, or only the wallet ranking did, the first press shows the full results screen. Presses after that change nothing. A reload of the console shows the full results screen.
-
-**Rehearse once: reopening a revealed decision.** Back to waiting screen, then Open on a decision that was already revealed, puts every laptop back on Answers are open, and Reveal shows the same data again. Do not do this on M2 with the room watching without having tried it.
-
-**Late joiners.** Someone who joins after the first decision opens can name themselves only on the waiting screen, so they show as Participant N unless they set a name there.
+Answers sit in a temporary folder that is removed when you type `quit`. If you close the black window with its X, the next launch removes it.

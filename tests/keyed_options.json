@@ -382,13 +382,13 @@
  },
  "dimant-deviant-choice": {
   "keyed": [
-   "Fine plus “most think it’s right”, when complying was cheap"
+   "Small fine plus “most think it’s right”"
   ],
   "options": [
    "A message alone",
-   "Fine plus “most others comply”, when complying was costly",
-   "Fine plus “most think it’s right”, when complying was cheap",
-   "Small fine alone"
+   "Small fine alone",
+   "Small fine plus “most others comply”",
+   "Small fine plus “most think it’s right”"
   ]
  },
  "dimant-conspiracy-choice": {
@@ -418,7 +418,7 @@
    "They spread out towards both ends"
   ],
   "options": [
-   "They chose the same as after a tight norm",
+   "Like those who saw amounts close together",
    "They gathered in the middle, around 2",
    "They gave very little",
    "They spread out towards both ends"

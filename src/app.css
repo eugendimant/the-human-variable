@@ -386,6 +386,8 @@ body.in-play{background:var(--paper)}
 .reveal .reveal-body{font-size:clamp(19px,1.7vw,22px)}
 .action-note{margin:0 0 34px;font-family:var(--serif);font-size:19px;line-height:1.5}
 .action-note strong{font-family:var(--sans,inherit);font-weight:750;color:var(--ink)}
+.own-four{margin:0;padding-left:1.4em;font-size:var(--t4);line-height:1.9}
+.own-four .mine{font-weight:750;color:var(--gold,#e8b23a)}
 .action-note h2{font-size:var(--t6);margin:0 0 4px;color:var(--ink)}
 .action-note p{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5}
 .deep{border-top:1px solid var(--rule);padding-top:8px}

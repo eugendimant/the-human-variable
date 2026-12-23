@@ -121,9 +121,19 @@ def fresh_data_dir(root: Path = ROOT) -> Path:
     return d
 
 
+def find_deck(root: Path = ROOT) -> Path | None:
+    """The slides for the one-window show: the newest *_live.html in the game's own slides folder (the update copies them there) or beside the game folder.
+    They are never part of the repository. None when there are none, and then the console opens as before."""
+    for d in (root / 'slides', root.parent, root.parent / '2 The Human Variable'):
+        try: found = sorted(d.glob('*_live.html'), key=lambda f: f.stat().st_mtime)
+        except OSError: found = []
+        if found: return found[-1]
+    return None
+
+
 def server_env(passcode: str, port: int, data_dir: Path) -> dict:
     """The environment of the game server: loopback only, this launch's passcode and port, and the data folder outside the game folder."""
-    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir))
+    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''))
 
 
 def free_port(start: int = 8502) -> int:
@@ -271,10 +281,37 @@ def join_lines(public: str, session: dict) -> list:
             '  The long link and the room code are also on the instructor console (Projector view). Close this window and double-click again to try for a short one.']
 
 
+def load_check(public: str, port: int, passcode: str, people: int = 40, seconds: float = 120) -> list:
+    """What a full room does to the real public link: simulated laptops load the page, join a room of their own, ask for news as often as a real one and answer. A quarter reload halfway.
+    The class session is not touched. Returns the lines for the black window."""
+    from concurrent.futures import ThreadPoolExecutor
+    local = f'http://127.0.0.1:{port}'; lat, bad = [], []
+    def ask(base, path, data=None, who='', key=''):
+        q = urllib.request.Request(base + path, data=None if data is None else json.dumps(data).encode(), headers={'Content-Type': 'application/json', 'X-Client-Id': who, 'X-Instructor-Key': key, 'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(q, timeout=30) as a: return a.read()
+    room = json.loads(ask(local, '/api/rooms', {'title': 'Load check', 'passcode': passcode, 'preset': PRESET}, 'loadinst')); code = room['code']
+    ask(local, f'/api/rooms/{code}/control', {'action': 'open', 'challenge': 'bz08'}, 'loadinst', room['secret']); end = time.time() + seconds
+    def laptop(i):
+        who, done = f'load{i}', False; time.sleep(i * min(20, seconds / 4) / people)   # a room joins over about twenty seconds
+        def one(path, data=None):
+            t = time.time()
+            try: out = ask(public, path, data, who); lat.append(time.time() - t); return out
+            except Exception as e: bad.append(f'{type(e).__name__} {getattr(e, "code", "")}'.strip())
+        one('/?room=' + code); token = json.loads(one(f'/api/rooms/{code}/join', {}) or '{}').get('token', '')
+        while time.time() < end:
+            one(f'/api/rooms/{code}'); time.sleep(1.5)
+            if not done and time.time() > end - seconds / 2: done = json.loads(one(f'/api/rooms/{code}/responses', {'token': token, 'answer': 90}) or '{}').get('accepted'); i % 4 or one('/?room=' + code)
+        return bool(done)
+    with ThreadPoolExecutor(people) as ex: got = sum(ex.map(laptop, range(people)))
+    lat.sort(); slow = lat[int(len(lat) * .95)] if lat else 0
+    out = [f'{got} of {people} laptops joined and answered. {len(lat)} requests, 95 in 100 within {slow:.1f} seconds, {len(bad)} failed.']
+    return out + (['The link is ready for the room.'] if got == people and len(bad) <= len(lat) / 200 and slow < 3 else ['The link struggled. Double-click again for a new one and repeat the test.', *sorted(set(bad))[:3]])
+
+
 def key_action(line: str):
-    """What a line typed in the black window does: 'new' starts a fresh session, 'quit' ends the class, an empty line or "console" opens the console again, anything else is ignored."""
+    """What a line typed in the black window does: 'new' starts a fresh session, 'test' sends forty simulated laptops through the public link, 'quit' ends the class, an empty line opens the show again, "console" opens the two-window spare, anything else is ignored."""
     word = line.strip().lower()
-    return 'new' if word == 'new' else 'quit' if word == 'quit' else 'console' if word in ('', 'console') else None
+    return word if word in ('new', 'test') else 'quit' if word == 'quit' else 'open' if word == '' else 'console' if word == 'console' else None
 
 
 REOPEN_GAP = 5.0   # seconds: a second Enter inside this window is ignored, so a double press never opens two consoles
@@ -293,10 +330,25 @@ def tunnel_down_lines(local: str) -> list:
             'Type quit and press Enter to stop everything and remove the temporary answers folder.']
 
 
-def console_link(public: str, session: dict) -> str:
-    """The console reads the session from the #launch= part and removes it from the address bar."""
+def class_link(public: str, port: int, session: dict) -> str:
+    """What opens at READY. With slides on this laptop: the one-window show, served to this laptop alone, which knows the public address the room joins at.
+    Without slides: the instructor console at the public address, as before."""
+    if find_deck() is None: return console_link(public, session)
+    return console_link(f'http://127.0.0.1:{port}', dict(session, public=public), '/show')
+
+
+def ready_lines(build: str, show: bool) -> list:
+    """What the black window says at READY."""
+    if show:
+        return [f'READY. Build {build}. The slides are open in your browser. Press F for full screen, then the clicker runs the whole session.',
+                'Spare: type console and press Enter for the two separate windows (instructor console and projector).']
+    return [f'READY. Build {build}. The instructor console is open in your browser. Click Projector view.']
+
+
+def console_link(public: str, session: dict, page: str = '/classroom') -> str:
+    """The page reads the session from the #launch= part and removes it from the address bar."""
     blob = base64.urlsafe_b64encode(json.dumps(session).encode()).decode().rstrip('=')
-    return f'{public}/classroom#launch={blob}'
+    return f'{public}{page}#launch={blob}'
 
 
 def main() -> None:
@@ -322,12 +374,12 @@ def main() -> None:
         say('Waiting until the public link answers ...')
         if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
         session = create_session(port, passcode, public)
-        open_console(console_link(public, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
+        open_console(class_link(public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
         say('')
-        say(f'READY. Build {build_id()}. The instructor console is open in your browser. Click Projector view.')
+        for line in ready_lines(build_id(), find_deck() is not None): say(line)
         for line in join_lines(public, session): say(line)
         say(f'  Room code:   {session["code"]}')
-        say('If you close the browser tab, click this window and press Enter once. The console opens again on the same session.')
+        say('If you close the browser tab, click this window and press Enter once. It opens again at the same place.')
         say('To start a fresh session instead, type new and press Enter.')
         say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
         link = {'base': public, 'up': True, 'quit': False}   # the address the console opens at: the public one, or this laptop's own once the tunnel has stopped
@@ -341,9 +393,14 @@ def main() -> None:
                         if not link['up']: say('The public link is down, so a new session could not be joined from other laptops. Type quit and press Enter, then double-click again.'); continue
                         session = create_session(port, passcode, public); say(f'New session {session["code"]}.')
                         for ln in join_lines(public, session): say(ln)
+                    elif what == 'test':
+                        say('Forty simulated laptops are using the public link. This takes two minutes.')
+                        try: [say(ln) for ln in load_check(public, port, passcode)]
+                        except Exception as e: say(f'The test could not run: {e}')
+                        continue
                     elif what is None: continue   # a stray key and Enter does nothing
                     elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
-                    open_console(console_link(link['base'], session)); opened = time.time()
+                    open_console(console_link(link['base'], session) if what == 'console' or not link['up'] else class_link(public, port, session)); opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
         server, tunnel = procs

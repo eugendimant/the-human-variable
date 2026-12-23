@@ -20,6 +20,7 @@ PASSCODE = os.environ.get('THV_INSTRUCTOR_PASSCODE', '')
 TRUST_PROXY = os.environ.get('THV_TRUST_PROXY', '') == '1'
 FRAME_ANCESTORS = os.environ.get('THV_FRAME_ANCESTORS', "'self'")
 STATIC = {'/': 'index.html', '/index.html': 'index.html', '/classroom': 'classroom.html', '/classroom.html': 'classroom.html'}
+SHOW_DECK = os.environ.get('THV_SHOW_DECK', '')   # the slides for the one-window show: a file on this laptop, never part of the repository
 LOOPBACK = os.environ.get('HOST', '127.0.0.1') in ('127.0.0.1', 'localhost', '::1')
 
 DIMANT = re.compile('Dimant')
@@ -148,6 +149,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'text/html; charset=utf-8' if p in STATIC else 'application/json')
         self.send_header('Content-Length', '0'); self.headers_common(); self.end_headers()
 
+    def on_this_laptop(self) -> bool:
+        """The show and its slides open only in a browser on the presenter's own laptop. Whatever comes through the public link carries that link's host name and Cloudflare's headers."""
+        host = (self.headers.get('Host') or '').rsplit(':', 1)[0]
+        return LOOPBACK and host in ('127.0.0.1', 'localhost') and self.client_address[0] in ('127.0.0.1', '::1') and not any(k.lower().startswith(('cf-', 'x-forwarded')) for k in self.headers.keys())
+
+    def html(self, data: bytes):
+        self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-cache'); self.headers_common(); self.end_headers(); self.wfile.write(data)
+
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path); p = u.path; qs = urllib.parse.parse_qs(u.query)
         try:
@@ -155,6 +165,10 @@ class Handler(BaseHTTPRequestHandler):
                 data = page(STATIC[p])
                 self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data)))
                 self.send_header('Cache-Control', 'no-cache'); self.headers_common(); self.end_headers(); self.wfile.write(data); return
+            if p in ('/show', '/show/deck'):
+                if not self.on_this_laptop() or not SHOW_DECK or not Path(SHOW_DECK).is_file(): return self.json(404, {'error': 'Not found'})
+                if p == '/show/deck': return self.html(Path(SHOW_DECK).read_bytes())
+                return self.html((ROOT / 'src' / 'show.html').read_text(encoding='utf-8').replace('/*@SHOW_JS@*/', (ROOT / 'src' / 'show.js').read_text(encoding='utf-8')).encode('utf-8'))
             if not self.allowed('read'): return self.json(429, {'error': 'Too many requests. Wait a moment.'}, {'Retry-After': '2'})
             if p == '/api/health': return self.json(200, {'ok': True, 'decisions': len(CHALLENGES), 'tutor': TUTOR.enabled, 'class_lock': STORE.class_lock()[0]})
             if p == '/api/tutor/status': return self.json(200, TUTOR.status((qs.get('client') or [''])[0][:40]))

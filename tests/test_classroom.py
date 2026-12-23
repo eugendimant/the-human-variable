@@ -118,7 +118,7 @@ def test_preset_sequence_exists_and_is_ordered():
     p = cl.PRESETS['cambridge-emba-2027']
     assert p['title'] == 'Your judgement against the evidence' and p.get('edition') == 'cambridge'
     want = ['civic-wallet-rank', 'civic-wallet-experts', 'dimant-proximity-estimate', 'misperceived-norms-support', 'dimant-polarizednorms-choice',
-            'mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll', 'biz05', 'bz08', 'dimant-deviant-choice']
+            'mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll', 'dimant-observability-choice', 'bz08', 'dimant-deviant-choice', 'own-fix-poll']
     assert p['ids'] == want   # every id is a live decision, in the owner's order
     assert [x['id'] for x in BANK['presets'] if x['id'] == p['id']] and all(i in cl.CHALLENGES for i in BANK['presets'][0]['ids'])
 
@@ -410,3 +410,13 @@ def test_reveal_figures_round_half_up_not_to_even(store):
         for i in range(8): store.submit(code, store.join(code)['token'], c['answer'] if i < k else wrong, None)
         store.control(code, key, 'reveal'); agg = store.state(code)['aggregate']
         assert agg['shareCorrect'] == want and agg['meanScore'] == want, (k, agg['shareCorrect'], agg['meanScore'])
+
+
+def test_the_closing_question_is_unscored_and_repeats_the_four_questions_of_the_slides(store):
+    c = cl.CHALLENGES['own-fix-poll']; assert c['own'] and c['format'] == 'poll' and len(c['options']) == 4 and cl.PRESETS['cambridge-emba-2027']['show'][-3:] == ['p16', 'own-fix-poll', 'p17']
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; toks = [store.join(code)['token'] for _ in range(3)]
+    d = cl.CHALLENGES['bz08']; store.control(code, key, 'open', 'bz08'); [store.submit(code, t, 90) for t in toks]; store.control(code, key, 'reveal'); store.control(code, key, 'results')
+    before = store.scoreboard(code)
+    store.control(code, key, 'open', 'own-fix-poll'); [store.submit(code, t, a) for t, a in zip(toks, (0, 3, 3))]; store.control(code, key, 'reveal')   # it opens after the results
+    assert store.aggregate(code, 'own-fix-poll')['counts'] == [1, 0, 0, 2]
+    after = store.scoreboard(code); assert after['n_decisions'] == before['n_decisions'] and [x['id'] for x in after['decisions']] == ['bz08']

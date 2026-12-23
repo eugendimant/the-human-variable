@@ -11,3 +11,6 @@ node_modules/
 
 # cloudflared downloaded by start_cambridge.py
 .cloudflared/
+
+# the slides the one-window show opens; they are never part of the repository
+slides/

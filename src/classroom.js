@@ -32,7 +32,8 @@ async function api(path, body, method) {
 function toast(m) { const t = qs('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3000) }
 const PRESETS = Object.fromEntries((BANK.presets || []).map(p => [p.id, { ...p, ids: p.ids.filter(id => BY[id]) }]));
 function joinPath() { const ed = state && state.edition; return '/?room=' + S.code + (ed ? '&edition=' + encodeURIComponent(ed) : '') }
-function joinURL() { return location.origin + joinPath() }   // a room run from a session sequence opens the class's own edition on the phones
+const joinHost = () => S.public ? S.public.replace(/^https?:\/\//, '') : location.host;
+function joinURL() { return (S.public || location.origin) + joinPath() }   // a room run from a session sequence opens the class's own edition on the phones
 // The loaded session sequence: the decision now on screen, the next one, and positions in the running order.
 function seq() {
   const q = state && state.sequence; if (!q || !q.length) return null;
@@ -44,7 +45,8 @@ function seq() {
 // Where a decision stands in the running order: scored decisions and class polls are counted apart, so "of 8" is the number the room was told
 const isPoll = x => !!BY[x] && BY[x].format === 'poll';
 function posOf(id) {
-  const q = (state && state.sequence) || [], poll = x => !!BY[x] && BY[x].format === 'poll', same = q.filter(x => poll(x) === poll(id));
+  if (BY[id] && BY[id].own) return BY[id].title;   // the closing question stands outside the count
+  const q = ((state && state.sequence) || []).filter(x => !(BY[x] && BY[x].own)), poll = x => !!BY[x] && BY[x].format === 'poll', same = q.filter(x => poll(x) === poll(id));
   return same.length ? `${poll(id) ? 'Poll' : 'Decision'} ${same.indexOf(id) + 1} of ${same.length}` : '';
 }
 function nextButton(quiet) {
@@ -140,6 +142,8 @@ function studyPicture(c, groups, unit, hi) {
   if (unit === '%') return `<div class="stg-fields n${R.length}">${R.map((r, i) => `<div class="stg-field${on(i) ? ' ev' : ''}"><b class="num">${num(r)}</b><svg viewBox="0 0 100 100" aria-hidden="true">${Array.from({ length: 100 }, (_, k) => `<rect x="${k % 10 * 10 + 1}" y="${91 - (k / 10 | 0) * 10}" width="8" height="8" rx="1"${k < Math.round(r[1]) ? ` class="on" style="--i:${k}"` : ''}/>`).join('')}</svg><span>${esc(r[0])}</span></div>`).join('')}</div>`;
   if (c.id === 'bz08') { const X = [0, 112, 424, 560], Y = v => 300 - v * 15;   // one staircase: four weeks before, twelve with the fine, four after
     return pic(270, R.map((r, i) => { const m = (X[i] + X[i + 1]) / 2, e = i ? ' ev' : '', w = i === 1 ? [r[0]] : r[0].split(/ (?=the fine$|fine ended)/); return `<g class="pic-in" style="--i:${i}"><path d="M${X[i]},${Y(R[i ? i - 1 : 0][1]) + (i ? 4 : 0)}V${Y(r[1])}H${X[i + 1]}" class="pic-line${e}"/><g>${T(i === 2 ? 560 : m, Y(r[1]) - 16, String(r[1]), 'num' + e, i === 2 ? 'end' : 'middle')}${w.map((t, j) => T(m, Y(r[1]) + 32 + j * 25, t, 'lab')).join('')}</g></g>` }).join('')) }
+  if (c.id === 'dimant-observability-choice') { const U = 126, y0 = 176, n = 10;   // the charity's dollar as a stack of coins: the dashed line is the dollar every stack began with
+    return pic(300, `<path d="M0,${y0 - U}H560" class="pic-start"/>${T(0, y0 - U - 12, 'Start: $1.00', 'lab', 'start')}` + R.map((r, i) => { const x = 84 + i * 186, e = on(i) ? ' ev' : '', w = i === 2 ? ['Watched, first', 'asked about others'] : [r[0]], h = r[1] * U, k = Math.round(r[1] * n); return `<g class="pic-in" style="--i:${i}">${Array.from({ length: k }, (_, q) => `<ellipse cx="${x}" cy="${y0 - 9 - q * (h - 18) / (k - 1)}" rx="52" ry="9" class="pic-coin${e}"/>`).join('')}<g>${T(x, y0 + 52, num(r), 'num' + e)}${w.map((t, j) => T(x, y0 + 86 + j * 28, t, 'lab')).join('')}</g></g>` }).join('')) }
   if (c.id === 'biz05') return pic(300, `<circle cx="16" cy="246" r="10" class="pic-dot"/>` + R.map((r, i) => { const y = 246 - r[1] * 176, e = on(i) ? ' ev' : ''; return `<g class="pic-in" style="--i:${i}"><path d="M16,246L330,${y}" class="pic-line${e}"/>${/smiley/i.test(r[0]) ? `<g class="pic-face"><circle cx="330" cy="${y}" r="24"/><path d="M322,${y - 7}v1M338,${y - 7}v1M320,${y + 6}q10,10 20,0"/></g>` : `<circle cx="330" cy="${y}" r="14" class="pic-dot${e}"/>`}<g>${T(368, y + 8, '+' + (r[2] || r[1]), 'num' + e, 'start')}${T(368, y + 40, r[0], 'lab', 'start')}</g></g>` }).join(''));   // both groups start from one point
   if (c.id === 'dimant-polarizednorms-choice') return pic(270, R.map((r, i) => { const w = Math.sqrt(r[1]) * 165, y = 100 + i * 130; return `<g class="pic-in" style="--i:${i}">${T(280, y - 28, r[0], 'lab big')}<path d="M${280 - w},${y}H${280 + w}M${302 - w},${y - 18}l-20,18l20,18M${258 + w},${y - 18}l20,18l-20,18" class="pic-line pic-span${i ? ' ev' : ''}"/></g>` }).join(''));   // how far apart people chose: the length is the square root of the variance, a distance
   return '';
@@ -176,6 +180,8 @@ function revealStage(c, a, controls) {
   if (f === 'estimate') body = stageStrip(c, a);
   else if (cmp && cmp.both) { const h = cmpWords(cmp); head = h.big; sub = h.dir; if (cancels(cmp) && !(cmp.towards > 0 && cmp.towards < cmp.moved)) sub += ' ' + CANCEL_NOTE;
     body = flow(order(c), cmp) || stagePanel('Before the message', '', stageRows(rows(cmp.bothBefore), cmp.both, true)) + stagePanel('After the message', '', stageRows(rows(cmp.bothAfter), cmp.both, true), true) }
+  else if (c.own) { lateHead = false; const d = Math.min(46, 460 / Math.max(6, Math.ceil(Math.max(...a.counts) / (a.n > 12 ? 2 : 1)))); let k = 0;   // the screen that stays up while the room talks: one person, one dot, beside the question they picked
+    body = `<div class="own-rv${a.n > 12 ? ' two' : ''}" style="--d:${d.toFixed(1)}px">${c.options.map((t, i) => `<p>${esc(t)}</p><b class="num">${a.counts[i]}</b><span aria-hidden="true">${Array.from({ length: a.counts[i] }, () => `<i style="--i:${k++}"></i>`).join('')}</span>`).join('')}</div>` }
   else if (f === 'poll') { if (cmp) head = 'Nobody has answered both polls yet'; lateHead = false; body = stagePanel('This room', '', stageRows(rows(a.counts), Math.max(1, a.n), true)) }
   else {
     let room = '';
@@ -188,7 +194,7 @@ function revealStage(c, a, controls) {
     body = stagePanel('This room', two ? `${a.n} ${a.n === 1 ? 'person' : 'people'}, two picks each` : '', room) + studyPanel(c);
   }
   const src = BANK.sources[c.sources[0]], q = f === 'forecast' ? `The claim: “${esc(c.forecast.claim)}”` : c.message ? `“${esc(c.message)}”` : esc(c.question), left = revealAt ? STUDY_DELAY - (performance.now() - revealAt) : -9999, play = left > -500, late = lateHead ? ' late' : '';
-  return `<div class="stg${play ? ' stg-play' : ''}${cmp ? ' stg-m2' : ''}"${play ? ` style="--late:${Math.round(left)}ms"` : ''}><h2 class="stage-h stg-q${f === 'forecast' && !c.forecast.truth && !st.said ? '' : ' sr-only'}" tabindex="-1">${q}</h2><p class="stg-head${late}"${headSize(head)}>${esc(head)}</p>${sub ? `<p class="stg-sub${late}">${esc(sub.trim()).replace(/^\d+ moved to “[^”]+”/, '<strong>$&</strong>')}</p>` : ''}<div class="stg-panels">${body}</div>${st.takeaway ? `<p class="stg-take late"><span class="sb-take-k">Takeaway</span> ${esc(st.takeaway)}</p>` : ''}<p class="stg-cite late">${note ? esc(note) + ' ' : ''}${esc(src.authors)} (${src.year}), ${esc(src.venue)}.${st.cite ? ' ' + esc(st.cite) : ''}</p><div class="next-row proj-controls">${controls}</div></div>`;
+  return `<div class="stg${play ? ' stg-play' : ''}${cmp ? ' stg-m2' : ''}"${play ? ` style="--late:${Math.round(left)}ms"` : ''}><h2 class="stage-h stg-q${f === 'forecast' && !c.forecast.truth && !st.said ? '' : ' sr-only'}" tabindex="-1">${q}</h2><p class="stg-head${late}"${headSize(head)}>${esc(head)}</p>${sub ? `<p class="stg-sub${late}">${esc(sub.trim()).replace(/^\d+ moved to “[^”]+”/, '<strong>$&</strong>')}</p>` : ''}<div class="stg-panels">${body}</div>${st.takeaway ? `<p class="stg-take late"><span class="sb-take-k">Takeaway</span> ${esc(st.takeaway)}</p>` : ''}<p class="stg-cite late">${c.own ? '' : `${note ? esc(note) + ' ' : ''}${esc(src.authors)} (${src.year}), ${esc(src.venue)}.${st.cite ? ' ' + esc(st.cite) : ''}`}</p><div class="next-row proj-controls">${controls}</div></div>`;
 }
 // The room's middle answer and the study's figure, alone and as large as the box allows
 function gapPicture(e, text) {
@@ -349,7 +355,7 @@ let showPicker = false;
 const live = () => state && (state.phase === 'open' || state.phase === 'closed');
 function console_() {
   return `<section class="wrap" style="padding-top:22px;padding-bottom:64px"><h1 class="sr-only">Live class ${esc(S.code)}</h1>
-    <div class="join-banner panel ${state && state.challenge ? 'join-slim' : 'join-wait'}" style="--n:${S.short ? S.short.length : Math.max(location.host.length, 7 + S.code.length)}"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url${S.short ? ' join-short' : ''}">${S.short ? `<span>${esc(S.short)}</span>` : `<span>${esc(location.host)}</span><wbr><span>${esc('/?room=' + S.code)}</span>`}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
+    <div class="join-banner panel ${state && state.challenge ? 'join-slim' : 'join-wait'}" style="--n:${S.short ? S.short.length : Math.max(joinHost().length, 7 + S.code.length)}"><div class="join-text"><span class="join-line"><span class="kicker">Code</span><strong class="join-code" aria-label="Session code ${esc(S.code.split('').join(' '))}">${esc(S.code)}</strong>${S.title ? `<span class="kicker">${esc(S.title)}</span>` : ''}</span><span class="join-line"><span class="kicker">Join at</span><strong class="join-url${S.short ? ' join-short' : ''}">${S.short ? `<span>${esc(S.short)}</span>` : `<span>${esc(joinHost())}</span><wbr><span>${esc('/?room=' + S.code)}</span>`}</strong></span></div><div class="join-end"><button class="btn btn-quiet proj-exit" data-act="projector">Exit projector view</button>${qr(joinURL())}</div></div>
     <div class="play-grid" style="margin-top:16px">${stage()}<div class="side" style="top:16px">${seq() && !showPicker ? '<div class="panel" style="padding:18px"><button class="btn btn-quiet" data-act="picker">Other decisions</button></div>' : live() && !showPicker ? `<div class="panel" style="padding:18px"><p style="margin:0 0 10px">The decision list is hidden while answers are live, so the projector shows only the question.</p><button class="btn btn-quiet" data-act="picker">Show the decision list</button></div>` : picker()}${sequencePanel()}<div class="panel" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-quiet" data-act="projector">Projector view</button><button class="btn btn-quiet" data-act="copy">Copy join link</button><button class="btn btn-quiet" data-act="csv">Download answers (CSV)</button><button class="btn btn-quiet" data-act="joining" aria-pressed="${state && state.joining === false ? 'true' : 'false'}">${state && state.joining === false ? 'Reopen joining' : 'Close joining'}</button><button class="btn btn-quiet" data-act="end">End session and delete data</button></div></div></div></section>`;
 }
 
@@ -417,6 +423,12 @@ async function poll() {
 // A window that sat behind the deck wakes its timers late: refresh at once when it is shown again
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) { clearTimeout(timer); poll() } });
 async function control(action, challenge) { try { const d = await api(`/api/rooms/${S.code}/control`, { action, challenge }); noteReveal(state, d); state = d; etag = ''; rerender(); const h = qs('.stage-h'); if (action === 'open' && h) h.focus() } catch (e) { toast(e.message) } }
+
+// The one-window show (/show) holds this page in a frame and presses its buttons through these few functions.
+const PLAIN = { spot: () => spotOn, fit: () => fitProjector(), state: () => state, order: () => (PRESETS[state.preset] || {}).show || [], swap: () => { const a = state.preset, z = a.endsWith('-b') ? a.slice(0, -2) : a + '-b'; return PRESETS[z] ? control('preset', z) : null }, title: id => BY[id] ? BY[id].title : id, compares: id => BY[id] && BY[id].compare,
+  control: (action, id) => control(action, id),
+  results: async n => { if (n === 1 && state.phase !== 'results') { spotOn = 1; spotAt = performance.now(); await control('results'); if (state.scoreboard && !spotlight(state.scoreboard)) { spotOn = 2; rerender() } } else { if (state.phase !== 'results') await control('results'); spotOn = 2; rerender() } } };
+if (parent !== window) try { if (parent.location.pathname === '/show') { window.thvShow = PLAIN; document.documentElement.classList.add('in-show') } } catch { }
 
 document.addEventListener('submit', async e => {
   if (e.target.dataset.form !== 'create') return; e.preventDefault();

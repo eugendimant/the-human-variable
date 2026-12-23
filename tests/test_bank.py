@@ -200,7 +200,7 @@ def test_evidence_comes_from_versions_of_record():
     assert not bad, bad[:5]
 
 # Explanations without a number: full text not readable, so the abstract-level statement stands (docs/audit/explain_rewrites_2026_10_31.json).
-NO_NUMBER = {'social10', 'ai12', 'biz02', 'biz08', 'social04', 'social14', 'social20', 'axb11', 'axb12', 'bz14', 'bz16', 'axe08', 'axe09', 'axf04'}
+NO_NUMBER = {'social10', 'ai12', 'biz02', 'biz08', 'social04', 'social14', 'social20', 'axb11', 'axb12', 'bz14', 'bz16', 'axe08', 'axe09', 'axf04', 'own-fix-poll'}
 GENERIC = re.compile(r"\b(research (highlights|documents|shows)|experiments link|the study found|studies show)\b", re.I)
 def test_explanations_carry_the_key_number():
     """Review 4, M7: the main teaching sentence states the result with its number, in plain words."""
@@ -286,6 +286,7 @@ def test_every_explained_number_is_quoted():
     (allowing rounding, percent versus share, and number words)."""
     ev = json.loads((ROOT / 'src/evidence.json').read_text()); bad = []
     for c in LIVE:
+        if c.get('own'): continue   # the closing question reports no study
         qtext = ' '.join(q.get('quote', q.get('printed', '')) for q in ev.get(c['id'], [])).lower().replace(',', '')   # prose quotes and values as printed
         qtext = qtext.replace('\u2212', '-')
         qnums = [float(x) for x in re.findall(r'(?<![\w.])-?\.?\d+(?:\.\d+)?', qtext) if x not in ('-', '.')]
@@ -296,7 +297,7 @@ def test_every_explained_number_is_quoted():
         for n in re.findall(r'(?<![\w.-])\d+(?:\.\d+)?', txt):
             if re.fullmatch(r'(19|20)\d\d', n): continue
             if not _quote_has(n, qnums, qtext): bad.append((c['id'], n))
-    assert not [c['id'] for c in LIVE if not ev.get(c['id'])]
+    assert not [c['id'] for c in LIVE if not ev.get(c['id']) and not c.get('own')]
     assert not bad, bad
 
 
@@ -651,3 +652,10 @@ def test_loop5_room_text_uses_one_word_for_the_act_of_answering():
     for needle in ('Lock my forecast', 'Make your call', 'You predict,', 'Your call', 'tap Join a class', 'No call yet'):
         assert needle not in app + cls, needle
     assert "forecast: 'forecast'" not in app
+
+
+def test_the_pages_sent_out_carry_no_working_notes():
+    import sys; sys.path.insert(0, str(ROOT / 'src')); import build
+    for f in ('index.html', 'classroom.html'):
+        t = (ROOT / f).read_text(encoding='utf-8'); assert not re.search(r'council|\bloop \d|\(owner|<!--', t, re.I), f
+    assert build.bare("a='//x';/* n */b=/[/]\\/*/g;// n\nc=`/*k*/${d/*n*/}//k`") == "a='//x'; b=/[/]\\/*/g;\nc=`/*k*/${d }//k`"

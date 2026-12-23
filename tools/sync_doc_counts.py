@@ -1,10 +1,10 @@
-"""Write the live content counts into README.md and docs/HANDOVER_FOR_CLAUDE.md, and check them in tests.
+"""Write the live content counts into README.md, and check them in tests.
 
 Counts live between markers such as <!--n:decisions-->112<!--/n-->. Run after any content change."""
 import json, re, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = [ROOT / 'README.md', ROOT / 'docs/HANDOVER_FOR_CLAUDE.md']
+DOCS = [ROOT / 'README.md']
 
 def counts():
     b = json.loads((ROOT / 'src/bank.json').read_text()); S = b['sources']
