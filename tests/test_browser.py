@@ -1819,7 +1819,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
                 pg.reload(); pg.wait_for_selector('.stg'); pg.wait_for_timeout(500); m = pg.evaluate(probe); t = pg.inner_text('.stg').replace('\u00a0', ' ')
                 if c.get('own'): assert m['bottom'] <= h + 1 and m['sh'] <= h + 1 and all(o in t for o in c['options']) and c['boundary'] not in t and not pg.errors, (m, t); continue   # four questions and the room's dots, no study panel
                 assert m['num'] >= 32 * h / 720 - .1 and m['lab'] >= 20 * h / 720 - .1 and m['head'] >= 37 * h / 720 * .95, (cid, w, m)
-                assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .9, (cid, w, m)
+                assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .86, (cid, w, m)   # the side margins are those of the lecture slides (loop 47)
                 assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
                 assert m['panels'] == (0 if c.get('own') else 1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
                 assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)

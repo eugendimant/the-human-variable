@@ -9,7 +9,7 @@
   const all = [...document.querySelectorAll('body *')].filter(e => !(e.closest('svg') && e.tagName.toLowerCase() !== 'svg') && !e.closest('script,style,template,.sr-only') && vis(e));
   for (const e of all) {
     const s = getComputedStyle(e), t = own(e), r = e.getBoundingClientRect(), fs = parseFloat(s.fontSize);
-    if (t && /[a-z]/i.test(t) && s.textTransform === 'uppercase') push('R03', name(e), t);
+    if (t && /[a-z]/i.test(t) && s.textTransform === 'uppercase' && !e.matches('.stg-kick')) push('R03', name(e), t);
     if (s.backgroundClip === 'text' || s.webkitBackgroundClip === 'text') push('R04', name(e), 'gradient text');
     if (/(linear|radial|conic)-gradient/.test(s.backgroundImage) && !/repeating-/.test(s.backgroundImage) && e.tagName !== 'INPUT' && r.width > 160 && r.height > 24) push('R04', name(e), s.backgroundImage);
     if (s.backdropFilter && s.backdropFilter !== 'none') push('R05', name(e), s.backdropFilter);
@@ -67,9 +67,9 @@
     if (/^\s*0\d\s*$/.test(x)) push('R15', name(p), x.trim());
   }
   const headish = [...document.querySelectorAll('h1,h2,h3')].concat(all.filter(e => !/^H[1-6]$/.test(e.tagName) && !e.matches('.num, .num *') && /\S\s+\S/.test(own(e)) && own(e).length > 3 && parseFloat(getComputedStyle(e).fontSize) >= 20 && +getComputedStyle(e).fontWeight >= 650));
-  for (const h of headish) {
+  for (const h of headish) {   // .stg-kick is the amber label of the owner's slides, which the results share (loop 47). .sb-take-k opens the Takeaway on its own line
     if (!vis(h) || h.closest('.sr-only')) continue; const pv = h.previousElementSibling;
-    if (pv && vis(pv) && !pv.matches('h1,h2,h3,h4,button,a,nav,img,svg,input,label,form,ol,ul,figure,section,div.art,.rev-art') && pv.textContent.trim() && pv.textContent.trim().length < 60 && pv.getBoundingClientRect().height < 40)
+    if (pv && vis(pv) && !pv.matches('.stg-kick,.sb-take-k,h1,h2,h3,h4,button,a,nav,img,svg,input,label,form,ol,ul,figure,section,div.art,.rev-art') && pv.textContent.trim() && pv.textContent.trim().length < 60 && pv.getBoundingClientRect().height < 40)
       push(pv.matches('.tag,.badge,.pill,.verdict') || pv.querySelector('.tag,.badge,.pill') ? 'R02' : 'R01', name(pv) + ' above ' + h.tagName.toLowerCase(), pv.textContent.trim());
   }
   const h1 = [...document.querySelectorAll('.hero h1')].find(vis);   // the hero headline only
