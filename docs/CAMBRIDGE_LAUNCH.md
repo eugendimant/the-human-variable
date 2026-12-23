@@ -5,7 +5,7 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 112 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
+5. Check that the black window says READY with the build you expect (`Build 113 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Start the launcher again before the real class.
 
@@ -40,7 +40,7 @@ The short link carries the room code. If a page asks for a code, type the five l
 **If something goes wrong**
 - **Show closed:** click the black window and press **Enter** once. It opens again at the same place.
 - **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
-- **NO SHORT LINK:** close the black window and double-click once more. If it fails again, paste the line `Long join link:` into the programme chat.
+- **No short link:** the projector shows the address of the public link instead. Typed as it stands, it leads straight into the class.
 - **THE PUBLIC LINK STOPPED, or the game stopped:** both start again by themselves within about half a minute. A second link stands by, laptops that have joined change over to it, and every answer is kept.
 - **Black window closed:** double-click again. There is a new link and the room joins again.
 

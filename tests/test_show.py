@@ -43,7 +43,7 @@ def test_the_show_and_the_slides_stay_on_the_presenters_laptop(show, monkeypatch
 def test_the_running_order_plays_every_decision_once_and_both_orders_agree():
     a, b = (next(p for p in cl.BANK['presets'] if p['id'] == i) for i in (PRE, PRE + '-b'))
     for p in (a, b):
-        assert [x for x in p['show'] if x in cl.CHALLENGES] == p['ids'] and [x for x in p['show'] if re.fullmatch(r'p\d+', x)] == [f'p{n}' for n in range(1, 18)]
+        assert [x for x in p['show'] if x in cl.CHALLENGES] == p['ids'] and [x for x in p['show'] if re.fullmatch(r'p\d+', x)] == [f'p{n}' for n in range(1, 18) if n != 5]
         assert set(p['show']) - set(p['ids']) - {f'p{n}' for n in range(1, 18)} == {'join', 'results'}
     assert [(x, y) for x, y in zip(a['show'], b['show']) if x != y] == [('bz08', 'dimant-requiem-forecast')]
 
@@ -129,10 +129,10 @@ def test_a_dot_in_the_corner_says_that_the_session_runs_late(show, browser):
 
 
 def test_the_private_screen_mirrors_the_room_moves_the_show_and_skips_a_page_when_late(show, browser):
-    st = Stage(browser, *show); st.until('Page 5')
+    st = Stage(browser, *show); st.until('Page 4')
     with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
     d = pop.value; d.on('pageerror', lambda e: st.errors.append(str(e))); d.set_viewport_size({'width': 1536, 'height': 730}); d.wait_for_timeout(900)
-    assert d.text_content('#n1') == 'Page 5' and d.text_content('#n2') == 'Join screen' and d.text_content('#clock-s') == 'on time' and d.is_hidden('#skip')
+    assert d.text_content('#n1') == 'Page 4' and d.text_content('#n2') == 'Join screen' and d.text_content('#clock-s') == 'on time' and d.is_hidden('#skip')
     def go(name):
         for _ in range(200):
             if st.name() == name: return

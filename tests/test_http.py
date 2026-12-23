@@ -379,5 +379,13 @@ def test_the_class_answers_at_both_of_its_own_addresses_and_at_no_other(base, mo
     def ask(origin, method='GET', p=path):
         with urllib.request.urlopen(urllib.request.Request(base + p, headers={'Origin': origin, 'X-Client-Id': 'c'}, method=method), timeout=10) as r: return r.headers.get('Access-Control-Allow-Origin')
     assert ask(B) == B and ask(B, 'OPTIONS') == B and ask('https://evil.example') is None and ask('https://evil.example', 'OPTIONS') is None and ask(B, p='/api/health') is None
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a): return None
+    def door(p, **h):   # the bare address of the public link leads into the class, on the presenter's own laptop the front page stays
+        try: return urllib.request.build_opener(Stay).open(urllib.request.Request(base + p, headers=h), timeout=10).status
+        except urllib.error.HTTPError as e: return e.code, e.headers['Location']
+    assert door('/', Host=A[8:]) == 200
+    req(base, '/api/links', {**d, 'code': s['code'], 'passcode': 'p' * 12})
+    assert door('/', Host=A[8:]) == (302, f"/?room={s['code']}&edition=cambridge") and door('/?room=ZZZZZ', Host=A[8:]) == 200 and door('/') == 200
     mine, room = req(base, path, key=s['secret'])[1], req(base, path)[1]
     assert mine['short'] == 'is.gd/abcde' and mine['public'] == A and room['links'] == [A, B] and 'short' not in room and 'public' not in room

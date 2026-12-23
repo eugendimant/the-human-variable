@@ -6988,7 +6988,8 @@
      1
     ],
     "brief": ""
-   }
+   },
+   "keep": "Test the message before you pair it with a fine."
   },
   {
    "id": "dimant-enforcers-rank",
@@ -8970,6 +8971,30 @@
      "a set minimum",
      "late parents"
     ]
+   },
+   "keep": {
+    "design": [
+     [
+      "Design and pretest",
+      "Questions 1 and 2 show what your message says about other people. Pretest two versions of it."
+     ],
+     [
+      "Implementation",
+      "Questions 3 and 4 point to reactance and side effects. Name one of each and how you would measure it."
+     ]
+    ],
+    "read": [
+     [
+      "Nudging with care: The risks and benefits of social information",
+      "Bicchieri & Dimant (2022), Public Choice.",
+      "https://doi.org/10.1007/s11127-019-00684-6"
+     ],
+     [
+      "Monitoring employees makes them more likely to break rules",
+      "Bonner, Thiel, Bush, Welsh & Garud (2022), Harvard Business Review.",
+      "https://hbr.org/2022/06/monitoring-employees-makes-them-more-likely-to-break-rules"
+     ]
+    ]
    }
   }
  ],
@@ -10325,7 +10350,6 @@
     "p2",
     "p3",
     "p4",
-    "p5",
     "join",
     "civic-wallet-rank",
     "civic-wallet-experts",
@@ -10358,7 +10382,6 @@
     4,
     5,
     8,
-    9,
     11,
     14,
     18,
@@ -10414,7 +10437,6 @@
     "p2",
     "p3",
     "p4",
-    "p5",
     "join",
     "civic-wallet-rank",
     "civic-wallet-experts",
@@ -10447,7 +10469,6 @@
     4,
     5,
     8,
-    9,
     11,
     14,
     18,

@@ -177,15 +177,11 @@ def test_console_shows_the_short_address_when_the_launcher_supplies_one():
     assert 'S.short ?' in src and 'S.short' in src
 
 
-def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
-    """Round 1 council: when both shorteners fail the room must type the long address, so the black window says that in one clear line."""
-    session = {'code': 'AB2CD'}
-    lines = L.join_lines(PUBLIC, session)
-    text = '\n'.join(lines)
-    assert lines[0].lstrip().startswith('NO SHORT LINK') and 'type the long address' in lines[0]
-    assert f'{PUBLIC}/?room=AB2CD' in text and 'instructor console' in text
-    ok = L.join_lines(PUBLIC, session | {'short': 'is.gd/thvab2cd'})
-    assert ok[0] == '  Join link:   is.gd/thvab2cd' and ok[1].lstrip().startswith('Long join link: ') and '?room=' in ok[1] and len(ok) == 2 and 'NO SHORT LINK' not in '\n'.join(ok)
+def test_without_a_short_link_the_bare_address_is_the_way_in():
+    """When both shorteners fail, the room types the address of the public link and nothing behind it."""
+    bare = PUBLIC[len('https://'):]
+    assert L.join_lines(PUBLIC, {'code': 'AB2CD'})[0] == f'  Join link:   {bare}'
+    assert L.join_lines(PUBLIC, {'code': 'AB2CD', 'short': 'is.gd/thvab2cd'}) == ['  Join link:   is.gd/thvab2cd', f'  Spare link:  {bare}']
 
 
 def test_only_enter_or_console_reopens_the_console():
@@ -259,22 +255,6 @@ def test_quick_edit_is_cleared_only_on_windows_and_never_raises(monkeypatch):
     monkeypatch.setattr(L.os, 'name', 'posix'); L.disable_quick_edit()   # off Windows: nothing happens
     src = (ROOT / 'start_cambridge.py').read_text()
     assert 'GetConsoleMode' in src and 'SetConsoleMode' in src and '~0x0040' in src and 'disable_quick_edit()' in src.split('def main')[1]
-
-
-def test_console_shows_the_short_address_when_the_launcher_supplies_one():
-    src = (ROOT / 'src' / 'classroom.js').read_text()
-    assert 'S.short ?' in src and 'S.short' in src
-
-
-def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
-    """Round 1 council: when both shorteners fail the room must type the long address, so the black window says that in one clear line."""
-    session = {'code': 'AB2CD'}
-    lines = L.join_lines(PUBLIC, session)
-    text = '\n'.join(lines)
-    assert lines[0].lstrip().startswith('NO SHORT LINK') and 'type the long address' in lines[0]
-    assert f'{PUBLIC}/?room=AB2CD' in text and 'instructor console' in text
-    ok = L.join_lines(PUBLIC, session | {'short': 'is.gd/thvab2cd'})
-    assert ok[0] == '  Join link:   is.gd/thvab2cd' and ok[1].lstrip().startswith('Long join link: ') and '?room=' in ok[1] and len(ok) == 2 and 'NO SHORT LINK' not in '\n'.join(ok)
 
 
 def test_only_enter_or_console_reopens_the_console():
@@ -370,7 +350,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 112 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 113 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 

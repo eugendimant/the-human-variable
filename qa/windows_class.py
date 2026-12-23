@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Three students join over that link in Edge, Firefox and WebKit (Safari's engine)
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, io, json, os, pathlib, queue, re, subprocess, sys, threading, time
+import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -54,11 +54,25 @@ class Window:
 
 def answer(q, c, k):
     f = c['format']; put = "(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}"
-    if f in ('choice', 'causal', 'poll'): q.click(f'[data-option] >> nth={k}') if q.locator('[data-option]').count() else q.keyboard.press(str(k + 1))
+    if f in ('choice', 'causal', 'poll'): q.click(f'[data-option] >> nth={k % len(c["options"])}') if q.locator('[data-option]').count() else q.keyboard.press(str(k % len(c['options']) + 1))
     elif f == 'estimate': q.eval_on_selector('#est', put, 35 + 20 * k)
     elif f == 'forecast': q.keyboard.press(str(k % 2 + 1)); q.eval_on_selector('#fc', put, 80)
     elif f == 'rank': q.click('[data-rank="0"][data-dir="1"]')
     if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
+
+
+def shorteners(link):
+    """What each shortener says to this computer, for the log."""
+    import urllib.request
+    for api in ('https://is.gd/create.php?format=simple&url=', 'https://v.gd/create.php?format=simple&url=', 'https://tinyurl.com/api-create.php?url=', 'https://da.gd/s?url='):
+        try:
+            with urllib.request.urlopen(api + urllib.parse.quote(link, safe=''), timeout=12) as r: say('     ', api.split('/')[2], r.status, r.read(160))
+        except Exception as e: say('     ', api.split('/')[2], str(e)[:120], getattr(e, 'read', lambda *a: b'')(160))
+
+
+def picture(q, name):
+    """A small picture of a screen, written into the log."""
+    say(f'PICTURE {name} ' + base64.b64encode(q.screenshot(type='jpeg', quality=45)).decode())
 
 
 def play(w, link, join):
@@ -73,7 +87,7 @@ def play(w, link, join):
             t = time.time(); q.goto(join, timeout=60000); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
-        seen = []
+        seen, shown = [], []
         for n in range(80):
             st = g.evaluate('({...show.steps[show.at]})'); seen.append(st['name'])
             if st['kind'] == 'open':
@@ -87,6 +101,7 @@ def play(w, link, join):
             elif st['kind'] in ('reveal', 'results', 'spot', 'all'):
                 g.wait_for_timeout(2600)
                 for name, q in room: q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
+                if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
             at = g.evaluate('show.at'); t = time.time()
             while g.evaluate('show.at') == at and time.time() - t < 14: g.keyboard.press('PageDown'); g.wait_for_timeout(250)
@@ -103,9 +118,8 @@ def play(w, link, join):
 def main():
     double_click()
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
-    m = w.wait(r'Join link:\s+(\S+)', 20); long = w.wait(r'Long join link:\s+(\S+)', 20); check(bool(m) and '/' in m.group(1), 'join link ' + (m.group(1) if m else ''))
-    short = m.group(1) if m else ''; join = short if short.startswith('http') else 'https://' + short
-    if not re.match(r'(https://)?(is\.gd|tinyurl\.com)/', short): check(False, 'a short link'); join = long.group(1)
+    m = w.wait(r'Join link:\s+(\S+)', 20); check(bool(m), 'join link ' + (m.group(1) if m else '')); join = 'https://' + m.group(1)
+    if 'trycloudflare' in join: shorteners(join)
     ps("Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue")
     try: play(w, link, join)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
