@@ -18,7 +18,8 @@ try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $zip = Join-Path $tmp 'game.zip'
         Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/eugendimant/the-human-variable/archive/$Version.zip" -OutFile $zip
-        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'x')
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'x'))
         $new = (Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Directory | Select-Object -First 1).FullName
         if (-not (Test-Path -LiteralPath (Join-Path $new 'start_cambridge.py'))) { throw 'The download is not complete.' }
         foreach ($old in @($live, (Join-Path $PSScriptRoot 'game'), (Join-Path (Join-Path $PSScriptRoot 'Older versions') 'game'))) {

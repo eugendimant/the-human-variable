@@ -29,8 +29,9 @@ def double_click():
     for n in (1, 2):
         t = time.time(); r = subprocess.run(['cmd', '/c', str(FOLDER / 'update_and_start.bat')], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300); say(r.stdout.strip(), r.stderr.strip()[-500:])
         check(r.returncode == 0 and (GAME / 'start_cambridge.py').exists() and (GAME / 'slides' / 'Session4_Test_live.html').exists(), f'double-click {n}: update')
+        if r.returncode: say('ALL FAILED: the update did not work'); sys.exit(1)
         link = None
-        while not link and time.time() - t < 240: time.sleep(3); link = chrome_link()
+        while not link and time.time() - t < 180: time.sleep(3); link = chrome_link()
         check(bool(link), f'double-click {n}: Chrome shows the slides after {time.time() - t:.0f} seconds'); close_all(); time.sleep(4)
 
 
