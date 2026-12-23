@@ -419,3 +419,13 @@ body.projector .play-grid>.card:has(.claim.pull)>.scene{font-size:min(clamp(28px
 .own-rv i{width:calc(var(--d) - 6px);height:calc(var(--d) - 6px);margin:3px;border-radius:50%;background:#e8b23a}
 .stg-play .own-rv i{animation:stg-pop .3s ease-out calc(var(--i)*45ms) backwards}
 @media (prefers-reduced-motion:reduce){.own-rv i{animation:none!important}}
+
+/* loop 45: the projected question takes the full width, and the count under it is the room itself: one dot per person, amber once they have answered */
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)),body.projector .join-slim+.play-grid>.card[data-told]:not(:has(.rv)){grid-template-columns:minmax(0,1fr)}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .count-row{grid-column:1;grid-row:auto;order:9;align-self:end;display:flex;justify-items:initial;align-items:center;gap:calc(var(--u)*.9);padding:calc(var(--u)*1.6) 0 0;border:0;text-align:left}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .count-row b{font-size:calc(var(--u)*5);margin-left:auto}body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .count-row>span:not(.who-dots){white-space:nowrap}
+.count-row .who-dots{display:none}body.projector .count-row .who-dots{display:grid;flex:1;max-width:calc(100% - var(--u)*19);grid-template-columns:repeat(var(--n),minmax(0,calc(var(--u)*2)));gap:calc(var(--u)*.5)}
+.who-dots i{aspect-ratio:1;border-radius:50%;background:#4a4d56}.who-dots i.on{background:#e8b23a}.who-dots i.new{animation:stg-pop .35s ease-out backwards}@media (prefers-reduced-motion:reduce){.who-dots i.new{animation:none}}
+.stg-fin .stg-panel:first-child .fin-top{flex:1;align-content:space-evenly}.stg-fin .stg-panel:first-child .fin-top li:not(:has(b)){font-size:calc(var(--u)*4.6)}
+.own-rv p{font-size:34px}
+body.projector .join-slim+.play-grid>.card:not(:has(.rv)){padding-left:calc(var(--u)*3 - 1px);padding-right:calc(var(--u)*3 - 1px)}body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{text-wrap:balance}

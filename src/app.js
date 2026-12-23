@@ -452,7 +452,8 @@ function play() {
   const say = EDITION && c.stage && c.stage.brief != null ? c.stage.brief : c.explain;   // the laptop adds what the projector does not show (loop 24)
   const own = EDITION && c.format === 'poll' && !rec.missed, was = own && c.compare && st.room && st.room.answers ? st.room.answers[c.compare] : null, opt = i => esc(c.options[i] ?? '');   // after a poll the person's own answer is the headline (loop 24)
   const said = rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.';
-  if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1><ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}>${esc(o)}</li>`).join('')}</ol>${records.some(r => r.room === st.room.code) ? '<p class="own-save"><button class="btn btn-solid" data-act="save-class">Save my answers and the findings</button></p>' : ''}</article></section>`;   // the closing question: all four to take home, the person's own pick marked
+  if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal lap-own" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1><ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}><span>${esc(o)}</span>${c.stage && c.stage.reminders ? `<small>${esc(c.stage.reminders[i])}</small>` : ''}</li>`).join('')}</ol>${records.some(r => r.room === st.room.code) ? '<p class="own-save"><button class="btn btn-solid" data-act="save-class">Save my answers and the findings</button></p>' : ''}</article></section>`;   // the closing question: all four to take home, the person's own pick marked
+  if (EDITION && st.room && st.room.phase === 'revealed' && (c.format !== 'poll' || (!rec.missed && c.compare && st.room.answers && st.room.answers[c.compare] != null))) return lapReveal(c, rec, top, said);
   const mine = EDITION && st.room && !own;   // a class laptop leads with the person's own result, the finding is the projector's headline (loop 32)
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? 'You kept your answer.' : 'You changed your answer.' : mine ? (rec.missed ? 'You did not answer this one.' : said) : esc(c.answerTitle)}</h1>
@@ -809,7 +810,7 @@ async function roomPoll() {
   } catch { R.misses++; if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
-function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw">${m.matched} of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
+function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw"><b>${m.matched}</b> of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
   const R = st.room, mine = [...new Map(records.filter(r => r.room === R.code).map(r => [r.id, r])).values()], m = R.mine;   // from the saved record, one per decision, so a reload keeps the list
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
@@ -906,11 +907,30 @@ function lockedEcho(c, r) {
   if (typeof r === 'number' && o(r) != null) return (EDITION ? '' : 'You chose: ') + o(r);
   return '';
 }
+// An answer in display type: a number or a word very large, an option in a size that fits its length, a ranking as a numbered list (loop 45)
+function lapSaid(c, r, tail = true) {
+  if (c.format === 'rank' && Array.isArray(r)) return `<ol class="lap-v lap-list">${r.map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ol>`;
+  if (c.format === 'forecast') return `<p class="lap-v lap-xl">${r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False'}${tail && r !== 50 ? `<small>${Math.max(r, 100 - r)}% sure</small>` : ''}</p>`;
+  const t = lockedEcho(c, r); return `<p class="lap-v ${t.length < 7 ? 'lap-xl' : 'lap-m'}">${esc(t)}</p>`;
+}
+// A class laptop's result: the person's answer and the study's side by side over the whole screen, the finding in one sentence below (loop 45)
+function lapReveal(c, rec, top, said) {
+  const said0 = c.format === 'poll' ? st.room.answers && st.room.answers[c.compare] : null, truth = c.format === 'estimate' ? c.estimate.target : c.format === 'forecast' ? (c.forecast.truth ? 100 : 0) : c.format === 'rank' ? c.rankAnswer : c.format === 'multi' ? c.multiAnswers : c.answer;
+  const box = (cls, h, r) => `<div class="lap-box ${cls}"><h2>${h}</h2>${lapSaid(c, r, false)}</div>`, how = rec.missed ? (st.room.lockClosed === c.id ? CLOSED_LOCK : '') : c.format === 'rank' ? rankPairNote(c, rec) : !['poll', 'multi', 'choice'].includes(c.format) && rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? scoreHow(c) : '', note = [how, c.stage && c.stage.brief != null ? c.stage.brief : ''].filter(Boolean).join(' ');
+  const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : rec.missed ? 'You did not answer this one.' : said;
+  return `<section class="focus">${top}<article class="focus-card reveal lap-rv" aria-labelledby="r-h">
+    <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${head}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
+    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('lap-ev', 'After the message', rec.response) : (rec.missed ? '' : box('', `Your answer${c.format === 'forecast' && rec.response !== 50 ? `, ${Math.max(rec.response, 100 - rec.response)}% sure` : ''}`, rec.response)) + box('lap-ev', 'The study', truth)}</div>
+    <div class="lap-end">${poll ? '' : `<p class="lap-find">${esc(c.answerTitle)}${/[.?!]$/.test(c.answerTitle) ? '' : '.'}</p>`}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
+}
 function roomLocked(c) {
   const R = st.room;
   const shut = R.phase === 'closed' && !R.sent && !R.failed && !st.pending;
   const holds = c.format === 'poll' && BANK.challenges.some(x => x.compare === c.id);   // a later poll compares with this one: its split is never revealed, so the screen promises none (council loop 4)
   const after = EDITION && !holds ? (c.format === 'poll' ? 'The room’s answers come next.' : 'The result comes next.') : holds ? 'The room’s answers come after the next poll.' : c.format === 'poll' ? 'The room’s answers appear when your instructor reveals them.' : 'The evidence appears for everyone when your instructor reveals it.';
+  if (EDITION && R.sent && !shut && !R.failed && st.pending && lockedEcho(c, st.pending.response)) return `<section class="play wrap"><div class="panel card room-wait lap-in" aria-live="polite">
+    <p class="scene">${c.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p>${lapSaid(c, st.pending.response)}
+    <h1 class="q" tabindex="-1">${esc(R.sentMsg || 'Your answer is in.')} <span>${after}</span></h1></div></section>`;   // one glance says what this person committed to while the room answers (loop 45)
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
     <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Room ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>${R.sent && st.pending && lockedEcho(c, st.pending.response) ? `<p class="locked-echo"><strong>${esc(lockedEcho(c, st.pending.response))}</strong></p>` : ''}
     <p class="scene">${shut ? `Your instructor stopped answers for this decision, so it is not counted. ${after}` : R.failed && R.phase !== 'open' ? 'Answers closed for this decision before your answer reached the room.' : R.failed ? esc(R.sentMsg) : after}</p><p class="kicker" id="room-live">${roomLine()}</p><div class="room-acts">${R.failed && R.phase === 'open' ? '<button class="btn btn-solid" data-act="resend">Send my answer again</button>' : ''}<button class="btn btn-quiet" data-act="leave-room">Leave the room</button></div></div></section>`;   // a failed send gets a short headline and its reason below (review 35, M1)   // no badge above the headline (review 27, rule 2)
@@ -1002,8 +1022,14 @@ function fitQuestion() {   // on a large screen the question and its instrument 
   if (z <= 1) { root.style.removeProperty('--fitw'); card.style.zoom = ''; card.style.minHeight = ''; return }
 }
 function fitClass(root) {   // a live class: question, answer sent and result share one width, one left edge, one top and one type size, scaled to the laptop (loop 32)
-  const box = qs('.focus-card,.room-wait'); if (!box) return;
-  box.style.zoom = ''; root.style.removeProperty('--class-top'); if (innerWidth < 1000 || innerHeight < 560) return;
+  const box = qs('.focus-card,.room-wait'); if (!box) { document.body.classList.remove('lap'); return }
+  box.style.zoom = ''; root.style.removeProperty('--class-top'); const lap = innerWidth >= 1000 && innerHeight >= 500; document.body.classList.toggle('lap', lap); if (!lap && (innerWidth < 1000 || innerHeight < 560)) return;
+  if (lap) {   // question, waiting and result fill the whole laptop: one unit for every size, tried from large to small until nothing is cut off (loop 45)
+    const bar0 = qs('.actionbar'), h = innerHeight - (bar0 ? bar0.offsetHeight : 0); root.style.setProperty('--lap-h', h + 'px'); root.style.setProperty('--fitw', innerWidth + 'px');
+    const u = Math.min(innerWidth / 100, innerHeight / 50); let k = 1.2; const over = () => box.scrollHeight > box.clientHeight + 1 || [...box.querySelectorAll('.q-col,.a-col,.lap-box,.lap-v,.lap-top,.lap-end,.own-four,h1')].some(e => e.scrollWidth > e.clientWidth + 1 || (!e.matches('h1,.lap-v') && e.scrollHeight > e.clientHeight + (e.matches('.q-col') ? u * .5 : 2)) || (e.matches('.q-col') && e.offsetHeight > h - u * k * 5));
+    for (; k > .5; k -= .05) { root.style.setProperty('--u', u * k + 'px'); if (!over()) return }
+    return;
+  }
   const bar = qs('.actionbar'), room = innerHeight - (bar ? bar.offsetHeight : 0) - 60, top = Math.max(0, innerHeight * .13 - 32);
   for (let z = Math.min(1.9, innerWidth / 990, innerHeight / 560); z >= 1; z -= .05) {
     root.style.setProperty('--fitw', Math.min(1240 * z, innerWidth) + 'px'); box.style.zoom = z; root.style.setProperty('--class-top', '0px');
