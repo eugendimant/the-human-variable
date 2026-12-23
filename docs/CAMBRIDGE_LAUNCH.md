@@ -5,7 +5,7 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 109 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
+5. Check that the black window says READY with the build you expect (`Build 110 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 
 **On the day**
@@ -27,6 +27,8 @@
 | B | Black screen on and off |
 | T | Time spent on each page |
 | F | Full screen on and off |
+
+A small amber dot in the bottom right corner means that the session is more than two minutes behind the timetable (`clock` in the preset).
 
 **How the room joins**
 The short link carries the room code. If a page asks for a code, type the five letters on the screen and press Join a class. The QR code is for phones. Someone who joins after the first question opens shows as Participant N unless they set a name there.

@@ -1393,7 +1393,7 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         assert ph.locator('.follow details').count() >= 1   # the follow-up questions stay
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
-        assert ph.inner_text('#view').count('Sending back enough to comply cost them little.') == 1
+        assert ph.inner_text('#view').count('Sending enough cost them little.') == 1
         # a reopened tab is the same participant as soon as the first tab has closed; a second tab beside a live one is a new participant
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         n1 = num(ph); ph.wait_for_timeout(2500)

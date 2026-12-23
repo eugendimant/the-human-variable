@@ -181,7 +181,7 @@ function revealStage(c, a, controls) {
   else if (cmp && cmp.both) { const h = cmpWords(cmp); head = h.big; sub = h.dir; if (cancels(cmp) && !(cmp.towards > 0 && cmp.towards < cmp.moved)) sub += ' ' + CANCEL_NOTE;
     body = flow(order(c), cmp) || stagePanel('Before the message', '', stageRows(rows(cmp.bothBefore), cmp.both, true)) + stagePanel('After the message', '', stageRows(rows(cmp.bothAfter), cmp.both, true), true) }
   else if (c.own) { lateHead = false; const d = Math.min(46, 460 / Math.max(6, Math.ceil(Math.max(...a.counts) / (a.n > 12 ? 2 : 1)))); let k = 0;   // the screen that stays up while the room talks: one person, one dot, beside the question they picked
-    body = `<div class="own-rv${a.n > 12 ? ' two' : ''}" style="--d:${d.toFixed(1)}px">${c.options.map((t, i) => `<p>${esc(t)}</p><b class="num">${a.counts[i]}</b><span aria-hidden="true">${Array.from({ length: a.counts[i] }, () => `<i style="--i:${k++}"></i>`).join('')}</span>`).join('')}</div>` }
+    body = `<div class="own-rv${a.n > 12 ? ' two' : ''}" style="--d:${d.toFixed(1)}px">${c.options.map((t, i) => `<p>${esc(t)}${st.reminders ? `<small>${esc(st.reminders[i])}</small>` : ''}</p><b class="num">${a.counts[i]}</b><span aria-hidden="true">${Array.from({ length: a.counts[i] }, () => `<i style="--i:${k++}"></i>`).join('')}</span>`).join('')}</div>` }
   else if (f === 'poll') { if (cmp) head = 'Nobody has answered both polls yet'; lateHead = false; body = stagePanel('This room', '', stageRows(rows(a.counts), Math.max(1, a.n), true)) }
   else {
     let room = '';
@@ -425,7 +425,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S)
 async function control(action, challenge) { try { const d = await api(`/api/rooms/${S.code}/control`, { action, challenge }); noteReveal(state, d); state = d; etag = ''; rerender(); const h = qs('.stage-h'); if (action === 'open' && h) h.focus() } catch (e) { toast(e.message) } }
 
 // The one-window show (/show) holds this page in a frame and presses its buttons through these few functions.
-const PLAIN = { spot: () => spotOn, fit: () => fitProjector(), state: () => state, order: () => (PRESETS[state.preset] || {}).show || [], swap: () => { const a = state.preset, z = a.endsWith('-b') ? a.slice(0, -2) : a + '-b'; return PRESETS[z] ? control('preset', z) : null }, title: id => BY[id] ? BY[id].title : id, compares: id => BY[id] && BY[id].compare,
+const PLAIN = { spot: () => spotOn, fit: () => fitProjector(), state: () => state, order: () => (PRESETS[state.preset] || {}).show || [], clock: () => (PRESETS[state.preset] || {}).clock || [], swap: () => { const a = state.preset, z = a.endsWith('-b') ? a.slice(0, -2) : a + '-b'; return PRESETS[z] ? control('preset', z) : null }, title: id => BY[id] ? BY[id].title : id, compares: id => BY[id] && BY[id].compare,
   control: (action, id) => control(action, id),
   results: async n => { if (n === 1 && state.phase !== 'results') { spotOn = 1; spotAt = performance.now(); await control('results'); if (state.scoreboard && !spotlight(state.scoreboard)) { spotOn = 2; rerender() } } else { if (state.phase !== 'results') await control('results'); spotOn = 2; rerender() } } };
 if (parent !== window) try { if (parent.location.pathname === '/show') { window.thvShow = PLAIN; document.documentElement.classList.add('in-show') } } catch { }

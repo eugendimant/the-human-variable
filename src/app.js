@@ -452,7 +452,7 @@ function play() {
   const say = EDITION && c.stage && c.stage.brief != null ? c.stage.brief : c.explain;   // the laptop adds what the projector does not show (loop 24)
   const own = EDITION && c.format === 'poll' && !rec.missed, was = own && c.compare && st.room && st.room.answers ? st.room.answers[c.compare] : null, opt = i => esc(c.options[i] ?? '');   // after a poll the person's own answer is the headline (loop 24)
   const said = rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.';
-  if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1><ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}>${esc(o)}</li>`).join('')}</ol></article></section>`;   // the closing question: all four to take home, the person's own pick marked
+  if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1><ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}>${esc(o)}</li>`).join('')}</ol>${records.some(r => r.room === st.room.code) ? '<p class="own-save"><button class="btn btn-solid" data-act="save-class">Save my answers and the findings</button></p>' : ''}</article></section>`;   // the closing question: all four to take home, the person's own pick marked
   const mine = EDITION && st.room && !own;   // a class laptop leads with the person's own result, the finding is the projector's headline (loop 32)
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? 'You kept your answer.' : 'You changed your answer.' : mine ? (rec.missed ? 'You did not answer this one.' : said) : esc(c.answerTitle)}</h1>
@@ -716,6 +716,19 @@ function methodsModal() {
 async function download(name, text, mime) {   // inside a claude.ai page the viewer's own save dialog; elsewhere a plain browser download
   try { const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (d) { try { await d.save({ filename: name, data: text }) } catch (e) { if (e && e.code !== 'declined') notice('That file cannot be saved here.') } return } } catch { }
   const b = new Blob([text], { type: mime }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000) }
+// One page to keep from a class: the four closing questions, and each finding beside the person's own answer, with a link to the paper
+function classSaid(r) {   // a wrong call on a claim names the claim, since the finding above it is worded the other way round
+  const claim = ((BY_ID[r.id] || {}).forecast || {}).claim, t = x => String(x).replace(/[.\s]+$/, '');
+  return r.correct ? 'You had it right.' : !r.said ? '' : claim ? r.response === 50 ? 'You were unsure.' : `You said ${r.response > 50 ? 'true' : 'false'}: “${esc(claim)}”` : `You said: ${esc(t(r.said))}.`;
+}
+function classPage() {
+  const mine = [...new Map(records.filter(r => r.room === (st.room || {}).code).map(r => [r.id, r])).values()], own = BANK.challenges.find(c => c.own);
+  return `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What a fix tells people shapes what they do</title>
+<style>body{margin:0 auto;padding:48px 24px;max-width:760px;font:18px/1.5 Arial,sans-serif;color:#111}h1{font-size:32px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:36px 0 10px}ol,ul{margin:0;padding-left:1.3em}ul{list-style:none;padding:0}li{margin:0 0 6px}ul li{border-top:1px solid #ccc;padding:12px 0;margin:0;break-inside:avoid}small{display:block;font-size:15px;color:#555}a{color:inherit}</style>
+<h1>What a fix tells people shapes what they do</h1><p><a href="https://eugendimant.github.io/">Dr. Eugen Dimant</a>, <a href="mailto:edimant@sas.upenn.edu">edimant@sas.upenn.edu</a></p>
+<h2>${esc(own.implication)}</h2><ol>${own.options.map(o => `<li>${esc(o)}</li>`).join('')}</ol>
+<h2>The findings and your answers</h2><ul>${mine.map(r => `<li><strong>${esc(r.answerTitle || r.title)}</strong><br>${classSaid(r)}<small>${srcHtml(BY_ID[r.id] || { sources: [] })}</small></li>`).join('')}</ul></html>`;
+}
 function csvCell(x) { const s = String(x ?? '').replace(/^[=+@\-\t\r]/, m => "'" + m); return '"' + s.replace(/"/g, '""') + '"' }
 function exportCSV() { const head = ['decision_id', 'title', 'area', 'format', 'score_0_100', 'correct', 'confidence', 'response', 'utc_time', 'seed', 'field_note']; const rows = records.map(r => [r.id, BY_ID[r.id].title, BY_ID[r.id].track, r.format, pct(r.score), r.correct ? 1 : 0, r.confidence ?? '', JSON.stringify(r.response), r.at, r.seed, notes[r.id] || ''].map(csvCell).join(',')); download('human-variable-record.csv', [head.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8') }
 
@@ -802,8 +815,8 @@ function roomMine() {   // the participant's own record in this room: the averag
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong>${EDITION ? '' : ' out of 100'}.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
-    ${partial ? '' : `<ul class="hist room-mine">${EDITION ? '<li class="rm-h"><span></span><span>Score out of 100</span></li>' : ''}${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
+  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
+    ${partial ? '' : EDITION ? `<ul class="hist room-mine rm-found">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><strong>${esc(r.answerTitle || r.title)}</strong><span>${classSaid(r)}</span></li>`).join('')}</ul>` : `<ul class="hist room-mine">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }
 // What a person answered and what the study found, in words, for the "biggest miss" line. Taken while the evidence is loaded (at reveal) and stored on the record, because the served bank carries no answers before.
 function answerWords(c, r) {
@@ -1069,6 +1082,7 @@ document.addEventListener('click', e => {
   if (a === 'save-note') { const c = card(), v = qs('#note')?.value || ''; notes[c.id] = v.slice(0, 480); store.set(NOTE_KEY, notes); notice('Note saved on this device.'); return }
   if (a === 'csv') { exportCSV(); return }
   if (a === 'json') { download('human-variable-record.json', JSON.stringify({ kind: 'thv-record', version: 2, exported: new Date().toISOString(), records }, null, 2), 'application/json'); return }
+  if (a === 'save-class') { download('what-a-fix-tells-people.html', classPage(), 'text/html;charset=utf-8'); return }
   if (a === 'erase') { if (confirm('Erase every saved call and field note in this browser? This cannot be undone.')) { records = []; notes = {}; st.session = []; store.del(REC_KEY); store.del(NOTE_KEY); store.del('thv:v1:results'); render(); notice('Record erased.') } return }
   if (a === 'methods') { methodsModal(); return }
   if (a === 'join') { joinModal(); return }

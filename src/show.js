@@ -13,13 +13,15 @@ const say = t => { const n = $('#note'); n.textContent = t; n.hidden = !t; clear
 
 // "p4" becomes one step for each click of page 4, a decision becomes open and reveal, a poll that the next poll compares with is only stopped
 function plan(order) {
-  const out = [], starts = deck.starts, total = deck.P.length;
+  const out = [], starts = deck.starts, total = deck.P.length, clock = game.clock();
   order.forEach((x, k) => {
+    const n0 = out.length;
     const m = /^p(\d+)$/.exec(x);
     if (m) { const a = starts[m[1] - 1], b = starts[m[1]] || total + 1; for (let i = a; i < b; i++) out.push({ kind: 'deck', i: i - 1, page: +m[1], name: 'Page ' + m[1] }) }
     else if (x === 'join') out.push({ kind: 'join', name: 'Join screen' });
     else if (x === 'results') out.push({ kind: 'spot', name: 'Results' }, { kind: 'all', name: 'Results, top three' });
     else { const holds = game.compares(order[k + 1]) === x, t = game.title(x); out.push({ kind: 'open', id: x, name: t }, { kind: holds ? 'close' : 'reveal', id: x, name: t + (holds ? ', stopped' : ', result') }) }
+    if (clock[k] != null) for (let i = n0; i < out.length; i++) out[i].due = clock[k];
   });
   return out;
 }
@@ -35,6 +37,15 @@ function standing(s) {
   return g.phase === 'results' && game.spot() === 2 ? 'here' : 'ahead';
 }
 function show(which) { side = which; deckF.classList.toggle('on', which === 'deck'); gameF.classList.toggle('on', which === 'game'); if (which === 'game') game.fit() }
+// The timetable: on the day by the clock on the wall (14:45), in a rehearsal from the moment page 1 is left. A dot in the corner says "more than two minutes behind"
+const DAY = new Date(2027, 1, 12, 14, 45).getTime();
+let behind = 0;
+function minutes() { const t = Date.now(), d = (t - DAY) / 60000; if (d > -15 && d < 120) return d; return log.length > 1 ? (t - log[1].t) / 60000 + 1 : 0 }
+function pace(arrived) {
+  const s = steps[at], next = s && steps.slice(at + 1).find(x => x.due > s.due); if (!s || s.due == null) return;
+  if (arrived) behind = minutes() - s.due;
+  $('#late').hidden = Math.max(behind, next ? minutes() - next.due : 0) <= 2;
+}
 function mark(name) { const t = Date.now(), last = log[log.length - 1]; if (!last || last.name !== name) log.push({ name, t }); keep() }
 
 async function enter(j, dir) {
@@ -52,7 +63,7 @@ async function enter(j, dir) {
     }
     show('game'); hold = s.kind === 'open' ? 3000 : s.kind === 'join' ? 1500 : 2200;
   }
-  at = j; away = null; since = performance.now(); mark(s.name);
+  at = j; away = null; since = performance.now(); mark(s.name); pace(true);
 }
 async function forward() {
   if (away !== null) { const j = away; await enter(j, -1); return }   // after a backup page the show returns to where it was
@@ -120,6 +131,6 @@ async function ready(f, what) { for (let i = 0; i < 200; i++) { try { const x = 
   if (j < 0) { j = 0; steps.forEach((s, k) => { if (!isDeck(s) && s.kind !== 'join' && standing(s) === 'here') j = k }) }   // a new window on a running class opens where the class is
   if (!isDeck(steps[j]) && standing(steps[j]) !== 'here') { const h = steps.findIndex(s => !isDeck(s) && s.kind !== 'join' && standing(s) === 'here'); if (h >= 0) j = h }
   await enter(j, -1); window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press };
-  focus();
+  setInterval(pace, 5000); focus();
 })();
 })();

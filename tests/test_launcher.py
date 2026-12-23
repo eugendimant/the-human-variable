@@ -220,7 +220,7 @@ def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatc
 def test_ready_block_prints_the_build_so_the_copy_on_the_laptop_can_be_told_apart():
     """Loop 9: the black window names its build (the number in VERSION and the short commit hash, from git or from the BUILD file in a zip), and VERSION moves with every merge."""
     b = L.build_id(); assert re.fullmatch(r'\d+ [0-9a-f]{4,40}|\d+', b), b
-    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('109 abc', s)[0].startswith('READY. Build 109 abc.') for s in (True, False))
+    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('110 abc', s)[0].startswith('READY. Build 110 abc.') for s in (True, False))
     assert re.fullmatch(r'\d+', (ROOT / 'VERSION').read_text().strip()) and int((ROOT / 'VERSION').read_text()) >= 95
 
 
@@ -309,7 +309,7 @@ def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatc
 def test_ready_block_prints_the_build_so_the_copy_on_the_laptop_can_be_told_apart():
     """Loop 9: the black window names its build (the number in VERSION and the short commit hash, from git or from the BUILD file in a zip), and VERSION moves with every merge."""
     b = L.build_id(); assert re.fullmatch(r'\d+ [0-9a-f]{4,40}|\d+', b), b
-    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('109 abc', s)[0].startswith('READY. Build 109 abc.') for s in (True, False))
+    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('110 abc', s)[0].startswith('READY. Build 110 abc.') for s in (True, False))
     assert re.fullmatch(r'\d+', (ROOT / 'VERSION').read_text().strip()) and int((ROOT / 'VERSION').read_text()) >= 95
 
 
@@ -369,7 +369,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 109 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 110 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
