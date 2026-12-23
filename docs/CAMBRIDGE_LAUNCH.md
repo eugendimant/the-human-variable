@@ -5,8 +5,9 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 111 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
+5. Check that the black window says READY with the build you expect (`Build 112 ` and the short commit hash) and prints a short join link. Open that link once on a phone.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
+7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Start the launcher again before the real class.
 
 **On the day**
 1. Connect the projector and press **Windows key + P**. Duplicate and Extend both work.
@@ -26,7 +27,8 @@
 | R | Play the picture again |
 | B | Black screen on and off |
 | T | Minutes planned and spent for each part, amber where you ran over. C copies the table |
-| M | Opens the private screen for the laptop: what is up, what comes next, the clock, how many have answered. Before F |
+| M | Opens the private screen for the laptop: what is up, what comes next, the clock, how many have answered, who was right. Before F |
+| H | Hides or shows what people wrote at the closing question |
 | K | Takes page 10, 12 or 15 out of the running order. Works only when you are more than two minutes late |
 | F | Full screen on and off |
 
@@ -39,7 +41,7 @@ The short link carries the room code. If a page asks for a code, type the five l
 - **Show closed:** click the black window and press **Enter** once. It opens again at the same place.
 - **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
 - **NO SHORT LINK:** close the black window and double-click once more. If it fails again, paste the line `Long join link:` into the programme chat.
-- **THE PUBLIC LINK IS DOWN:** the answers are safe on the laptop. Press Enter to open the console and download them (CSV). Double-click again for a new link, and the room joins again.
+- **THE PUBLIC LINK STOPPED, or the game stopped:** both start again by themselves within about half a minute. A second link stands by, laptops that have joined change over to it, and every answer is kept.
 - **Black window closed:** double-click again. There is a new link and the room joins again.
 
 Answers sit in a temporary folder that is removed when you type `quit`. If you close the black window with its X, the next launch removes it.

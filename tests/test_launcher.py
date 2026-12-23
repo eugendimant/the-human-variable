@@ -109,7 +109,8 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
         with pytest.raises(urllib.error.HTTPError) as e: urllib.request.urlopen(req)
         assert e.value.code == 403   # the launch passcode guards new sessions
     finally:
-        for p in procs: p.terminate()
+        L.STOP.set()
+        for p in list(procs): p.terminate()
 
 
 class _Resp:
@@ -369,7 +370,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 111 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 112 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
@@ -417,48 +418,71 @@ def test_build_id_of_this_checkout_has_a_hash_even_with_git_off_the_path(monkeyp
     assert re.fullmatch(r'\d+ [0-9a-f]{7}', L.build_id()), L.build_id()
 
 
-def test_quit_is_a_key_and_new_sessions_wait_for_the_link():
-    assert L.key_action('quit\n') == 'quit' and L.key_action(' QUIT ') == 'quit' and L.key_action('q') is None
-    lines = '\n'.join(L.tunnel_down_lines('http://127.0.0.1:8502'))
-    assert 'PUBLIC LINK IS DOWN' in lines and 'no answer has been lost' in lines and 'http://127.0.0.1:8502/classroom' in lines and 'quit' in lines
+def test_quit_and_rehearse_are_keys():
+    assert L.key_action('quit\n') == 'quit' and L.key_action(' QUIT ') == 'quit' and L.key_action('q') is None and L.key_action('Rehearse\n') == 'rehearse'
+    assert 'No answer has been lost' in '\n'.join(L.tunnel_down_lines())
 
 
-def test_when_only_the_tunnel_stops_the_server_and_the_answers_stay(tmp_path, monkeypatch, capsys):
-    """Loop 13 (C5): cloudflared exits, the server keeps running, the data folder is still there and the window says the link is down."""
+def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_path, monkeypatch, capsys):
+    """The class repairs itself: a second tunnel stands by, a stopped one is replaced, a stopped server starts again with the same answers, and only `quit` ends the class and removes the folder."""
     stub = tmp_path / 'cloudflared_stub.py'
-    stub.write_text('import sys, time\n' + ''.join(f'print({line!r}, flush=True)\n' for line in BANNER) + 'time.sleep(6)\n')   # alive long enough to be READY, then gone
+    stub.write_text("import sys, time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'INF |  https://tunnel-number-{n}.trycloudflare.com  |', flush=True)\ntime.sleep(600)\n")
     monkeypatch.setattr(L.tempfile, 'gettempdir', lambda: str(tmp_path))
-    port, procs, opened = {}, [], []
+    port, servers, tunnels, opened = {}, [], [], []
     real_free, real_ok, real_popen = L.free_port, L.get_ok, subprocess.Popen
     def popen(cmd, *a, **k):
-        if cmd[0] == 'STUB': cmd = [sys.executable, str(stub)] + cmd[1:]
-        p = real_popen(cmd, *a, **k)
-        if cmd[0] != 'git': procs.append(p)   # build_id() runs git through the same Popen
+        t = cmd[0] == 'STUB'; p = real_popen([sys.executable, str(stub)] + cmd[1:] if t else cmd, *a, **k)
+        if t: tunnels.append(p)
+        elif 'server.app' in cmd: servers.append(p)
         return p
     monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8650)))
-    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); monkeypatch.setattr(L, 'shorten', lambda *a, **k: '')
+    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); monkeypatch.setattr(L, 'shorten', lambda url, code, again=False: 'is.gd/second' if again else 'is.gd/first')
     monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'find_chrome', lambda: None)
-    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
+    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port["p"]}', url), t))
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
     threading.Thread(target=L.main, daemon=True).start()
+    def until(f, what):
+        for _ in range(120):
+            if f(): return
+            time.sleep(.25)
+        pytest.fail(what)
+    def state():
+        import base64
+        d = json.loads(base64.urlsafe_b64decode(opened[0].split('#launch=')[1] + '==')); q = urllib.request.Request(f'http://127.0.0.1:{port["p"]}/api/rooms/{d["code"]}', headers={'X-Instructor-Key': d['secret']})
+        try:
+            with urllib.request.urlopen(q, timeout=5) as r: return json.load(r)
+        except OSError: return {}
     try:
-        seen = ''
-        for _ in range(80):
-            seen += capsys.readouterr().out
-            if len(procs) == 2 and procs[1].poll() is not None and 'PUBLIC LINK IS DOWN' in seen: break
-            time.sleep(0.5)
-        else:
-            pytest.fail('the launcher never reported the dead tunnel: ' + seen[-600:])
-        time.sleep(3)
-        assert procs[0].poll() is None, 'the game server was stopped with the tunnel'
-        with urllib.request.urlopen(f'http://127.0.0.1:{port["p"]}/api/health', timeout=5) as r: assert r.status == 200
-        data_dirs = list(tmp_path.glob('thv_data_*')); assert len(data_dirs) == 1 and data_dirs[0].is_dir(), data_dirs
+        until(lambda: opened and len(state().get('links', [])) == 2, 'no second link')
+        assert state()['short'] == 'is.gd/first' and state()['public'].startswith('https://tunnel-number-1.')
+        tunnels[0].terminate()
+        until(lambda: state().get('short') == 'is.gd/second' and len(state().get('links', [])) == 2, 'the dead tunnel was not replaced')
+        assert state()['public'].startswith('https://tunnel-number-2.') and not any('number-1.' in u for u in state()['links'])
+        servers[0].terminate()
+        until(lambda: len(servers) == 2 and len(state().get('links', [])) == 2, 'the server was not started again')
+        out = capsys.readouterr().out; assert 'second link' in out and 'restarted by itself' in out
+        assert len(list(tmp_path.glob('thv_data_*'))) == 1
     finally:
-        for p in procs: p.terminate()
-    for _ in range(40):
-        if not list(tmp_path.glob('thv_data_*')): break   # the end of the server is the end of the class: now the folder goes
-        time.sleep(0.5)
-    assert not list(tmp_path.glob('thv_data_*'))
+        L.STOP.set()
+    until(lambda: not list(tmp_path.glob('thv_data_*')) and all(p.poll() is not None for p in servers + tunnels), 'something was left running')
+
+
+def test_thirty_simulated_students_fill_a_rehearsal(tmp_path):
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'p.sqlite3'); app.LIMIT = app.Limiter(); srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    s = app.STORE.create('x', 'cambridge-emba-2027'); stop = threading.Event(); t = threading.Thread(target=L.rehearse, args=(srv.server_address[1], s['code'], stop, .03), daemon=True); t.start()
+    try:
+        for cid in ['pause'] + cl.PRESETS['cambridge-emba-2027']['ids']:
+            if cid != 'pause': app.STORE.control(s['code'], s['secret'], 'open', cid)
+            for _ in range(100):
+                d = app.STORE.state(s['code'], True)
+                if (d['participants'] if cid == 'pause' else d['responses']) == 30: break
+                time.sleep(.1)
+            else: pytest.fail(cid)
+            if cid != 'pause': app.STORE.control(s['code'], s['secret'], 'close' if cid == 'mm-class-dilemma-poll' else 'reveal')
+        assert sum(bool(v['note']) for v in app.STORE.state(s['code'], True)['voices']) > 10 and 'voices' not in app.STORE.state(s['code'])
+    finally: stop.set(); t.join(5); srv.shutdown()
+    assert not t.is_alive()
 
 
 def test_the_load_check_fills_a_room_of_its_own_and_says_what_happened(tmp_path):

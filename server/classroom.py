@@ -18,9 +18,11 @@ CHALLENGES = {c['id']: c for c in BANK['challenges'] if all(s in LIVE_SOURCES fo
 PRESETS = {p['id']: p | {'ids': [i for i in p['ids'] if i in CHALLENGES]} for p in BANK.get('presets', [])}
 NAME_MAX = 24   # a full name fits on the projected results (loop 13: 16 cut "Alexandria Konst")
 
-def clean_name(raw) -> str:
+NOTE_MAX = 40   # the few words in which a participant names a fix of their own
+
+def clean_name(raw, limit: int = NAME_MAX) -> str:
     """A display name for the room's results: untrusted text, so no control, format (bidi) or private-use characters,
-    at most one combining mark per letter, single spaces, and at most NAME_MAX characters of whole words followed by an ellipsis. Escaped again wherever it is shown."""
+    at most one combining mark per letter, single spaces, and at most `limit` characters of whole words followed by an ellipsis. Escaped again wherever it is shown."""
     if not isinstance(raw, str): return ''
     out, prev_mark = [], False
     for ch in unicodedata.normalize('NFC', raw[:200]):
@@ -33,10 +35,10 @@ def clean_name(raw) -> str:
         else: prev_mark = False
         out.append(ch)
     s = re.sub(r'\s+', ' ', ''.join(out)).strip()
-    if len(s) <= NAME_MAX: return s
-    # never cut inside a word: whole words that fit, then an ellipsis (one long word is cut at NAME_MAX and marked the same way)
-    k = s.rfind(' ', 0, NAME_MAX + 1)
-    return (s[:k] if k >= 1 else s[:NAME_MAX]).rstrip(' -\u2010\u2011\'\u2019.,') + '\u2026'   # no dangling hyphen, apostrophe or space before the ellipsis (loop 15)
+    if len(s) <= limit: return s
+    # never cut inside a word: whole words that fit, then an ellipsis (one long word is cut at the limit and marked the same way)
+    k = s.rfind(' ', 0, limit + 1)
+    return (s[:k] if k >= 1 else s[:limit]).rstrip(' -\u2010\u2011\'\u2019.,') + '\u2026'   # no dangling hyphen, apostrophe or space before the ellipsis (loop 15)
 
 RETENTION_HOURS = float(os.environ.get('THV_RETENTION_HOURS', '48'))
 MAX_PARTICIPANTS = int(os.environ.get('THV_MAX_PARTICIPANTS', '120'))
@@ -148,6 +150,7 @@ class Store:
         CREATE TABLE IF NOT EXISTS sessions(code TEXT PRIMARY KEY, secret_hash TEXT NOT NULL, title TEXT, challenge TEXT, phase TEXT NOT NULL DEFAULT 'lobby', version INTEGER NOT NULL DEFAULT 1, created REAL NOT NULL, touched REAL NOT NULL, played TEXT NOT NULL DEFAULT '[]');
         CREATE TABLE IF NOT EXISTS participants(code TEXT, token_hash TEXT, num INTEGER, joined REAL, PRIMARY KEY(code, token_hash));
         CREATE TABLE IF NOT EXISTS responses(code TEXT, num INTEGER, challenge TEXT, answer TEXT, confidence INTEGER, score REAL, correct INTEGER, created REAL, PRIMARY KEY(code, num, challenge));
+        CREATE TABLE IF NOT EXISTS notes(code TEXT, num INTEGER, challenge TEXT, note TEXT, PRIMARY KEY(code, num, challenge));
         CREATE INDEX IF NOT EXISTS r_cc ON responses(code, challenge);
         ''')
         cols = {r[1] for r in db.execute('PRAGMA table_info(sessions)')}
@@ -235,7 +238,7 @@ class Store:
         self.require_admin(code, secret)
         with self.lock:
             db = self.db()
-            for t in ('responses', 'participants', 'sessions'): db.execute(f'DELETE FROM {t} WHERE code=?', (code,))
+            for t in ('responses', 'notes', 'participants', 'sessions'): db.execute(f'DELETE FROM {t} WHERE code=?', (code,))
             db.commit(); self.cache.pop(code, None)
 
     # ---- participants ----
@@ -269,7 +272,7 @@ class Store:
         if not r: raise Forbidden('Join the session first')
         return r[0]
 
-    def submit(self, code: str, token: str, answer, confidence=None, challenge=None) -> dict:
+    def submit(self, code: str, token: str, answer, confidence=None, challenge=None, note='') -> dict:
         r = self._row(code); num = self._participant(code, token)
         if r[4] != 'open': raise Conflict('Responses are closed for this decision')
         if challenge is not None and challenge != r[3]: raise Conflict('The class has moved on. That answer was for an earlier decision')   # never filed under another decision (audit 49, M1)
@@ -281,6 +284,8 @@ class Store:
         with self.lock:
             db = self.db()
             cur = db.execute('INSERT OR IGNORE INTO responses VALUES(?,?,?,?,?,?,?,?)', (code, num, c['id'], json.dumps(answer), confidence, s['score'], int(s['correct']), time.time()))
+            note = clean_name(note, NOTE_MAX) if c.get('own') else ''   # only the closing question takes words
+            if note and cur.rowcount == 1: db.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?,?)', (code, num, c['id'], note))
             db.execute('UPDATE sessions SET touched=? WHERE code=?', (time.time(), code))
             db.commit(); accepted = cur.rowcount == 1
             if accepted: self.cache.pop(code, None)
@@ -292,6 +297,10 @@ class Store:
         num = self._participant(code, token)
         r = self.db().execute('SELECT answer FROM responses WHERE code=? AND num=? AND challenge=?', (code, num, cid)).fetchone()
         return json.loads(r[0]) if r else None
+
+    def my_note(self, code: str, token: str, cid: str) -> str:
+        r = self.db().execute('SELECT note FROM notes WHERE code=? AND num=? AND challenge=?', (code, self._participant(code, token), cid)).fetchone()
+        return r[0] if r else ''
 
     # ---- reads ----
     def heartbeat(self, code: str):
@@ -314,13 +323,24 @@ class Store:
             hit = {'_t': time.time(), 'code': r[0], 'title': r[2], 'challenge': r[3], 'phase': r[4], 'version': r[5], 'participants': n_part, 'responses': n_resp, 'joining': bool(joining), '_revealed': json.loads(revealed), '_played': json.loads(r[7])}
             if preset in PRESETS: hit.update({'preset': preset, 'sequence': PRESETS[preset]['ids'], 'edition': PRESETS[preset].get('edition', '')})
             if r[4] == 'revealed' and r[3]: hit['aggregate'] = self.aggregate(code, r[3])
+            if r[3] and r[4] in ('open', 'closed', 'revealed'): hit['_voices'] = self.voices(code, r[3], r[4])
             if r[4] == 'results': hit['_scoreboard'] = self.scoreboard(code)
             self.cache[code] = hit
         out = {k: v for k, v in hit.items() if not k.startswith('_')}
         if not admin and out['phase'] != 'revealed': out.pop('aggregate', None)
         if admin: out['revealed'] = hit['_revealed']; out['played'] = hit['_played']   # the console's sequence counts what is done
+        if admin and '_voices' in hit: out['voices'] = hit['_voices']   # whom the presenter can call on: never sent to a participant
         if admin and '_scoreboard' in hit: out['scoreboard'] = hit['_scoreboard']   # names and totals go to the console (and its projector view) only
         return out
+
+    def voices(self, code: str, cid: str, phase: str) -> list:
+        """People the presenter can call on, for the presenter's own screens. The closing question: everyone's pick with the words they gave their fix, as the answers come in.
+        A scored decision, once revealed: those who gave a name and were right, best first."""
+        c = CHALLENGES[cid]; own = bool(c.get('own'))
+        if not own and (phase != 'revealed' or c['format'] == 'poll'): return []
+        rows = self.db().execute('SELECT r.num, p.name, r.answer, r.score, r.correct, n.note FROM responses r JOIN participants p ON p.code = r.code AND p.num = r.num LEFT JOIN notes n ON n.code = r.code AND n.num = r.num AND n.challenge = r.challenge WHERE r.code=? AND r.challenge=? ORDER BY r.score DESC, r.created', (code, cid)).fetchall()
+        if own: return [{'number': k, 'name': n or '', 'answer': json.loads(a), 'note': t or ''} for k, n, a, _, _, t in rows]
+        return [{'number': k, 'name': n} for k, n, _, _, ok, _ in rows if ok and n]
 
     def _tally(self, code: str):
         """The revealed, scored decisions of a session, their stored responses, the names and each participant's totals: one place, so the room's top three and a participant's own average come from the same raw numbers."""
@@ -453,11 +473,12 @@ class Store:
         self.require_admin(code, secret)
         rows = self.db().execute('SELECT num, challenge, answer, confidence, score, correct, created FROM responses WHERE code=? ORDER BY challenge, num', (code,)).fetchall()
         buf = io.StringIO(); w = csv.writer(buf)
-        w.writerow(['participant', 'decision_id', 'decision_title', 'format', 'answer', 'answer_text', 'confidence', 'score', 'correct', 'utc_time'])
+        w.writerow(['participant', 'decision_id', 'decision_title', 'format', 'answer', 'answer_text', 'confidence', 'score', 'correct', 'utc_time', 'note'])
+        notes = {(k, i): t for k, i, t in self.db().execute('SELECT num, challenge, note FROM notes WHERE code=?', (code,))}
         safe = lambda x: x if re.fullmatch(r'-?\d+(\.\d+)?\s?%?[A-Za-z$]*', x) else "'" + x if x[:1] in '=+-@\t\r' else x   # a plain negative number is not a formula
         for num, cid, a, conf, sc, ok, t in rows:
             c = CHALLENGES.get(cid, {})
-            w.writerow([f'P{num:03d}', cid, safe(str(c.get('title', ''))), c.get('format', ''), a, safe(answer_text(c, json.loads(a))), '' if conf is None else conf, half_up(100 * sc), ok, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))])
+            w.writerow([f'P{num:03d}', cid, safe(str(c.get('title', ''))), c.get('format', ''), a, safe(answer_text(c, json.loads(a))), '' if conf is None else conf, half_up(100 * sc), ok, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t)), safe(notes.get((num, cid), ''))])
         return buf.getvalue()
 
     def purge(self):
@@ -465,7 +486,7 @@ class Store:
         with self.lock:
             db = self.db(); old = [r[0] for r in db.execute('SELECT code FROM sessions WHERE touched < ?', (cutoff,))]
             for code in old:
-                for t in ('responses', 'participants', 'sessions'): db.execute(f'DELETE FROM {t} WHERE code=?', (code,))
+                for t in ('responses', 'notes', 'participants', 'sessions'): db.execute(f'DELETE FROM {t} WHERE code=?', (code,))
                 self.cache.pop(code, None)
             db.commit()
         return len(old)

@@ -823,7 +823,7 @@ def test_projector_question_text_is_20px_for_every_decision(browser, tmp_path):
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         bad = {}; toks = [app.STORE.join(code)['token'] for _ in range(4)]
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
-            c = cl.CHALLENGES[cid]; app.STORE.control(code, key, 'open', cid); inst.reload(); inst.wait_for_selector('.stage-h'); inst.wait_for_timeout(600)
+            c = cl.CHALLENGES[cid]; app.STORE.control(code, key, 'open', cid); inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); inst.wait_for_timeout(600)
             r = inst.evaluate(PROJ_JS)
             if r['bad'] or r['minText'] is None or r['minText'] < 19.9: bad['open ' + cid] = (r['minText'], r['bad'][:3])
             for k, t in enumerate(toks):   # a spread of answers, so every bar and label of the reveal is drawn
@@ -859,7 +859,7 @@ def test_projector_fits_every_live_state(browser, tmp_path):
                 inst.set_viewport_size({'width': w, 'height': h}); inst.wait_for_timeout(500)
                 r = inst.evaluate(PROJ_JS); key = f'{state}@{w}x{h}'
                 if r['bad']: bad[key] = r['bad'][:4]
-                if joining and ((r['code'] or 0) < (95 if state == 'waiting' else 0) or (r['qr'] or 0) < (280 if state == 'waiting' else 0) or inst.evaluate("document.querySelector('.join-banner').getBoundingClientRect().height") > (h if state == 'waiting' else h * .07) or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
+                if joining and ((r['code'] or 0) < (42 if state == 'waiting' else 0) or (r['qr'] or 0) < (280 if state == 'waiting' else 0) or inst.evaluate("document.querySelector('.join-banner').getBoundingClientRect().height") > (h if state == 'waiting' else h * .07) or f'/?room={code}' not in (r['url'] or '') or 'edition' in (r['url'] or '')): bad[key + ' join'] = (r['code'], r['qr'], r['url'])
                 if r['minText'] is not None and r['minText'] < 19.9: bad[key + ' text'] = r['minText']
                 if r['controls'] is not None and r['controls'] > 0: bad[key + ' controls'] = r['controls']   # council loop 1: the projected card shows no instructor buttons
         look('waiting', True)
@@ -1046,7 +1046,7 @@ def test_loop1_room_screens_say_one_thing(browser, tmp_path):
                 v = phs[0].text_content('.verdict')
                 assert 'Score 0 out of 100' in v and '−' not in v, v
         # before and after: the second poll opens as soon as answers stop on the first, without revealing it
-        app.STORE.control(code, key, 'open', 'mm-class-dilemma-poll'); inst.reload(); inst.wait_for_selector('.stage-h')
+        app.STORE.control(code, key, 'open', 'mm-class-dilemma-poll'); inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
         assert inst.locator('[data-open="mm-class-dilemma-ai-poll"]').count() == 0   # answers still open: no Next
         app.STORE.control(code, key, 'close'); inst.reload(); inst.wait_for_selector('[data-act=reveal]')
         nxt = inst.locator('.proj-controls [data-open="mm-class-dilemma-ai-poll"]'); assert nxt.count() == 1 and 'Poll 2 of 2' in inst.text_content('.seq-pos')
@@ -1100,7 +1100,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 elif f == 'multi': a = rnd.sample(range(len(c['options'])), len(c['multiAnswers']))
                 else: e = c['estimate']; a = e['min'] + e.get('step', 1) * rnd.randrange(int((e['max'] - e['min']) / e.get('step', 1)) + 1)
                 S.submit(code, t, a)
-            inst.reload(); inst.wait_for_selector('.stage-h'); meta = inst.text_content('.stage-meta')
+            inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); meta = inst.text_content('.stage-meta')
             assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta or 'Your own fix' in meta)
             assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
             S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(900)
@@ -1133,7 +1133,7 @@ def test_m1_clicker_never_reveals_the_first_poll(browser, tmp_path):
             app.STORE.control(code, skey, 'open', 'mm-class-dilemma-poll')
             ph.wait_for_selector('#lock-btn', timeout=10000); ph.keyboard.press('1'); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=10000)
             inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
-            inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h')
+            inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
             assert inst.evaluate("document.querySelector('.play-grid .proj-controls .btn-solid').dataset.act") == 'close'   # open: the primary button stops answers
             assert inst.locator('.play-grid .proj-controls .btn-quiet[data-act=reveal]').count() == 1
             inst.evaluate('document.activeElement && document.activeElement.blur()')
@@ -1173,7 +1173,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
             elif f == 'rank': ph.click('[data-rank="0"][data-dir="1"]')
             ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(500)
             if cid == 'civic-wallet-experts':
-                inst.reload(); inst.wait_for_selector('.stage-h')
+                inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
                 assert inst.text_content('.stage-h').strip() == '“' + c['forecast']['claim'] + '”' and 'Is this what the study found? Choose true or false, then how sure you are.' in inst.text_content('.fc-ask')
                 assert inst.evaluate("parseFloat(getComputedStyle(document.querySelector('.stage-h')).fontSize) >= 28")
             if cid == 'mm-class-dilemma-poll':
@@ -1220,8 +1220,8 @@ def test_loop5_room_screens(browser, tmp_path):
         assert ph.locator('.score-rule').count() == 0
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
-        inst.reload(); inst.wait_for_selector('.stage-h')
-        assert 'Open this address' in inst.inner_text('body') and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card').split('Open this address')[0], re.I), inst.inner_text('.panel.card')[:400]
+        inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
+        assert 'On your laptop, open' in inst.inner_text('body') and not re.search(r'dashboard|backfire|energy|electric|fine', inst.inner_text('.panel.card'), re.I), inst.inner_text('.panel.card')[:400]
         assert not banned.search(chrome(inst, PJ)), chrome(inst, PJ)
         assert 'most often reported to its owner' not in inst.inner_text('body')
         others = [S.join(code, f'P{i}')['token'] for i in range(8)]
@@ -1232,7 +1232,7 @@ def test_loop5_room_screens(browser, tmp_path):
             if cid == 'civic-wallet-rank': assert 'from most to least often reported to the owner.' in ph.text_content('.q')
             if f == 'poll': assert 'not scored' in ph.text_content('.actionbar .kicker')
             if f == 'poll':
-                inst.reload(); inst.wait_for_selector('.stage-h'); assert 'Not scored.' in inst.text_content('.stage-meta')
+                inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); assert 'Not scored.' in inst.text_content('.stage-meta')
             if f == 'multi': assert 'two' in ph.inner_text('#view').lower()   # loop 20: the laptop says how many to choose, the projector leaves it out
             if f == 'choice' or f == 'causal': ph.click(f'[data-choice="{c["answer"]}"]')
             elif f == 'poll': ph.keyboard.press('1')
@@ -1327,7 +1327,7 @@ def test_loop7_room_screens(browser, tmp_path):
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
-        inst.reload(); inst.wait_for_selector('.stage-h')
+        inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
         for i in range(4): S.join(code, f'P{i}')
         S.control(code, key, 'open', 'dimant-proximity-estimate'); ph.wait_for_selector('#lock-btn', timeout=10000)
         ph.eval_on_selector('#est', "e=>{e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
@@ -1366,7 +1366,7 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
         inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')")
         inst.reload(); inst.wait_for_selector('#joined-count')
-        assert inst.text_content('#joined-count').strip() == '11' and 'Open this address' in inst.inner_text('body') and 'Join the live class' not in inst.inner_text('body')
+        assert inst.text_content('#joined-count').strip() == '11' and 'On your laptop, open' in inst.inner_text('body') and 'Join the live class' not in inst.inner_text('body')
         assert inst.evaluate("(()=>{const e=document.querySelector('#joined-count'),c=getComputedStyle(e);return parseFloat(c.fontSize)>=80&&c.color==='rgb(232, 178, 58)'})()")   # the amber numeral of the question screens
         # M2: the reveal needs no shrink, so the QR keeps its size, and the count is not said twice
         for cid in ('mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll'):
@@ -1721,7 +1721,7 @@ def test_loop14_projected_dots_and_the_densest_reveals(browser, tmp_path):
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027'); code, key = s['code'], s['secret']
         toks = [S.join(code, f'P{i}')['token'] for i in range(26)]
         inst = page(browser, 1280, 720); inst.goto(base + '/classroom')
-        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h')
+        inst.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{code}')"); inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
         import random; rnd = random.Random(5)
         for cid in ('dimant-proximity-estimate', 'misperceived-norms-support', 'biz05', 'dimant-deviant-choice'):
             c = cl.CHALLENGES[cid]; S.control(code, key, 'open', cid)
@@ -1786,7 +1786,7 @@ def test_loop15_phone_results_leave_out_the_list_and_the_biggest_miss_when_rows_
 
 def _projected(browser, base, s, w=1280, h=720, **ctx):
     c = browser.new_context(viewport={'width': w, 'height': h}, **ctx); pg = c.new_page(); pg.errors = []; pg.on('pageerror', lambda e: pg.errors.append(str(e)))
-    pg.goto(base + '/classroom'); pg.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{s['code']}')"); pg.reload(); pg.wait_for_selector('.stage-h')
+    pg.goto(base + '/classroom'); pg.evaluate(f"sessionStorage.setItem('thv:session', JSON.stringify({json.dumps(s)})); sessionStorage.setItem('thv:projector', '{s['code']}')"); pg.reload(); pg.wait_for_selector('.stage-h, #joined-count')
     return pg
 
 
@@ -1895,7 +1895,7 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
 
 
 def test_loop16_waiting_screen_uses_the_whole_screen(browser, tmp_path):
-    """Loop 16: before the first decision the link, the code, the QR and the count are large enough to type from the back row, with a short link and with a long tunnel address."""
+    """Loop 16: before the first decision the link, the QR and the count are large enough for the back row, and the code stands by in a smaller size, with a short link and with a long tunnel address."""
     from server import app, classroom as cl
     app.STORE = S = cl.Store(tmp_path / 'l16w.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -1907,7 +1907,7 @@ def test_loop16_waiting_screen_uses_the_whole_screen(browser, tmp_path):
                 pg = _projected(browser, base, {**s, 'short': short}, w, h); pg.wait_for_timeout(500); r = pg.evaluate(PROJ_JS); k = h / 720
                 size = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.join-url')).fontSize) * (+document.body.style.zoom || 1)")
                 bottom = pg.evaluate("document.querySelector('.play-grid>.card').getBoundingClientRect().bottom")
-                assert not r['bad'] and r['url'] == short and size >= floor * k and r['code'] >= 95 * k and r['qr'] >= 280 * k and bottom >= .78 * h, (short, w, size, r, bottom)
+                assert not r['bad'] and r['url'] == short and size >= floor * k and r['code'] >= 42 * k and r['qr'] >= 280 * k and bottom >= .78 * h, (short, w, size, r, bottom)
                 pg.context.close()
     finally:
         srv.shutdown()

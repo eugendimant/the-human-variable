@@ -427,5 +427,16 @@ body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .count-row b{font-size
 .count-row .who-dots{display:none}body.projector .count-row .who-dots{display:grid;flex:1;max-width:calc(100% - var(--u)*19);grid-template-columns:repeat(var(--n),minmax(0,calc(var(--u)*2)));gap:calc(var(--u)*.5)}
 .who-dots i{aspect-ratio:1;border-radius:50%;background:#4a4d56}.who-dots i.on{background:#e8b23a}.who-dots i.new{animation:stg-pop .35s ease-out backwards}@media (prefers-reduced-motion:reduce){.who-dots i.new{animation:none}}
 .stg-fin .stg-panel:first-child .fin-top{flex:1;align-content:space-evenly}.stg-fin .stg-panel:first-child .fin-top li:not(:has(b)){font-size:calc(var(--u)*4.6)}
-.own-rv p{font-size:34px}
+.own-rv p{font-size:36px}.own-rv small{font-size:24px}.own-rv b{font-size:64px}
+.own-rv.named{grid-auto-rows:minmax(min-content,1fr)}.own-rv.named p{font-size:30px}.own-rv.named small{display:none}.own-rv.named b{font-size:48px}.own-rv.named span{gap:2px 22px;align-items:center;padding:8px 0}.own-rv em{display:inline-flex;align-items:center;gap:7px;font-style:normal;font-size:var(--f);line-height:1.3;white-space:nowrap}.own-rv em.bare{gap:0}
+.pic-two circle,.pic-two path:not(.pic-line){fill:#c4c7ce}.pic-two.ev circle,.pic-two.ev path:not(.pic-line){fill:#e8b23a}
 body.projector .join-slim+.play-grid>.card:not(:has(.rv)){padding-left:calc(var(--u)*3 - 1px);padding-right:calc(var(--u)*3 - 1px)}body.projector .join-slim+.play-grid>.card:not(:has(.rv)) .scene{text-wrap:balance}
+
+/* The joining screen: the address is the one thing to read, the code stands by, and a dot appears for everyone who joins */
+.joined-dots{display:none}body.projector .join-banner.join-wait{background:none;border:0;box-shadow:none;padding:calc(var(--u)*3) calc(var(--u)*2.4) calc(var(--u)*1.5);align-items:center}
+body.projector .join-wait .join-text{gap:calc(var(--u)*2.6)}body.projector .join-wait .join-line .kicker{font-size:calc(var(--u)*2.6);color:#fff}
+body.projector .join-wait .join-url,body.projector .join-wait .join-url.join-short{font-size:min(calc(var(--u)*8.6),calc(var(--u)*104/var(--n)));line-height:1.25;white-space:nowrap}body.projector .join-banner.join-wait .join-url.join-url *{color:#e8b23a}body.projector .join-wait .qr.qr{width:calc(var(--u)*29);height:calc(var(--u)*29)}
+body.projector .join-wait .join-line:has(.join-code){display:flex;align-items:baseline;gap:calc(var(--u)*1.2)}body.projector .join-wait .join-line:has(.join-code) .kicker{font-size:calc(var(--u)*2);color:#c4c7ce}body.projector .join-wait .join-code{font-size:calc(var(--u)*3.4);color:#fff}
+body.projector .join-wait+.play-grid>.card:has(.joined-n){background:none;border:0;box-shadow:none;padding:0 calc(var(--u)*2.4);display:block}
+body.projector .joined-n{display:grid!important;grid-template-columns:1fr auto auto;align-items:center;gap:calc(var(--u)*1.2);border:0!important;padding:0!important;border-top:1px solid #4a4d55!important;padding-top:calc(var(--u)*2)!important}
+body.projector .joined-n .joined-dots{display:flex;justify-content:flex-start;justify-self:start;margin:0;width:calc(var(--u)*59.6);min-height:calc(var(--u)*7.6);align-content:center;flex-wrap:wrap;gap:calc(var(--u)*.6)}.joined-dots i{width:calc(var(--u)*3.4);height:calc(var(--u)*3.4);border-radius:50%;background:#e8b23a}.joined-dots i:last-child{animation:pop .4s both}@keyframes pop{from{transform:scale(0)}}

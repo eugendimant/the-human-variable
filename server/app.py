@@ -67,7 +67,14 @@ def blocked(cid: str) -> bool:
     # siblings on the same paper stay held too: a sibling's text can state the open decision's answer
     return (locked and cid not in allowed) or cid in held or any(set(CHALLENGES[cid]['sources']) & set(CHALLENGES[h]['sources']) for h in held if h in CHALLENGES and cid in CHALLENGES)
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-       f"font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
+       f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
+
+# The public addresses of this class, kept by the launcher on the same laptop: a page that loses one address asks the next, and the projector shows the short link that works.
+LINKS: dict = {'all': [], 'short': '', 'public': '', 'v': 0}
+def set_links(d: dict) -> dict:
+    ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': d['short'] if re.fullmatch(r'(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', str(d.get('short', ''))) else '', 'v': LINKS['v'] + 1})
+    return {'v': LINKS['v']}
 
 class Limiter:
     """Token bucket per (client ip, bucket name)."""
@@ -110,7 +117,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status); self.send_header('Content-Type', 'application/json; charset=utf-8'); self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store'); self.headers_common()
         for k, v in (extra or {}).items(): self.send_header(k, v)
-        self.end_headers(); self.wfile.write(body)
+        self.cross(); self.end_headers(); self.wfile.write(body)
+
+    def cross(self):
+        """A page opened at one public address of this class may ask the class at the other one. No cookies are used, so nothing is shared beyond what the page sends itself."""
+        o = self.headers.get('Origin', '')
+        if o in LINKS['all'] and CODE_RE.match(urllib.parse.urlsplit(self.path).path): self.send_header('Access-Control-Allow-Origin', o); self.send_header('Vary', 'Origin')
+
+    def do_OPTIONS(self):
+        self.send_response(204); self.send_header('Content-Length', '0'); self.headers_common(); self.cross()
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST'); self.send_header('Access-Control-Allow-Headers', 'content-type, x-client-id, x-room-token'); self.send_header('Access-Control-Max-Age', '600'); self.end_headers()
 
     def body(self) -> dict:
         n = int(self.headers.get('Content-Length') or 0)
@@ -193,9 +209,11 @@ class Handler(BaseHTTPRequestHandler):
                 if sub is None:
                     admin = bool(self.key()) and STORE.is_admin(code, self.key())
                     s = STORE.state(code, admin=admin)
-                    if (qs.get('v') or [''])[0] == str(s['version']) + ':' + str(s['responses']) + ':' + str(s['participants']):
-                        return self.json(200, {'same': True})
-                    s['etag'] = f"{s['version']}:{s['responses']}:{s['participants']}"
+                    tag = f"{s['version']}:{s['responses']}:{s['participants']}" + (f":{LINKS['v']}" if LINKS['v'] else '')
+                    if (qs.get('v') or [''])[0] == tag: return self.json(200, {'same': True})
+                    s['etag'] = tag
+                    if LINKS['all']: s['links'] = LINKS['all']
+                    if admin and LINKS['public']: s['public'], s['short'] = LINKS['public'], LINKS['short']
                     if s.get('challenge'):
                         s['decision'] = public_challenge(CHALLENGES[s['challenge']])
                         if s['phase'] == 'revealed': s['evidence'] = CHALLENGES[s['challenge']]
@@ -203,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
                     tok = self.headers.get('X-Room-Token', '')
                     if not admin and tok and s.get('challenge') and s['phase'] in ('open', 'closed', 'revealed'):   # a reloaded laptop learns the answer the room already holds (council loop 6, M-5)
                         try: s['my_answer'] = {'answer': STORE.my_answer(code, tok, s['challenge'])}
+                        except ClassroomError: pass
+                        try:
+                            if CHALLENGES[s['challenge']].get('own'): s['my_answer']['note'] = STORE.my_note(code, tok, s['challenge'])
                         except ClassroomError: pass
                     if not admin and s['phase'] == 'results' and tok:   # a participant's own record at the results, computed on the server from the same raw totals as the projector's top three
                         try: s['mine'] = STORE.mine(code, tok)
@@ -230,6 +251,9 @@ class Handler(BaseHTTPRequestHandler):
                 cid = d.get('challenge')
                 if cid and blocked(cid): return self.json(200, {'answer': 'The tutor opens for this decision after your instructor reveals it.', 'citations': [], 'mode': 'locked'})
                 return self.json(200, TUTOR.ask(q, cid, str(d.get('client', ''))[:40] or self.ip(), ip=self.ip(), exclude=blocked if (STORE.class_lock()[0] or STORE.open_challenges()) else None))
+            if p == '/api/links':
+                if not self.on_this_laptop() or not PASSCODE or not hmac.compare_digest(str(d.get('passcode', '')).encode(), PASSCODE.encode()): return self.json(404, {'error': 'Not found'})
+                return self.json(200, set_links(d))
             if p == '/api/rooms':
                 if not LIMIT.allow(self.ip(), 'create'): return self.json(429, {'error': 'Too many sessions created from this network. Try again later.'})
                 if not PASSCODE and not LOOPBACK: return self.json(403, {'error': 'This server has no instructor passcode set. Set THV_INSTRUCTOR_PASSCODE before creating sessions.'})
@@ -245,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             elif not self.allowed('write'): return self.json(429, {'error': 'Too many requests. Wait a moment.'}, {'Retry-After': '2'})
             if m:
                 code, sub = m.group(1), m.group(2)
-                if sub == '/responses': return self.json(200, STORE.submit(code, d.get('token', ''), d.get('answer'), d.get('confidence'), d.get('challenge')))
+                if sub == '/responses': return self.json(200, STORE.submit(code, d.get('token', ''), d.get('answer'), d.get('confidence'), d.get('challenge'), d.get('note', '')))
                 if sub == '/name': return self.json(200, STORE.set_name(code, d.get('token', ''), d.get('name')))
                 if sub == '/control': return self.json(200, STORE.control(code, self.key(), str(d.get('action', '')), d.get('challenge')))
             self.json(404, {'error': 'Not found'})
