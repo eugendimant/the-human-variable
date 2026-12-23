@@ -6800,8 +6800,8 @@
    "track": "Culture & Society",
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
-   "scene": "Students could give to a charity, take from it or leave it alone. One group saw what peers had chosen in earlier rounds. Another group saw nothing.",
-   "question": "If donations were 100 in the group that saw nothing, what were they in the other group?",
+   "scene": "Students could give to a charity or take from it. Some saw what their peers had chosen. Others saw nothing.",
+   "question": "If donations were 100 without seeing peers, what were they after seeing them?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6915,7 +6915,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players held an investor’s money and chose how much to send back. Sending back enough to comply cost them little. Some faced a small fine, a message about others, or both.",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough cost them little. Some faced a small fine, a message about others, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Small fine plus “most others comply”",
@@ -7056,7 +7056,7 @@
    "track": "Culture & Society",
    "concept": "Being watched",
    "title": "Being watched",
-   "scene": "People online started with one dollar, and so did a charity. They could give to the charity or take from it. Some knew that another person would see what they did. That person could do nothing about it.",
+   "scene": "People online and a charity each had one dollar. People could give to the charity or take from it. Some were watched by someone who could do nothing about it.",
    "question": "How likely is it that the study found this?",
    "answerTitle": "Being watched left the charity with less",
    "explain": "Bolton, Dimant and Schmidt ran this online. The charity’s dollar shrank to $0.82 when nobody watched and to $0.72 when someone did. When people were first asked what others had done, it grew to $1.09, even though someone watched.",
@@ -7357,12 +7357,12 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Seeing two camps",
-   "scene": "US adults played in pairs. Each could put 0 to 4 into a shared pot. First they saw what others had put in: amounts close together, or two camps at the extremes.",
+   "scene": "US adults could put 0 to 4 into a shared pot. First they saw what others had put in: similar amounts, or two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
     "They spread out towards both ends",
     "They gathered in the middle, around 2",
-    "Like those who saw amounts close together",
+    "Like those who saw similar amounts",
     "They gave very little"
    ],
    "answer": 0,
@@ -7414,7 +7414,7 @@
      {
       "rows": [
        [
-        "Saw amounts close together",
+        "Saw similar amounts",
         1.26
        ],
        [
@@ -8842,7 +8842,7 @@
     "Swerve and hit two people crossing on red"
    ],
    "answerTitle": "No answer key here. This is how the room split",
-   "explain": "The Moral Machine collected 40 million decisions on dilemmas like this one, from over 2.3 million people in 233 countries and territories. The bars show this room only.",
+   "explain": "The Moral Machine collected 40 million decisions on dilemmas like this one, from over 2.3 million people in 233 countries and territories.",
    "implication": "Every rule a machine follows encodes somebody’s moral choice. Ask whose choice it is, and how far the people it affects agree with it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part.",
    "sources": [
@@ -8963,7 +8963,13 @@
    "theme": "norms",
    "stage": {
     "takeaway": "",
-    "brief": ""
+    "brief": "",
+    "reminders": [
+     "petrified wood, two camps",
+     "Riyadh, “most think it’s right”",
+     "a set minimum",
+     "late parents"
+    ]
    }
   }
  ],
@@ -10345,6 +10351,38 @@
     "p16",
     "own-fix-poll",
     "p17"
+   ],
+   "clock": [
+    0,
+    1,
+    4,
+    5,
+    8,
+    9,
+    11,
+    14,
+    18,
+    21,
+    24,
+    26,
+    29,
+    31,
+    33,
+    37,
+    39,
+    41,
+    42,
+    45,
+    48,
+    50,
+    52,
+    55,
+    58,
+    60,
+    65,
+    68,
+    70,
+    88
    ]
   },
   {
@@ -10397,6 +10435,38 @@
     "p16",
     "own-fix-poll",
     "p17"
+   ],
+   "clock": [
+    0,
+    1,
+    4,
+    5,
+    8,
+    9,
+    11,
+    14,
+    18,
+    21,
+    24,
+    26,
+    29,
+    31,
+    33,
+    37,
+    39,
+    41,
+    42,
+    45,
+    48,
+    50,
+    52,
+    55,
+    58,
+    60,
+    65,
+    68,
+    70,
+    88
    ]
   }
  ]

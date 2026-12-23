@@ -915,3 +915,5 @@ body.edition .gap-claim{font-family:inherit;font-weight:650;margin:0 0 18px;colo
 @media (min-width:900px){body.edition:not(.projector) .focus .q-claim{font-size:clamp(26px,3.2vw,40px);letter-spacing:-.025em;line-height:1.15;font-weight:760}}
 .rm-h{color:var(--ink-2)}body.edition .room-mine .hit .num{color:var(--ev-ink)}
 @media (min-width:1000px){body.edition .room-wait:has(.room-mine){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:56px;align-content:start}body.edition .room-wait:has(.room-mine)>*{grid-column:1}body.edition .room-wait>.room-mine{grid-column:2;grid-row:1/span 6;max-width:none;margin-top:0}}
+/* loop 44: the class record names each finding beside the person's own answer */
+body.edition .rm-found li{display:block;padding:8px 0;font-size:17px;line-height:1.3}body.edition .rm-found strong{font-weight:650}body.edition .rm-found li>*{max-width:none;width:auto;text-wrap:wrap}body.edition .rm-found li>span{display:block;color:var(--ink-2);font-size:16px}body.edition .rm-found .hit>span{color:var(--ev-ink)}.own-save{margin:32px 0 0}

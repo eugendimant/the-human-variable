@@ -414,7 +414,7 @@ body.projector .play-grid>.card:has(.claim.pull)>.scene{font-size:min(clamp(28px
 .pic-base{stroke:#a8abb3;stroke-width:4}.pic-num.huge{font-size:72px}.pic-wal{fill:none;stroke:#c4c7ce;stroke-width:5;stroke-linejoin:round}.pic-wal.ev{stroke:#e8b23a}.pic-coin{fill:#c4c7ce;stroke:#000;stroke-width:2}.pic-coin.ev{fill:#e8b23a}.pic-start{stroke:#a8abb3;stroke-width:2;stroke-dasharray:3 6}
 .stg-fin .fin-rows .stg-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr)}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.5)))}.fin-top li:not(:has(b)){font-size:calc(var(--u)*3.8)}
 .own-rv{flex:1;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-auto-rows:1fr;column-gap:28px;align-items:center;border-top:1px solid #50545f}
-.own-rv p{margin:0;font-size:32px;white-space:nowrap;max-width:none;font-weight:700;line-height:1.2}.own-rv b{font-size:52px;line-height:1;min-width:1.2ch;text-align:right}
+.own-rv p{margin:0;font-size:32px;white-space:nowrap;max-width:none;font-weight:700;line-height:1.2}.own-rv small{display:block;margin-top:6px;font-size:22px;font-weight:400;color:#C4C7CE}.own-rv b{font-size:52px;line-height:1;min-width:1.2ch;text-align:right}
 .own-rv span{display:flex;flex-wrap:wrap}.own-rv.two span{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-content:start}
 .own-rv i{width:calc(var(--d) - 6px);height:calc(var(--d) - 6px);margin:3px;border-radius:50%;background:#e8b23a}
 .stg-play .own-rv i{animation:stg-pop .3s ease-out calc(var(--i)*45ms) backwards}

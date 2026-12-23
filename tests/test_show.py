@@ -119,3 +119,24 @@ def test_jumps_back_a_backup_page_a_second_window_and_the_spare_decision(show, b
     assert 'Decision 7 of 8' in st.pg.frame_locator('#game').locator('.stage-kick').text_content()
     st.keys('s'); assert 'already seen' in st.pg.text_content('#note') and st.step()['id'] == 'dimant-requiem-forecast'
     st.keys('t'); assert 'Page 13' in st.pg.text_content('#times') and not st.errors, st.errors
+
+
+def test_a_dot_in_the_corner_says_that_the_session_runs_late(show, browser):
+    for i in (PRE, PRE + '-b'): x = cl.PRESETS[i]; assert len(x['clock']) == len(x['show']) and x['clock'] == sorted(x['clock']) and x['clock'][-1] < 90
+    st = Stage(browser, *show); st.until('Page 3'); assert st.pg.locator('#late').is_hidden()
+    st.pg.evaluate('show.log[1].t -= 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_visible()   # page 4 belongs to minute 5 and minute 7 has begun
+    st.pg.evaluate('show.log[1].t += 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_hidden() and not st.errors, st.errors
+
+
+def test_a_laptop_keeps_the_findings_beside_its_own_answers(show, browser):
+    S, base = show; s = S.create('Cambridge Judge EMBA', PRE); code, key = s['code'], s['secret']; ph = browser.new_page(viewport={'width': 1366, 'height': 641}); errs = []; ph.on('pageerror', lambda e: errs.append(str(e)))
+    ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
+    for cid, js in (('misperceived-norms-support', "const e=document.querySelector('#est');e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))"), ('bz08', '')):
+        S.control(code, key, 'open', cid); ph.wait_for_selector('#lock-btn', timeout=9000); ph.evaluate(js) if cid != 'bz08' else (ph.keyboard.press('1'), ph.evaluate("const e=document.querySelector('#fc');e.value=80;e.dispatchEvent(new Event('input',{bubbles:true}))"))
+        ph.wait_for_timeout(150); ph.click('#lock-btn'); ph.wait_for_timeout(900); S.control(code, key, 'reveal'); ph.wait_for_selector('.reveal-title', timeout=9000)
+    S.control(code, key, 'results'); ph.wait_for_selector('.rm-found', timeout=9000); t = ph.inner_text('.rm-found')
+    assert '87% of the men agreed' in t and 'You said: 35%.' in t and 'You said true: “Once the fine ended' in t and 'Score' not in t, t
+    S.control(code, key, 'open', 'own-fix-poll'); ph.wait_for_selector('#lock-btn', timeout=9000); ph.keyboard.press('2'); ph.click('#lock-btn'); ph.wait_for_timeout(900); S.control(code, key, 'reveal')
+    with ph.expect_download(timeout=9000) as d: ph.click('[data-act=save-class]')
+    h = Path(d.value.path()).read_text(encoding='utf-8'); assert d.value.suggested_filename.endswith('.html') and 'Could people push back?' in h and 'You said: 35%.' in h and 'https://doi.org/' in h and code not in h and not errs, errs
+    ph.close()
