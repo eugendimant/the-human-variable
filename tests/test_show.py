@@ -129,7 +129,7 @@ def test_a_dot_in_the_corner_says_that_the_session_runs_late(show, browser):
 
 
 def test_the_private_screen_mirrors_the_room_moves_the_show_and_skips_a_page_when_late(show, browser):
-    st = Stage(browser, *show); st.until('Page 4')
+    st = Stage(browser, *show); st.until('Page 4'); st.forward()
     with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
     d = pop.value; d.on('pageerror', lambda e: st.errors.append(str(e))); d.set_viewport_size({'width': 1536, 'height': 730}); d.wait_for_timeout(900)
     assert d.text_content('#n1') == 'Page 4' and d.text_content('#n2') == 'Join screen' and d.text_content('#clock-s') == 'on time' and d.is_hidden('#skip')

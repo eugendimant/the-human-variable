@@ -443,9 +443,9 @@ body.projector .joined-n .joined-dots{display:flex;justify-content:flex-start;ju
 
 /* One show (loop 47): the game's projector takes the slides' typeface, edges, title line and takeaway box, so nothing jumps between a slide and a decision */
 body.projector{--sans:Arial,'Liberation Sans',Helvetica,sans-serif;--edge:calc(var(--u)*4.66)}
-body.projector .wrap:has(.stg){padding:0 var(--edge) !important}
+body.projector:has(.stg) :is(main,.wrap,.play-grid){margin-top:0 !important;margin-bottom:0 !important}body.projector:has(.stg) main{padding-block:0 !important}body.projector .wrap:has(.stg){padding:0 var(--edge) !important}
 body.projector .play-grid>.card:has(.stg){padding:0;border:0}
-body.projector .stg{min-height:0;height:100vh;gap:0;padding:calc(var(--u)*4.7) 0 calc(var(--u)*2.6);box-sizing:border-box}
+body.projector .stg{min-height:0;height:calc(100vh - 20px);gap:0;padding:calc(var(--u)*4.7) 0 calc(var(--u)*2.6);box-sizing:border-box}
 .stg-kick{position:absolute;left:0;top:calc(var(--u)*1.35);margin:0;font-size:calc(var(--u)*1.56);line-height:1.2;font-weight:700;color:#e8b23a;text-transform:uppercase}
 .stg-head,.stg .stg-head.stage-h{font-size:calc(var(--u)*var(--hs,3.05));font-weight:700;letter-spacing:0;line-height:1.15}
 .stg-panels{margin:calc(var(--u)*.9) 0 calc(var(--u)*1.1)}
@@ -454,3 +454,5 @@ body.projector .stg{min-height:0;height:100vh;gap:0;padding:calc(var(--u)*4.7) 0
 body.projector{--serif:var(--sans);font-family:var(--sans)}body.projector svg text{font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
 body.projector .join-banner.join-slim{padding-left:calc(var(--u)*2.26)}body.projector .join-slim+.play-grid>.card:not(:has(.rv)){padding-left:calc(var(--u)*2.26 - 1px);padding-right:calc(var(--u)*2.26 - 1px)}
 body.projector .stg-spot .spot-q{max-width:none!important;text-wrap:balance;margin-top:calc(var(--u)*.7)}
+/* no short link today: the four words of the address on one line, the rest below */
+body.projector .join-wait .join-url.bare{font-size:min(calc(var(--u)*7),calc(var(--u)*110/var(--n)))}.join-wait .join-url.bare span{display:block}

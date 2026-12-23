@@ -426,8 +426,7 @@ def class_link(public: str, port: int, session: dict) -> str:
 def ready_lines(build: str, show: bool) -> list:
     """What the black window says at READY."""
     if show:
-        return [f'READY. Build {build}. The slides are open in your browser. Press M there for your private screen, and F for full screen. The clicker runs the whole session.',
-                'Spare: type console and press Enter for the two separate windows (instructor console and projector).']
+        return [f'READY. Build {build}. The slides are open in your browser. Press M there for your private screen, and F for full screen. The clicker runs the whole session.']
     return [f'READY. Build {build}. The instructor console is open in your browser. Click Projector view.']
 
 
@@ -463,11 +462,9 @@ def main() -> None:
         say('')
         for line in ready_lines(build_id(), find_deck() is not None): say(line)
         for line in join_lines(links.public, session): say(line)
-        say(f'  Room code:   {session["code"]}')
-        say('If you close the browser tab, click this window and press Enter once. It opens again at the same place.')
-        say('To practise alone, type rehearse and press Enter. Thirty simulated students join and answer.')
-        say('To start a fresh session, type new and press Enter.')
-        say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
+        say('Tab closed? Press Enter here once and it opens at the same place.')
+        say('To practise, type rehearse. To start afresh, type new. To end the class, type quit.')
+        say('Keep this window open during the class.')
         guests = threading.Event()   # set when the simulated students of a rehearsal should leave
         def fresh():
             nonlocal session

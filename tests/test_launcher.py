@@ -96,10 +96,9 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
             pg = ctx.new_page(); pg.goto(opened[0]); pg.wait_for_selector('.join-url')
             assert pg.url == PUBLIC + '/classroom'   # the instructor key leaves the address bar
             code = pg.inner_text('.join-code').strip()
-            assert pg.inner_text('.join-url').replace('\n', '') == f'{PUBLIC[8:]}/?room={code}'   # no '&edition=...' on the projected screen
+            assert pg.inner_text('.join-url').replace('\n', '') == PUBLIC[8:]   # the bare address leads into the class
             pg.click('[data-act=projector]:not(.proj-exit)')
-            h, q = pg.eval_on_selector('.join-url', 'e => [...e.querySelectorAll(":scope > span")].map(s => [...s.getClientRects()].map(r => Math.round(r.top)))')
-            assert len(h) == 1 and len(q) == 1, (h, q)   # neither the host nor /?room=... is broken inside (at most one break, before /?room)
+            assert pg.eval_on_selector('.join-url > span', 'e => e.getClientRects().length') == 1   # the address stands on one line
             st = ctx.new_page(); st.goto(f'{PUBLIC}/?room={code}&edition=cambridge')
             st.wait_for_selector('text=You are in')
             pg.reload(); pg.wait_for_selector('.join-code')
