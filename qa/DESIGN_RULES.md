@@ -20,7 +20,7 @@ Sources:
 
 ## Type
 
-7. **No all-caps text.** Sentence case everywhere, including small labels. *Detector R03.*
+7. **No all-caps text.** Sentence case everywhere, including small labels. Exception: the projected results carry the amber "Our study" label of the lecture slides, above the title as on the slides. *Detector R03.*
 8. **No crushed tracking.** Letter spacing no tighter than −0.035 em at any size; small text keeps default spacing (no wide tracking). *Detector R17.*
 9. **No text below 12 px; body text 16 px or more.** *Detector R16.*
 10. **Lines of about 65 to 75 characters**; no justified text. *Detector R18.*

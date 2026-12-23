@@ -18,7 +18,7 @@ function plan(order) {
     const n0 = all.length;
     const m = /^p(\d+)$/.exec(x);
     if (m) { const a = starts[m[1] - 1], b = starts[m[1]] || total + 1; for (let i = a; i < b; i++) all.push({ kind: 'deck', i: i - 1, page: +m[1], name: 'Page ' + m[1] }) }
-    else if (x === 'join') all.push({ kind: 'join', name: 'Join screen' });
+    else if (x === 'join') all.push({ kind: 'join', name: 'Join screen', page: 5 });
     else if (x === 'results') all.push({ kind: 'spot', name: 'Results' }, { kind: 'all', name: 'Results, top three' });
     else { const holds = game.compares(order[k + 1]) === x, t = game.title(x); all.push({ kind: 'open', id: x, name: t }, { kind: holds ? 'close' : 'reveal', id: x, name: t + (holds ? ', stopped' : ', result') }) }
     for (let i = n0; i < all.length; i++) { all[i].part = k; if (clock[k] != null) all[i].due = clock[k] }

@@ -1,0 +1,135 @@
+"""The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Three students join over that link in Edge, Firefox and WebKit (Safari's engine)
+and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
+import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.parse
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
+from server import classroom as cl
+OUT = pathlib.Path(os.environ.get('SHOTS', 'shots')); OUT.mkdir(exist_ok=True)
+FOLDER = pathlib.Path('C:/Cowork test/Universität/2 The Human Variable'); GAME = pathlib.Path('C:/thv/game')
+DECK = """<!doctype html><meta charset=utf-8><title>deck</title><body style="background:#000;color:#fff;font:60px Arial"><h1 id=t></h1><script>
+const P = Array.from({ length: 22 }, (_, i) => i), starts = [1,2,4,5,7,8,9,10,11,12,13,15,16,17,18,19,20,21,22]; let i = 0;
+const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
+window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, get i() { return i } };</script>"""
+T0 = time.time(); fails = []
+def say(*a): print(f'[{time.time() - T0:6.1f}]', *a, flush=True)
+def check(ok, what): say('ok  ' if ok else 'FAIL', what); ok or fails.append(what)
+def ps(cmd): return subprocess.run(['powershell', '-NoProfile', '-Command', cmd], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout
+def chrome_link():
+    for line in ps("Get-CimInstance Win32_Process -Filter \"name='chrome.exe'\" | ForEach-Object { $_.CommandLine }").splitlines():
+        m = re.search(r'http://127\.0\.0\.1:\d+/show#launch=[\w-]+', line)
+        if m: return m.group(0)
+def close_all():
+    ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+
+
+def double_click():
+    FOLDER.mkdir(parents=True, exist_ok=True); (FOLDER / 'Session4_Test_live.html').write_text(DECK, encoding='utf-8')
+    for f in ('update_and_start.bat', 'update_and_start.ps1'): (FOLDER / f).write_bytes((ROOT / 'launcher' / f).read_bytes().replace(b'{HASH}', os.environ['GITHUB_SHA'].encode()))
+    for n in (1, 2):
+        t = time.time(); r = subprocess.run(['cmd', '/c', str(FOLDER / 'update_and_start.bat')], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300); say(r.stdout.strip(), r.stderr.strip()[-500:])
+        check(r.returncode == 0 and (GAME / 'start_cambridge.py').exists() and (GAME / 'slides' / 'Session4_Test_live.html').exists(), f'double-click {n}: update')
+        if r.returncode: say('ALL FAILED: the update did not work'); sys.exit(1)
+        link = None
+        while not link and time.time() - t < 180: time.sleep(3); link = chrome_link()
+        check(bool(link), f'double-click {n}: Chrome shows the slides after {time.time() - t:.0f} seconds'); close_all(); time.sleep(4)
+
+
+class Window:
+    """The black window, with its keyboard."""
+    def __init__(self):
+        self.lines = []; self.p = subprocess.Popen(['cmd', '/c', 'start_cambridge.bat'], cwd=GAME, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+        threading.Thread(target=self.read, daemon=True).start()
+    def read(self):
+        for l in self.p.stdout: self.lines.append(l.rstrip()); say('  |', re.sub(r'#launch=\S+', '#launch=...', l.rstrip()))
+    def type(self, t): self.p.stdin.write(t + '\n'); self.p.stdin.flush()
+    def wait(self, pat, sec):
+        t = time.time()
+        while time.time() - t < sec:
+            for l in list(self.lines):
+                m = re.search(pat, l)
+                if m: return m
+            time.sleep(.5)
+
+
+def answer(q, c, k):
+    f = c['format']; put = "(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}"
+    if f in ('choice', 'causal', 'poll'): q.click(f'[data-option] >> nth={k % len(c["options"])}') if q.locator('[data-option]').count() else q.keyboard.press(str(k % len(c['options']) + 1))
+    elif f == 'estimate': q.eval_on_selector('#est', put, 35 + 20 * k)
+    elif f == 'forecast': q.keyboard.press(str(k % 2 + 1)); q.eval_on_selector('#fc', put, 80)
+    elif f == 'rank': q.click('[data-rank="0"][data-dir="1"]')
+    if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
+
+
+def shorteners(link):
+    """What each shortener says to this computer, for the log."""
+    import urllib.request
+    for api in ('https://is.gd/create.php?format=simple&url=', 'https://v.gd/create.php?format=simple&url=', 'https://tinyurl.com/api-create.php?url=', 'https://da.gd/s?url='):
+        try:
+            with urllib.request.urlopen(api + urllib.parse.quote(link, safe=''), timeout=12) as r: say('     ', api.split('/')[2], r.status, r.read(160))
+        except Exception as e: say('     ', api.split('/')[2], str(e)[:120], getattr(e, 'read', lambda *a: b'')(160))
+
+
+def picture(q, name):
+    """A small picture of a screen, written into the log."""
+    say(f'PICTURE {name} ' + base64.b64encode(q.screenshot(type='jpeg', quality=45)).decode())
+
+
+def play(w, link, join):
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(channel='chrome'); g = chrome.new_page(viewport={'width': 1280, 'height': 720}); errors = []; g.on('pageerror', lambda e: errors.append('show ' + str(e)))
+        g.goto(link); g.wait_for_function('() => window.show', timeout=30000)
+        with g.expect_popup() as pop: g.keyboard.press('m')
+        d = pop.value; d.on('pageerror', lambda e: errors.append('private ' + str(e))); g.bring_to_front()
+        room = []
+        for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()))):
+            q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
+            t = time.time(); q.goto(join, timeout=60000); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
+            if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
+            room.append((name, q))
+        seen, shown = [], []
+        for n in range(80):
+            st = g.evaluate('({...show.steps[show.at]})'); seen.append(st['name'])
+            if st['kind'] == 'open':
+                c = cl.CHALLENGES[st['id']]
+                for k, (name, q) in enumerate(room):
+                    try:
+                        q.wait_for_selector('#lock-btn', timeout=15000); q.wait_for_timeout(250); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_a.png')); answer(q, c, k); q.click('#lock-btn', timeout=5000); q.wait_for_selector('text=Your answer is in', timeout=15000)
+                        q.wait_for_timeout(200); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_b.png'))
+                        wide = q.evaluate('document.documentElement.scrollWidth > innerWidth + 1'); wide and fails.append(f'{name} {st["id"]}: wider than the window')
+                    except Exception as e: check(False, f'{name} {st["id"]}: {str(e)[:300]}'); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_fail.png'))
+            elif st['kind'] in ('reveal', 'results', 'spot', 'all'):
+                g.wait_for_timeout(2600)
+                for name, q in room: q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
+                if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
+                g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
+            at = g.evaluate('show.at'); t = time.time()
+            while g.evaluate('show.at') == at and time.time() - t < 14: g.keyboard.press('PageDown'); g.wait_for_timeout(250)
+            if g.evaluate('show.at') == at: break
+        say(len(seen), 'steps, last:', seen[-1]); check(seen[-1] == 'Page 17', 'the clicker alone reached page 17')
+        for name, q in room:
+            try:
+                with q.expect_download(timeout=15000) as dl: q.click('[data-act=save-class]')
+                dl.value.save_as(str(OUT / f'keep_{name}.html')); t = (OUT / f'keep_{name}.html').read_text(encoding='utf-8'); check('Before your next launch' in t and len(t) > 2000, f'{name}: the page to keep')
+            except Exception as e: check(False, f'{name}: the page to keep, {str(e)[:200]}')
+        d.screenshot(path=str(OUT / 'private.png')); check(not errors, 'no page errors ' + ' / '.join(errors[:5]))
+
+
+def main():
+    double_click()
+    before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
+    m = w.wait(r'Join link:\s+(\S+)', 20); check(bool(m), 'join link ' + (m.group(1) if m else '')); join = 'https://' + m.group(1)
+    if 'trycloudflare' in join: shorteners(join)
+    ps("Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue")
+    try: play(w, link, join)
+    except Exception as e: check(False, 'the class: ' + str(e)[:900])
+    w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
+    w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
+    w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(8)
+    check(not (set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')) - before), 'the answers folder is gone')
+    left = ps("Get-Process cloudflared -ErrorAction SilentlyContinue").strip(); check(not left, 'nothing keeps running ' + left[:200])
+
+
+try: main()
+finally: close_all()
+say('FAILED: ' + ' | '.join(fails) if fails else 'ALL GOOD'); sys.exit(bool(fails))

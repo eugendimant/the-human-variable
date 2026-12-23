@@ -70,10 +70,10 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
        f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
 
 # The public addresses of this class, kept by the launcher on the same laptop: a page that loses one address asks the next, and the projector shows the short link that works.
-LINKS: dict = {'all': [], 'short': '', 'public': '', 'v': 0}
+LINKS: dict = {'all': [], 'short': '', 'public': '', 'code': '', 'v': 0}
 def set_links(d: dict) -> dict:
     ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
-    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': d['short'] if re.fullmatch(r'(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', str(d.get('short', ''))) else '', 'v': LINKS['v'] + 1})
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': d['short'] if re.fullmatch(r'(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', str(d.get('short', ''))) else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
     return {'v': LINKS['v']}
 
 class Limiter:
@@ -177,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path); p = u.path; qs = urllib.parse.parse_qs(u.query)
         try:
+            if p == '/' and LINKS.get('code') and 'room' not in qs and not self.on_this_laptop():   # the bare address of the public link is the way into the class
+                self.send_response(302); self.send_header('Location', f"/?room={LINKS['code']}&edition=cambridge"); self.send_header('Cache-Control', 'no-store'); self.send_header('Content-Length', '0'); self.headers_common(); self.end_headers(); return
             if p in STATIC:
                 data = page(STATIC[p])
                 self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data)))
