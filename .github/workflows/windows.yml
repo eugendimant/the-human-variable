@@ -1,0 +1,21 @@
+# The class on a real Windows computer: double-click, public link, Chrome, and students in Edge, Firefox and WebKit. Runs on build branches.
+name: Class on Windows
+on:
+  push:
+    branches: ['build-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  class:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install -q playwright
+      - run: python -m playwright install firefox webkit
+      - run: python qa/windows_class.py
+        env: { SHOTS: shots, PYTHONIOENCODING: utf-8 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, retention-days: 5 }

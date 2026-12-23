@@ -1,0 +1,44 @@
+# Gets the game version of Session 4, puts it with the newest slides into C:\thv\game and starts it. The working game is only replaced after the new one is complete.
+param([string]$Target = 'C:\thv', [string]$Version = '{HASH}', [switch]$NoStart)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Set-Location -LiteralPath $PSScriptRoot
+$tmp = Join-Path $Target 'new'
+$live = Join-Path $Target 'game'
+try {
+    $slides = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*_live.html' | Sort-Object LastWriteTime | Select-Object -Last 1
+    if (-not $slides) { throw 'The slides (..._live.html) are not in this folder.' }
+    if (-not (Test-Path -LiteralPath $Target)) { New-Item -ItemType Directory -Path $Target | Out-Null }
+    $stamp = Join-Path $live 'VERSION_READY.txt'
+    if ((Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $Version)) { Write-Host 'The game is up to date.' }
+    else {
+        Write-Host 'Downloading the game ...'
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $zip = Join-Path $tmp 'game.zip'
+        Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/eugendimant/the-human-variable/archive/$Version.zip" -OutFile $zip
+        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'x')
+        $new = (Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Directory | Select-Object -First 1).FullName
+        if (-not (Test-Path -LiteralPath (Join-Path $new 'start_cambridge.py'))) { throw 'The download is not complete.' }
+        foreach ($old in @($live, (Join-Path $PSScriptRoot 'game'), (Join-Path (Join-Path $PSScriptRoot 'Older versions') 'game'))) {
+            $cf = Join-Path $old '.cloudflared'
+            if ((Test-Path -LiteralPath $cf) -and -not (Test-Path -LiteralPath (Join-Path $new '.cloudflared'))) { Copy-Item -LiteralPath $cf -Destination (Join-Path $new '.cloudflared') -Recurse }
+        }
+        Set-Content -LiteralPath (Join-Path $new 'VERSION_READY.txt') -Value $Version
+        if (Test-Path -LiteralPath $live) {
+            $keep = Join-Path $Target ('game before ' + (Get-Date -Format 'yyyy-MM-dd HHmmss'))
+            try { Move-Item -LiteralPath $live -Destination $keep } catch { throw 'The game is still open. Close the black window and double-click again.' }
+        }
+        Move-Item -LiteralPath $new -Destination $live
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+        Write-Host 'The new version is in place.'
+    }
+    $dir = Join-Path $live 'slides'
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    $copy = Copy-Item -LiteralPath $slides.FullName -Destination $dir -Force -PassThru
+    $copy.LastWriteTime = Get-Date
+    Write-Host ('Slides: ' + $slides.Name)
+    if (-not $NoStart) { Start-Process -FilePath (Join-Path $live 'start_cambridge.bat') -WorkingDirectory $live }
+}
+catch { Write-Host ''; Write-Host ('Nothing was changed. ' + $_.Exception.Message) -ForegroundColor Red; exit 1 }
