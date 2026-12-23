@@ -6,24 +6,24 @@ const $ = s => document.querySelector(s), deckF = $('#deck'), gameF = $('#game')
 try { const m = /^#launch=([A-Za-z0-9_-]+)$/.exec(location.hash); if (m) { const d = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (d && d.code && d.secret) { sessionStorage.setItem('thv:session', JSON.stringify(d)); sessionStorage.setItem('thv:projector', d.code) } history.replaceState(null, '', location.pathname) } } catch { }
 const S = JSON.parse(sessionStorage.getItem('thv:session') || 'null');
 let deck = null, game = null, steps = [], at = -1, side = null, num = '', busy = false, since = 0, hold = 0, away = null;
-const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = JSON.parse(localStorage.getItem(KEY) || '{}'), log = saved.log || [];
+const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = JSON.parse(localStorage.getItem(KEY) || '{}'), log = saved.log || [], out = new Set(saved.out || []);   // out: pages that the presenter has taken out because the class runs late
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at, log })) } catch { } };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at, log, out: [...out] })) } catch { } };
 const say = t => { const n = $('#note'); n.textContent = t; n.hidden = !t; clearTimeout(n._t); if (t) n._t = setTimeout(() => { n.hidden = true }, 4000) };
 
 // "p4" becomes one step for each click of page 4, a decision becomes open and reveal, a poll that the next poll compares with is only stopped
 function plan(order) {
-  const out = [], starts = deck.starts, total = deck.P.length, clock = game.clock();
+  const all = [], starts = deck.starts, total = deck.P.length, clock = game.clock();
   order.forEach((x, k) => {
-    const n0 = out.length;
+    const n0 = all.length;
     const m = /^p(\d+)$/.exec(x);
-    if (m) { const a = starts[m[1] - 1], b = starts[m[1]] || total + 1; for (let i = a; i < b; i++) out.push({ kind: 'deck', i: i - 1, page: +m[1], name: 'Page ' + m[1] }) }
-    else if (x === 'join') out.push({ kind: 'join', name: 'Join screen' });
-    else if (x === 'results') out.push({ kind: 'spot', name: 'Results' }, { kind: 'all', name: 'Results, top three' });
-    else { const holds = game.compares(order[k + 1]) === x, t = game.title(x); out.push({ kind: 'open', id: x, name: t }, { kind: holds ? 'close' : 'reveal', id: x, name: t + (holds ? ', stopped' : ', result') }) }
-    if (clock[k] != null) for (let i = n0; i < out.length; i++) out[i].due = clock[k];
+    if (m) { const a = starts[m[1] - 1], b = starts[m[1]] || total + 1; for (let i = a; i < b; i++) all.push({ kind: 'deck', i: i - 1, page: +m[1], name: 'Page ' + m[1] }) }
+    else if (x === 'join') all.push({ kind: 'join', name: 'Join screen' });
+    else if (x === 'results') all.push({ kind: 'spot', name: 'Results' }, { kind: 'all', name: 'Results, top three' });
+    else { const holds = game.compares(order[k + 1]) === x, t = game.title(x); all.push({ kind: 'open', id: x, name: t }, { kind: holds ? 'close' : 'reveal', id: x, name: t + (holds ? ', stopped' : ', result') }) }
+    for (let i = n0; i < all.length; i++) { all[i].part = k; if (clock[k] != null) all[i].due = clock[k] }
   });
-  return out;
+  return all;
 }
 const isDeck = s => s.kind === 'deck';
 // Does the class already stand at this step ("here"), or is it past it ("past")?
@@ -41,12 +41,14 @@ function show(which) { side = which; deckF.classList.toggle('on', which === 'dec
 const DAY = new Date(2027, 1, 12, 14, 45).getTime();
 let behind = 0;
 function minutes() { const t = Date.now(), d = (t - DAY) / 60000; if (d > -15 && d < 120) return d; return log.length > 1 ? (t - log[1].t) / 60000 + 1 : 0 }
+const following = () => { const s = steps[at]; return s && steps.slice(at + 1).find(x => x.due > s.due && !out.has(x.page)) };
+const lag = () => { const n = following(); return Math.max(behind, n ? minutes() - n.due : 0) };
 function pace(arrived) {
-  const s = steps[at], next = s && steps.slice(at + 1).find(x => x.due > s.due); if (!s || s.due == null) return;
+  const s = steps[at]; if (!s || s.due == null) return;
   if (arrived) behind = minutes() - s.due;
-  $('#late').hidden = Math.max(behind, next ? minutes() - next.due : 0) <= 2;
+  $('#late').hidden = lag() <= 2 || (desk && !desk.closed);   // the private screen says it in words
 }
-function mark(name) { const t = Date.now(), last = log[log.length - 1]; if (!last || last.name !== name) log.push({ name, t }); keep() }
+function mark(name, part) { const t = Date.now(), last = log[log.length - 1]; if (!last || last.name !== name) log.push({ name, t, part }); keep() }
 
 async function enter(j, dir) {
   let s = steps[j];
@@ -63,15 +65,17 @@ async function enter(j, dir) {
     }
     show('game'); hold = s.kind === 'open' ? 3000 : s.kind === 'join' ? 1500 : 2200;
   }
-  at = j; away = null; since = performance.now(); mark(s.name); pace(true);
+  at = j; away = null; since = performance.now(); mark(s.name, s.part); pace(true);
 }
 async function forward() {
   if (away !== null) { const j = away; await enter(j, -1); return }   // after a backup page the show returns to where it was
   if (side === 'deck' && deck.busy()) { deck.rest(); since = performance.now(); return }   // a press while a picture moves finishes the picture
-  let j = at + 1;
-  while (j < steps.length && !isDeck(steps[j]) && (standing(steps[j]) === 'past' || !possible(j))) j++;
-  if (j < steps.length) await enter(j, 1);
+  const j = ahead(); if (j < steps.length) await enter(j, 1);
 }
+function ahead() { let j = at + 1; while (j < steps.length && (isDeck(steps[j]) ? out.has(steps[j].page) : standing(steps[j]) === 'past' || !possible(j))) j++; return j }
+// More than two minutes late: K takes the next page that may go out of the running order. Typing its number still shows it
+const offer = () => { if (lag() <= 2) return 0; const s = steps.find((x, j) => j > at && isDeck(x) && game.spare().includes('p' + x.page) && !out.has(x.page)); return s ? s.page : 0 };
+function drop() { const n = offer(); if (n) { out.add(n); keep() } }
 // Results need at least one revealed decision, and a room with no shared mistake goes straight to the full screen
 function possible(j) { const s = steps[j], g = game.state(); if (s.kind === 'spot' || s.kind === 'all') return (g.revealed || []).length > 0; return true }
 async function back() {
@@ -94,11 +98,27 @@ async function swap() {
   if (at >= k) { await game.swap(); return say('The room has already seen this decision.') }
   steps = next; window.show.steps = steps; say('Next in its place: ' + steps[k].name + '.');
 }
-function times() {
-  const t = $('#times'); if (!t.hidden) { t.hidden = true; return }
-  const mm = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
-  t.innerHTML = '<table><tr><th>Shown at</th><th>What</th><th>Time spent</th><th>Since the start</th></tr>' + log.map((x, i) => `<tr><td>${new Date(x.t).toLocaleTimeString('en-GB')}</td><td></td><td>${mm((log[i + 1] ? log[i + 1].t : Date.now()) - x.t)}</td><td>${mm(x.t - log[0].t)}</td></tr>`).join('') + '</table>';
-  t.querySelectorAll('tr td:nth-child(2)').forEach((c, i) => { c.textContent = log[i].name }); t.hidden = false;
+// The timetable against the clock: each part of the running order with its planned and its real minutes
+function parts() {
+  const order = game.order(), clock = game.clock(), rows = [], end = 90;
+  order.forEach((x, k) => { const s = steps.find(q => q.part === k); if (s) rows.push({ name: x === 'results' ? 'Results' : s.name, plan: ((clock[k + 1] ?? end) - clock[k]) * 60, spent: 0, seen: false }) });
+  log.forEach((x, i) => { const d = ((log[i + 1] ? log[i + 1].t : Date.now()) - x.t) / 1000; let r = x.part == null ? rows.find(q => q.name === x.name && q.plan === 0) : rows[x.part]; if (!r) rows.push(r = { name: x.name, plan: 0, spent: 0 }); r.spent += d; r.seen = true });
+  return rows;
+}
+const mm = s => { const n = Math.round(Math.abs(s)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') };
+function table(node) {
+  const rows = parts().filter(r => r.seen), d = node.ownerDocument;
+  node.innerHTML = '<table><tr><th>Part</th><th>Plan</th><th>Spent</th><th>Over</th></tr>' + rows.map(r => { const o = r.spent - r.plan; return `<tr${o > 30 ? ' class="over"' : ''}><td></td><td>${mm(r.plan)}</td><td>${mm(r.spent)}</td><td>${o > 0 ? mm(o) : ''}</td></tr>` }).join('') + '</table>';
+  node.querySelectorAll('tr td:first-child').forEach((c, i) => { c.replaceChildren(d.createTextNode(rows[i].name)) });
+  return rows.map(r => [r.name, mm(r.plan), mm(r.spent)].join('\t')).join('\n');
+}
+function times() { const t = $('#times'); if (!t.hidden) { t.hidden = true; return } table(t); t.hidden = false }
+// M opens a second window for the presenter's own screen: what is up, what comes next, the clock and the answers
+let desk = null;
+function privately() {
+  if (document.fullscreenElement) return say('Press F first, then M.');
+  if (desk && !desk.closed) { desk.focus(); return }
+  const s = screen; desk = open('/show/desk', 'thv-desk', `popup,left=${(s.availLeft || 0) + 60},top=${(s.availTop || 0) + 110},width=${Math.min(1280, s.availWidth - 80)},height=${Math.min(680, s.availHeight - 160)}`);
 }
 function key(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
@@ -111,6 +131,8 @@ function key(e) {
   else if (k === 'r' || k === 'R') { if (side === 'deck') deck.play() }
   else if (k === 's' || k === 'S') act(swap);
   else if (k === 't' || k === 'T') times();
+  else if (k === 'k' || k === 'K') drop();
+  else if (k === 'm' || k === 'M') privately();
   else if (k === 'f' || k === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
   else if (k === 'b' || k === 'B' || k === '.') document.body.classList.toggle('off');
 }
@@ -130,7 +152,8 @@ async function ready(f, what) { for (let i = 0; i < 200; i++) { try { const x = 
   let j = Number.isInteger(saved.at) ? saved.at : -1;
   if (j < 0) { j = 0; steps.forEach((s, k) => { if (!isDeck(s) && s.kind !== 'join' && standing(s) === 'here') j = k }) }   // a new window on a running class opens where the class is
   if (!isDeck(steps[j]) && standing(steps[j]) !== 'here') { const h = steps.findIndex(s => !isDeck(s) && s.kind !== 'join' && standing(s) === 'here'); if (h >= 0) j = h }
-  await enter(j, -1); window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press };
+  await enter(j, -1);
+  window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press, key, deck, game, minutes, lag, offer, following, table, get next() { return away !== null ? steps[at] : steps[ahead()] } };
   setInterval(pace, 5000); focus();
 })();
 })();

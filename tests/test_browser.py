@@ -1189,7 +1189,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
             if cid != 'mm-class-dilemma-poll':
                 ph.wait_for_selector('#r-h', timeout=15000)
             if cid == 'mm-class-dilemma-ai-poll':
-                assert 'You changed your answer.' in ph.text_content('.reveal') and 'After the message you chose: Swerve' in ph.text_content('.reveal')
+                assert 'You changed your answer.' in ph.text_content('.reveal') and re.search(r'After the message\s*Swerve', ph.text_content('.reveal'))
         S.control(code, key, 'results'); inst.reload(); inst.wait_for_selector('.sb-card')
         ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(800)
         mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
@@ -1252,8 +1252,8 @@ def test_loop5_room_screens(browser, tmp_path):
             if cid != 'mm-class-dilemma-poll': ph.wait_for_selector('#r-h', timeout=15000)
             if f == 'estimate':
                 t = c['estimate']['tolerance']; u = ' percentage points' if c['estimate'].get('unit', '%') else ''
-                how = ph.text_content('.score-how'); verdict = ph.text_content('.verdict')
-                assert f'100 at the study’s value, 50 at {t}{u} away and 0 at {2 * t} or more' in how, how
+                how = ph.text_content('.reveal'); verdict = ph.text_content('.verdict')
+                assert (f'100 at the study’s value, 50 at {t}{u} away and 0 at {2 * t} or more' in how) == (cid == 'dimant-proximity-estimate'), how   # the rule is explained where a score lies in between
                 want = {'dimant-proximity-estimate': 50, 'misperceived-norms-support': 0}[cid]   # 70 against 80 is one tolerance away, 0 against 87 is far beyond two
                 assert f'Score {want} out of 100' in verdict, verdict
             if f != 'poll':
@@ -1331,11 +1331,11 @@ def test_loop7_room_screens(browser, tmp_path):
         for i in range(4): S.join(code, f'P{i}')
         S.control(code, key, 'open', 'dimant-proximity-estimate'); ph.wait_for_selector('#lock-btn', timeout=10000)
         ph.eval_on_selector('#est', "e=>{e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
-        ph.wait_for_selector('.locked-echo'); assert '30' == ph.text_content('.locked-echo').strip()
+        ph.wait_for_selector('.lap-in .lap-v'); assert '30' == ph.text_content('.lap-v').strip()
         S.control(code, key, 'reveal', 'dimant-proximity-estimate'); inst.wait_for_timeout(2500)
         assert inst.locator('.stg-strip .ds-band').count() == 0 and 'Answers from 70 to 90 count as a match' in inst.get_attribute('.stg-strip', 'aria-label') and 'Study 80' in inst.text_content('.stg-strip')
         S.control(code, key, 'open', 'dimant-polarizednorms-choice'); ph.wait_for_selector('.opt', timeout=10000); ph.click('[data-choice="1"]'); ph.click('#lock-btn')
-        ph.wait_for_selector('.locked-echo'); assert 'They gathered in the middle, around 2' in ph.text_content('.locked-echo')
+        ph.wait_for_selector('.lap-in .lap-v'); assert 'They gathered in the middle, around 2' in ph.text_content('.lap-v')
         S.control(code, key, 'reveal', 'dimant-polarizednorms-choice'); inst.wait_for_timeout(2500)
         labels = inst.eval_on_selector_all('.stg-panel:first-child .stg-lab', 'es=>es.map(e=>e.textContent.trim())')
         assert len(labels) == 4 and not any(re.match(r'\d\. ', l) for l in labels), labels   # loop 12: this decision is shuffled per player, so each phone numbers its options differently and the projector names them by their words
@@ -1387,10 +1387,10 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         assert 'scored out of 100' not in ph.text_content('.room-wait')
         S.control(code, key, 'open', 'misperceived-norms-support'); ph.wait_for_selector('#est', timeout=10000)
         t = ph.inner_text('.focus-card'); assert 'What share of the men privately agreed?' in t and 'Men who agreed' in t, t
-        ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.locked-echo')
+        ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.lap-v')
         S.control(code, key, 'reveal'); ph.wait_for_selector('#r-h', timeout=10000)
         assert ph.locator('[role=tab]').count() == 0 and ph.locator('.tutor-chips, .tutor, .note-box').count() == 0 and 'Your note' not in ph.inner_text('body')
-        assert ph.locator('.follow details').count() >= 1   # the follow-up questions stay
+        assert ph.locator('.lap-box').count() == 2 and '60%' in ph.inner_text('.lap-box:first-child') and '87%' in ph.inner_text('.lap-ev')   # loop 45: the answer and the study side by side, nothing else to read
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
         assert ph.inner_text('#view').count('Sending enough cost them little.') == 1
@@ -1557,21 +1557,21 @@ def test_loop13_a_quick_reopen_and_a_later_reopen_are_the_same_participant_with_
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}); ph = ctx.new_page(); ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait')
         n1 = num(ph); S.control(code, key, 'open', 'misperceived-norms-support'); ph.wait_for_selector('#est', timeout=10000)
-        ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.locked-echo'); ph.wait_for_timeout(1800)
+        ph.eval_on_selector('#est', "e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.lap-v'); ph.wait_for_timeout(1800)
         assert n_people() == 1
         ph.close()   # quick reopen: no wait at all
-        quick = ctx.new_page(); quick.goto(base + f'/?room={code}&edition=cambridge'); quick.wait_for_selector('.locked-echo, .room-wait, .focus-card', timeout=10000)
+        quick = ctx.new_page(); quick.goto(base + f'/?room={code}&edition=cambridge'); quick.wait_for_selector('.lap-v, .room-wait, .focus-card', timeout=10000)
         assert num(quick) == n1 and n_people() == 1, (num(quick), n1, n_people())   # no ghost participant
-        quick.wait_for_selector('.locked-echo', timeout=10000); assert 'Your answer is in' in quick.inner_text('body')
+        quick.wait_for_selector('.lap-v', timeout=10000); assert 'Your answer is in' in quick.inner_text('body')
         # a second tab beside the live one is its own participant
         beside = ctx.new_page(); beside.goto(base + f'/?room={code}&edition=cambridge'); beside.wait_for_selector('.focus-card, .room-wait'); assert num(beside) != n1 and n_people() == 2
         beside.close(); quick.wait_for_timeout(3200); quick.close()   # the live tab writes the record again at its next poll, then it closes too
         # a later reopen (the record is old) still returns the first participant, with the answer
         later = ctx.new_page(); later.goto(base + '/')
         later.evaluate("(()=>{const m=JSON.parse(localStorage.getItem('room-last')); m.seen=Date.now()-60000; localStorage.setItem('room-last', JSON.stringify(m))})()")
-        later.goto(base + f'/?room={code}&edition=cambridge'); later.wait_for_selector('.locked-echo, .room-wait, .focus-card', timeout=10000)
+        later.goto(base + f'/?room={code}&edition=cambridge'); later.wait_for_selector('.lap-v, .room-wait, .focus-card', timeout=10000)
         assert num(later) == n1 and n_people() == 2, (num(later), n1, n_people())   # the second participant is the tab that was open beside; nobody else was made
-        later.wait_for_selector('.locked-echo', timeout=10000); assert 'Your answer is in' in later.inner_text('body')
+        later.wait_for_selector('.lap-v', timeout=10000); assert 'Your answer is in' in later.inner_text('body')
         S.control(code, key, 'reveal'); later.wait_for_selector('#r-h', timeout=10000)
         assert 'You did not answer this one' not in later.inner_text('body')
     finally:
@@ -1932,9 +1932,8 @@ def test_loop18_class_pages_are_dark_and_open_questions_fill_the_screen(browser,
         ph.goto(f"{base}/?room={s['code']}&edition=cambridge"); ph.wait_for_selector('#lock-btn', timeout=15000)
         assert ph.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(0, 0, 0)'
         ph.eval_on_selector('#est', "e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
-        ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.rv-side', timeout=15000); ph.wait_for_timeout(900)
-        assert ph.locator('.rv-side>.gap:visible').count() == 1   # loop 20: one panel beside the explanation of a scored decision
-        t = ph.evaluate("(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return [b('.verdict').top-b('.reveal-title').bottom]})()"); assert max(t) <= 48, t   # loop 32: the text scales with the window, and so does the gap
+        ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.lap-box', timeout=15000); ph.wait_for_timeout(900)
+        t = ph.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return [r('.lap-end').bottom/innerHeight, r('.lap-two').width/innerWidth, r('.lap-two').height/innerHeight]})()"); assert t[0] > .85 and t[1] > .85 and t[2] > .35, t   # loop 45: the result fills the laptop
         ctx.close(); pg.context.close()
     finally:
         srv.shutdown()

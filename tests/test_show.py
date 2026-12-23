@@ -13,7 +13,7 @@ PRE = 'cambridge-emba-2027'
 DECK = """<!doctype html><title>deck</title><h1 id=t></h1><script>
 const P = Array.from({ length: 21 }, (_, i) => i), starts = [1,2,3,4,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21]; let i = 0;
 const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
-window.live = { go, P, starts, play() { }, rest() { }, busy: () => false };</script>"""
+window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, get i() { return i } };</script>"""
 
 
 @pytest.fixture()
@@ -32,11 +32,11 @@ def status(url, **headers):
 
 def test_the_show_and_the_slides_stay_on_the_presenters_laptop(show, monkeypatch):
     _, base = show
-    for path in ('/show', '/show/deck'):
+    for path in ('/show', '/show/deck', '/show/desk'):
         assert status(base + path) == 200
         for h in ({'Host': 'brave-lemon.trycloudflare.com'}, {'CF-Connecting-IP': '1.2.3.4'}, {'X-Forwarded-For': '1.2.3.4'}, {'Host': '192.168.1.4:8000'}): assert status(base + path, **h) == 404, (path, h)
     monkeypatch.setattr(app, 'SHOW_DECK', '')
-    assert status(base + '/show') == 404 and status(base + '/show/deck') == 404
+    assert status(base + '/show') == 404 and status(base + '/show/deck') == 404 and status(base + '/show/desk') == 404
     assert not [p for p in subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, text=True).stdout.split('\n') if p.endswith(('_live.html', '.pdf', '.tex'))]
 
 
@@ -122,10 +122,30 @@ def test_jumps_back_a_backup_page_a_second_window_and_the_spare_decision(show, b
 
 
 def test_a_dot_in_the_corner_says_that_the_session_runs_late(show, browser):
-    for i in (PRE, PRE + '-b'): x = cl.PRESETS[i]; assert len(x['clock']) == len(x['show']) and x['clock'] == sorted(x['clock']) and x['clock'][-1] < 90
+    for i in (PRE, PRE + '-b'): x = cl.PRESETS[i]; assert x['spare'] == ['p10', 'p12', 'p15'] and len(x['clock']) == len(x['show']) and x['clock'] == sorted(x['clock']) and x['clock'][-1] < 90
     st = Stage(browser, *show); st.until('Page 3'); assert st.pg.locator('#late').is_hidden()
     st.pg.evaluate('show.log[1].t -= 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_visible()   # page 4 belongs to minute 5 and minute 7 has begun
     st.pg.evaluate('show.log[1].t += 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_hidden() and not st.errors, st.errors
+
+
+def test_the_private_screen_mirrors_the_room_moves_the_show_and_skips_a_page_when_late(show, browser):
+    st = Stage(browser, *show); st.until('Page 5')
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.on('pageerror', lambda e: st.errors.append(str(e))); d.set_viewport_size({'width': 1536, 'height': 730}); d.wait_for_timeout(900)
+    assert d.text_content('#n1') == 'Page 5' and d.text_content('#n2') == 'Join screen' and d.text_content('#clock-s') == 'on time' and d.is_hidden('#skip')
+    def go(name):
+        for _ in range(200):
+            if st.name() == name: return
+            st.answer(); d.keyboard.press('PageDown'); d.wait_for_timeout(250)   # the clicker lands in whichever window is in front
+        raise AssertionError(name)
+    d3 = 'Seeing peers’ choices'; go(d3); st.answer(); d.wait_for_function("() => document.querySelector('#ans b').textContent === '5 of 5'", timeout=9000)
+    assert 'If donations were 100' in d.frame_locator('#g1').locator('body').inner_text() and d.text_content('#card') == 'Seeing peers’ choices cut donations by about 20%'
+    go('Page 9'); st.pg.evaluate('show.log[1].t -= 45 * 60000'); d.wait_for_timeout(600); assert d.text_content('#skip') == 'Press K to skip page 10' and st.pg.locator('#late').is_hidden()
+    d.keyboard.press('k'); d.wait_for_timeout(400); go('The brakes fail, with a message, result'); d.wait_for_timeout(500); assert d.text_content('#n2') == 'Page 11'
+    st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); d.wait_for_timeout(600); go('Page 11')   # a reload keeps the page out, and the private screen finds the show again
+    d.keyboard.press('t'); t = d.inner_text('#times'); assert 'Page 9' in t and 'Page 10' not in t and '45:0' in t and d.locator('#times .over').count() >= 1
+    fits = d.evaluate("() => [...document.querySelectorAll('main *')].every(e => { const r = e.getBoundingClientRect(); return e.closest('.box') || !r.width || (r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1) })")
+    assert fits and not st.errors, st.errors
 
 
 def test_a_laptop_keeps_the_findings_beside_its_own_answers(show, browser):

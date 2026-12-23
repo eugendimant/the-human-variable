@@ -340,7 +340,7 @@ def class_link(public: str, port: int, session: dict) -> str:
 def ready_lines(build: str, show: bool) -> list:
     """What the black window says at READY."""
     if show:
-        return [f'READY. Build {build}. The slides are open in your browser. Press F for full screen, then the clicker runs the whole session.',
+        return [f'READY. Build {build}. The slides are open in your browser. Press M there for your private screen, and F for full screen. The clicker runs the whole session.',
                 'Spare: type console and press Enter for the two separate windows (instructor console and projector).']
     return [f'READY. Build {build}. The instructor console is open in your browser. Click Projector view.']
 

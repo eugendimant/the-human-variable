@@ -105,7 +105,7 @@ function stage() {
     ${['choice', 'causal', 'multi', 'poll'].includes(c.format) ? `<ol class="present-opts proj-prelist${c.permuted ? ' nonum' : ''}">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ol>` : ''}
     ${c.format === 'rank' && s.phase !== 'revealed' ? `<ul class="present-opts">${rankList(c).map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ul>` : ''}${c.format === 'allocate' && s.phase !== 'revealed' ? `<ul class="present-opts">${order(c).map(o => `<li>${esc(o.t)}</li>`).join('')}</ul>` : ''}
     ${c.format === 'delegate' ? `<p class="kicker proj-prelist">Route each task to: ${c.delegate.choices.map(esc).join(', ')}</p><ul class="present-opts proj-prelist">${c.delegate.tasks.map(t => `<li>${esc(t.text)}</li>`).join('')}</ul>` : ''}
-    <div class="count-row"><b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} <span class="proj-hide">${s.participants === 1 ? 'participant' : 'participants'} </span>answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
+    <div class="count-row">${s.participants && s.participants <= 60 ? `<span class="who-dots" style="--n:${s.participants > 40 ? Math.ceil(s.participants / 2) : s.participants}" aria-hidden="true">${litDots(s)}</span>` : ''}<b class="num" id="resp-count">${s.responses}</b><span>of ${s.participants} <span class="proj-hide">${s.participants === 1 ? 'participant' : 'participants'} </span>answered</span><span class="meter-bar"><i style="width:${s.participants ? Math.round(100 * s.responses / s.participants) : 0}%"></i></span></div>
     ${projRv ? '' : `<div class="next-row proj-controls">${controls}</div>`}
     ${s.phase === 'revealed' && c.answerTitle ? `<div class="lessons proj-left">${c.format === 'causal' && c.dag && c.dag.edges && c.dag.edges.length ? projDag(c.dag) : ''}<p class="pl-explain">${esc(c.explain)}</p><div class="lesson"><h3>For a manager</h3><p>${esc(c.implication)}</p></div><div class="lesson"><h3>Where the evidence comes from</h3><p>${esc(c.boundary)}</p></div>${(src => src ? `<p class="kicker pl-cite">${esc(src.authors)} (${src.year}), ${esc(src.venue)}.</p>` : '')(BANK.sources[c.sources[0]])}</div>` : ''}
     ${s.phase === 'revealed' && s.aggregate ? (c.answerTitle ? (projRv ? `<div class="rv-col">${reveal(c, s.aggregate)}<div class="next-row proj-controls">${controls}</div></div>` : reveal(c, s.aggregate)) : '<p class="kicker">Loading the evidence…</p>') : ''}</div>`;   // projected, the controls close the evidence column, so Next is in view and costs no height under the explanation (council round 2)
@@ -116,6 +116,8 @@ function stage() {
 // prefers-reduced-motion show the final state at once: only a window that itself saw the answers turn into the reveal plays the delay.
 const STUDY_DELAY = 1500; let revealAt = 0, spotAt = 0, spotOn = 0;   // the projected results after a press: 1 the biggest miss, 2 the closing screen; 0 after a reload, the full card
 let sinceStep = -1e9;   // when the class last moved on: a clicker press that comes too soon after it is a second press by mistake
+let lit = { id: '', n: 0 };   // one dot per person in the room: it turns amber when somebody answers, and only the new ones move (loop 45)
+function litDots(s) { const was = lit.id === s.challenge ? lit.n : 0; if (lit.id !== s.challenge || lit.n !== s.responses) lit = { id: s.challenge, n: s.responses }; return Array.from({ length: s.participants }, (_, i) => `<i${i < s.responses ? ` class="on${i >= was ? ' new' : ''}"` : ''}></i>`).join('') }
 function noteReveal(prev, next) {
   if (prev && (prev.phase !== next.phase || prev.challenge !== next.challenge)) sinceStep = performance.now();
   if (next.phase !== 'revealed') { revealAt = 0; return }
@@ -157,9 +159,9 @@ function studyPanel(c) {
   return stagePanel('The study', '', groups.map((g, k) => `${g.label ? `<h4>${esc(g.label)}</h4>` : ''}${stageRows(g.rows.map(([label, v, show], i) => ({ label, v, show: show || v + unit, ev: hi[0] === k && hi[1] === i })), max, true).replace('stg-rows stacked', unit === '%' ? 'stg-rows stacked' : 'stg-rows stacked no-track')}`).join('') + (cap => cap ? `<p class="stg-cap">${esc(cap)}</p>` : '')(st.caption ?? (ch && ch.note)), true);
 }
 function stageStrip(c, a) {   // every answer as a dot on the study's own axis, full width: the study's figure, the band that counts as a match and, where it exists, the men's own guess
-  const e = c.estimate, u = e.unit ?? '%', W = 1200, H = 318, L = 30, R = W - 30, top = 92, base = 242, lo = a.lo, hi = c.id === 'dimant-proximity-estimate' && !(a.points || []).some(([v]) => v > 120) ? 120 : a.hi, sx = v => L + (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * (R - L), m = v => String(v).replace(/^-/, '\u2212') + u;
+  const e = c.estimate, u = e.unit ?? '%', W = 1200, H = 412, L = 30, R = W - 30, top = 92, base = 336, lo = a.lo, hi = c.id === 'dimant-proximity-estimate' && !(a.points || []).some(([v]) => v > 120) ? 120 : a.hi, sx = v => L + (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * (R - L), m = v => String(v).replace(/^-/, '\u2212') + u;
   const pts = a.points || [], all = pts.flatMap(([v, n]) => Array(n).fill(v)).sort((x, y) => x - y), pile = r => { const last = []; return all.map(v => { const x = sx(v); let k = 0; while (last[k] != null && x - last[k] < 2 * r) k++; last[k] = x; return [x, k, v] }) };   // nobody is hidden: a dot that would touch its neighbour stands on top of it
-  let r = 13, P = pile(r); while (r > 1.5 && (Math.max(0, ...P.map(p => p[1])) + 1) * 2 * r > base - top) P = pile(r -= .5);
+  let r = 17, P = pile(r); while (r > 1.5 && (Math.max(0, ...P.map(p => p[1])) + 1) * 2 * r > base - top) P = pile(r -= .5);
   const ex = sx(e.target);
   const end = (x, w) => x > R - w ? 'end' : x < L + w ? 'start' : 'middle', med = a.median == null ? null : Math.round(a.median), mdx = med == null ? 0 : sx(med), al = e.also, ax = al ? sx(al.value) : 0, left = al && al.value < e.target;
   const dots = P.map(([x, k, v]) => `<circle cx="${x}" cy="${base - r - 2 * r * k}" r="${Math.max(1.5, r - .8)}" class="ds-dot${Math.abs(v - e.target) <= e.tolerance ? ' hit' : ''}"/>`).join(''), ref = c.id === 'dimant-proximity-estimate' ? 100 : null;   // the group that saw no choices
@@ -180,7 +182,7 @@ function revealStage(c, a, controls) {
   if (f === 'estimate') body = stageStrip(c, a);
   else if (cmp && cmp.both) { const h = cmpWords(cmp); head = h.big; sub = h.dir; if (cancels(cmp) && !(cmp.towards > 0 && cmp.towards < cmp.moved)) sub += ' ' + CANCEL_NOTE;
     body = flow(order(c), cmp) || stagePanel('Before the message', '', stageRows(rows(cmp.bothBefore), cmp.both, true)) + stagePanel('After the message', '', stageRows(rows(cmp.bothAfter), cmp.both, true), true) }
-  else if (c.own) { lateHead = false; const d = Math.min(46, 460 / Math.max(6, Math.ceil(Math.max(...a.counts) / (a.n > 12 ? 2 : 1)))); let k = 0;   // the screen that stays up while the room talks: one person, one dot, beside the question they picked
+  else if (c.own) { lateHead = false; const d = Math.min(60, 640 / Math.max(6, Math.ceil(Math.max(...a.counts) / (a.n > 12 ? 2 : 1)))); let k = 0;   // the screen that stays up while the room talks: one person, one dot, beside the question they picked
     body = `<div class="own-rv${a.n > 12 ? ' two' : ''}" style="--d:${d.toFixed(1)}px">${c.options.map((t, i) => `<p>${esc(t)}${st.reminders ? `<small>${esc(st.reminders[i])}</small>` : ''}</p><b class="num">${a.counts[i]}</b><span aria-hidden="true">${Array.from({ length: a.counts[i] }, () => `<i style="--i:${k++}"></i>`).join('')}</span>`).join('')}</div>` }
   else if (f === 'poll') { if (cmp) head = 'Nobody has answered both polls yet'; lateHead = false; body = stagePanel('This room', '', stageRows(rows(a.counts), Math.max(1, a.n), true)) }
   else {
@@ -198,8 +200,8 @@ function revealStage(c, a, controls) {
 }
 // The room's middle answer and the study's figure, alone and as large as the box allows
 function gapPicture(e, text) {
-  const f = String(e.target).replace(/^-/, '\u2212') + (e.unit ?? '%'), z = Math.min(230, 860 / Math.max(text.length, f.length)), n = (x, t, l, c) => `<g class="${c}"><text x="${x}" y="250" text-anchor="middle" class="gap-num" style="--z:${z.toFixed(0)}px">${esc(t)}</text><text x="${x}" y="316" text-anchor="middle" class="gap-lab">${l}</text></g>`;
-  return `<section class="stg-panel stg-wide"><svg class="stg-pic" viewBox="0 0 1200 400" role="img" aria-label="${esc(`Room median ${text}. The study, ${f}`)}">${n(300, text, 'Room median', '')}${n(900, f, 'The study', 'late ev')}</svg></section>`;
+  const f = String(e.target).replace(/^-/, '\u2212') + (e.unit ?? '%'), z = Math.min(252, 860 / Math.max(text.length, f.length)), n = (x, t, l, c) => `<g class="${c}"><text x="${x}" y="300" text-anchor="middle" class="gap-num" style="--z:${z.toFixed(0)}px">${esc(t)}</text><text x="${x}" y="384" text-anchor="middle" class="gap-lab">${l}</text></g>`;
+  return `<section class="stg-panel stg-wide"><svg class="stg-pic" viewBox="0 0 1200 460" role="img" aria-label="${esc(`Room median ${text}. The study, ${f}`)}">${n(300, text, 'Room median', '')}${n(900, f, 'The study', 'late ev')}</svg></section>`;
 }
 // The first results screen: the decision where the largest share of the room agreed on a wrong answer, alone at full size. The next press shows the full card.
 function spotlight(sb) {
@@ -425,7 +427,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S)
 async function control(action, challenge) { try { const d = await api(`/api/rooms/${S.code}/control`, { action, challenge }); noteReveal(state, d); state = d; etag = ''; rerender(); const h = qs('.stage-h'); if (action === 'open' && h) h.focus() } catch (e) { toast(e.message) } }
 
 // The one-window show (/show) holds this page in a frame and presses its buttons through these few functions.
-const PLAIN = { spot: () => spotOn, fit: () => fitProjector(), state: () => state, order: () => (PRESETS[state.preset] || {}).show || [], clock: () => (PRESETS[state.preset] || {}).clock || [], swap: () => { const a = state.preset, z = a.endsWith('-b') ? a.slice(0, -2) : a + '-b'; return PRESETS[z] ? control('preset', z) : null }, title: id => BY[id] ? BY[id].title : id, compares: id => BY[id] && BY[id].compare,
+const PLAIN = { refresh: () => { clearTimeout(timer); poll() }, spot: () => spotOn, fit: () => fitProjector(), state: () => state, order: () => (PRESETS[state.preset] || {}).show || [], clock: () => (PRESETS[state.preset] || {}).clock || [], spare: () => (PRESETS[state.preset] || {}).spare || [], ask: id => BY[id] ? { question: BY[id].question, answer: BY[id].answerTitle } : {}, swap: () => { const a = state.preset, z = a.endsWith('-b') ? a.slice(0, -2) : a + '-b'; return PRESETS[z] ? control('preset', z) : null }, title: id => BY[id] ? BY[id].title : id, compares: id => BY[id] && BY[id].compare,
   control: (action, id) => control(action, id),
   results: async n => { if (n === 1 && state.phase !== 'results') { spotOn = 1; spotAt = performance.now(); await control('results'); if (state.scoreboard && !spotlight(state.scoreboard)) { spotOn = 2; rerender() } } else { if (state.phase !== 'results') await control('results'); spotOn = 2; rerender() } } };
 if (parent !== window) try { if (parent.location.pathname === '/show') { window.thvShow = PLAIN; document.documentElement.classList.add('in-show') } } catch { }

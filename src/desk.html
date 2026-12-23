@@ -1,0 +1,73 @@
+<!doctype html><html lang="en-GB"><meta charset="utf-8"><title>Private screen</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}
+main{height:100%;padding:1.6vh 1.2vw;display:grid;grid-template-columns:var(--l,58vw) minmax(0,1fr);gap:1.8vw}
+main>div{display:flex;flex-direction:column;gap:1vh;min-width:0;min-height:0}
+h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2 span{color:#e8b23a;margin-right:.6em}
+.box{position:relative;aspect-ratio:16/9;width:100%;overflow:hidden;border:1px solid #4a4d56;background:#000}
+.box iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;visibility:hidden;pointer-events:none;background:#000}.box iframe.on{visibility:visible}
+#card{position:absolute;inset:0;padding:6%;display:flex;flex-direction:column;justify-content:center;font-weight:700;font-size:min(3vw,5vh);line-height:1.2;text-wrap:balance}#card[hidden]{display:none}
+#bar{flex:1;display:flex;justify-content:space-between;align-items:center;gap:2vw}
+.fig b{display:block;font-size:min(17vh,8vw);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.fig span{font-size:2.6vh;color:#c4c7ce}
+#left{margin:auto 0}#left b{font-size:min(25vh,11.4vw)}.late b,#skip{color:#e8b23a}
+#skip{font-size:3.4vh;line-height:1.25;font-weight:700;margin:0 0 auto}#skip:empty{display:none}
+#keys{font-size:2.1vh;color:#c4c7ce;margin:0;white-space:nowrap}#keys b{color:#fff}
+#times{position:absolute;inset:0;z-index:5;background:#000;padding:3vh 3vw;font-size:3.5vh;columns:2;column-gap:5vw;overflow:auto}#times[hidden]{display:none}
+#times table{border-collapse:collapse;line-height:1.16;width:100%}#times td,#times th{text-align:right;padding:.5vh 0 .5vh 2vw;font-variant-numeric:tabular-nums}#times td:first-child,#times th:first-child{text-align:left;padding-left:0}#times .over td{color:#e8b23a;font-weight:700}
+#gone{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-content:center;font-size:4vh}#gone[hidden]{display:none}
+</style>
+<main>
+<div><h2><span>Now</span><i id="n1" style="font-style:normal"></i></h2>
+<div class="box" id="now"><iframe id="d1" src="/show/deck" title="Slide now" tabindex="-1"></iframe><iframe id="g1" title="Game now" tabindex="-1"></iframe></div>
+<div id="bar"><div class="fig"><b id="clock"></b><span id="clock-s"></span></div><div class="fig" id="ans"><b></b><span>have answered</span></div></div></div>
+<div><h2><span>Next</span><i id="n2" style="font-style:normal"></i></h2>
+<div class="box" id="next"><iframe id="d2" src="/show/deck" title="Slide next" tabindex="-1"></iframe><div id="card" hidden></div></div>
+<div class="fig" id="left"><b></b><span></span></div><p id="skip"></p><p id="keys"></p></div>
+</main><div id="times" hidden></div><p id="gone" hidden>Press M in the show to open this screen again.</p>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), show = () => { try { return opener && !opener.closed && opener.show } catch { return null } };
+const two = n => String(n).padStart(2, '0'), at = m => { const n = 14 * 60 + 45 + Math.floor(m); return Math.floor(n / 60) + ':' + two(((n % 60) + 60) % 60) };
+const put = (n, t) => { if (n.textContent !== t) n.textContent = t };
+let copied = '', asked = 0;
+// a frame shows the projector's page at its real size, scaled to the box
+function fit(f, w, h) { const r = f.parentNode.clientWidth / w; f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${r})`; f.parentNode.style.aspectRatio = w + '/' + h }
+function slide(f, i) { const L = f.contentWindow.live; if (!L) return; if (f._i === i) return L.busy() ? L.rest() : 0; f._i = i; L.go(i, true); L.rest() }
+function mirror(f, src) {   // the game's page as it stands on the projector, copied without its scripts
+  const S = src.contentDocument, D = f.contentDocument; if (!S || !S.body) return;
+  if (!f._css) { f._css = 1; D.head.innerHTML = '<base href="' + location.origin + '/">'; S.querySelectorAll('style').forEach(x => D.head.append(D.importNode(x, true))); const s = D.createElement('style'); s.textContent = '*{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}'; D.head.append(s) }
+  for (const [a, b] of [[S.documentElement, D.documentElement], [S.body, D.body]]) for (const k of ['class', 'style']) if (a.getAttribute(k) !== b.getAttribute(k)) b.setAttribute(k, a.getAttribute(k) || '');
+  const h = [...S.body.children].filter(x => x.tagName !== 'SCRIPT').map(x => x.outerHTML).join(''); if (h !== f._h) { f._h = h; D.body.innerHTML = h }
+}
+function tick() {
+  const s = show(); $('#gone').hidden = !!s; if (!s) return;
+  if (opener.document.hidden && Date.now() - asked > 1500) { asked = Date.now(); s.game.refresh() }   // Chrome slows a window that this one covers
+  const now = s.steps[s.at], next = s.next, w = opener.innerWidth, h = opener.innerHeight, st = s.game.state(), m = s.minutes(), f = s.following();
+  document.documentElement.style.setProperty('--l', Math.min(innerWidth * .62, innerHeight * .68 * w / h) + 'px');
+  const deckUp = s.side === 'deck'; $('#d1').classList.toggle('on', deckUp); $('#g1').classList.toggle('on', !deckUp);
+  fit($('#d1'), w, h); fit($('#g1'), w, h); fit($('#d2'), w, h);
+  if (deckUp) slide($('#d1'), s.deck.i); else mirror($('#g1'), opener.document.querySelector('#game'));
+  const page = deckUp ? s.deck.starts.filter(x => x <= s.deck.i + 1).length : 0;
+  put($('#n1'), page ? 'Page ' + page : now.name); put($('#n2'), next ? next.name : 'End');
+  const d = next && next.kind === 'deck'; $('#d2').classList.toggle('on', !!d); $('#card').hidden = !!d;
+  if (d) slide($('#d2'), next.i); else { const q = next && next.id ? s.game.ask(next.id) : {}; put($('#card'), !next ? '' : next.kind === 'open' ? q.question : next.kind === 'reveal' ? q.answer || '' : next.kind === 'close' ? 'Stop the answers' : next.kind === 'spot' ? 'What most of the room got wrong' : next.kind === 'all' ? 'All decisions and the top three' : next.name) }
+  put($('#clock'), at(m)); const lag = s.lag(); put($('#clock-s'), lag > 2 ? 'late' : 'on time'); $('#clock').parentNode.classList.toggle('late', lag > 2);
+  const L = $('#left'), sec = f ? (f.due - m) * 60 : (90 - m) * 60, a = Math.floor(Math.abs(sec)); put(L.querySelector('b'), (sec < 0 ? '+' : '') + Math.floor(a / 60) + ':' + two(a % 60)); L.classList.toggle('late', sec < 0);
+  put(L.querySelector('span'), f ? (sec < 0 ? 'over, ' : 'left, ') + f.name + ' at ' + at(f.due) : 'left, end at 16:15');
+  $('#ans').style.visibility = !deckUp && (st.phase === 'open' || st.phase === 'closed') ? 'visible' : 'hidden'; put($('#ans b'), `${st.responses ?? 0} of ${st.participants ?? 0}`);
+  const o = s.offer(); put($('#skip'), o ? `Press K to skip page ${o}` : '');
+  const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times']].filter(Boolean);
+  const H = keys.map(([k, t]) => `<b>${k}</b> ${t}`).join('&ensp; '); if ($('#keys')._h !== H) $('#keys').innerHTML = $('#keys')._h = H;
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || ['F5', 'F11', 'F12', 'Tab'].includes(e.key)) return; e.preventDefault(); if (e.repeat) return;
+  const s = show(), k = e.key.toLowerCase(), T = $('#times');
+  if (k === 'f') return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
+  if (!s || k === 'm') return;
+  if (k === 't') { if (T.hidden) { copied = s.table(T); T.hidden = false } else T.hidden = true; return }
+  if (k === 'c' && !T.hidden) { navigator.clipboard.writeText(copied).catch(() => { }); return }
+  s.key({ key: e.key, preventDefault() { }, stopImmediatePropagation() { } }); setTimeout(tick, 60);
+});
+setInterval(() => { try { tick() } catch { } }, 250);
+</script></html>

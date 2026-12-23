@@ -165,9 +165,10 @@ class Handler(BaseHTTPRequestHandler):
                 data = page(STATIC[p])
                 self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data)))
                 self.send_header('Cache-Control', 'no-cache'); self.headers_common(); self.end_headers(); self.wfile.write(data); return
-            if p in ('/show', '/show/deck'):
+            if p in ('/show', '/show/deck', '/show/desk'):
                 if not self.on_this_laptop() or not SHOW_DECK or not Path(SHOW_DECK).is_file(): return self.json(404, {'error': 'Not found'})
                 if p == '/show/deck': return self.html(Path(SHOW_DECK).read_bytes())
+                if p == '/show/desk': return self.html((ROOT / 'src' / 'desk.html').read_bytes())
                 return self.html((ROOT / 'src' / 'show.html').read_text(encoding='utf-8').replace('/*@SHOW_JS@*/', (ROOT / 'src' / 'show.js').read_text(encoding='utf-8')).encode('utf-8'))
             if not self.allowed('read'): return self.json(429, {'error': 'Too many requests. Wait a moment.'}, {'Retry-After': '2'})
             if p == '/api/health': return self.json(200, {'ok': True, 'decisions': len(CHALLENGES), 'tutor': TUTOR.enabled, 'class_lock': STORE.class_lock()[0]})
