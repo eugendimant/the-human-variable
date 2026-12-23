@@ -6632,15 +6632,15 @@
    "track": "Business",
    "concept": "Honesty nudges",
    "title": "Four honesty messages",
-   "scene": "Participants read one truthful norm message (what others did or approved of, framed positively or negatively), then reported whether a die roll matched a number they privately chose. Matches paid a bonus; lies were undetectable.",
+   "scene": "People thought of a number, rolled a die and reported whether the two matched. A match paid a bonus and nobody could check. Some first read one of four true messages, such as “most people did not lie”.",
    "question": "How likely is it that the study found this?",
    "forecast": {
-    "claim": "None of the four honesty messages reduced cheating compared with no message.",
-    "truth": true
+    "claim": "At least one of the four messages reduced lying.",
+    "truth": false
    },
-   "answerTitle": "None of the four messages changed behavior",
-   "explain": "Among 1,200 MTurk participants, misreporting (winning reports above the 16.67% that honest reporting would produce) hovered around 30 percentage points under every message, with null effects and tight confidence intervals.",
-   "implication": "Before adding an honesty statement to expense or reporting forms, test whether it actually shifts employees’ beliefs about the norm.",
+   "answerTitle": "None of the four honesty messages worked",
+   "explain": "In this experiment with 1,200 US participants, honest reports would have shown a match 17% of the time. People reported 45% with no message and between 41% and 47% with the four messages, which is no clear difference.",
+   "implication": "A message can leave the norm where it was. Before adding one to a form, test whether it changes what people believe others do.",
    "boundary": "One-line messages before a die-reporting game with undetectable lies, in a high-powered preregistered study.",
    "sources": [
     "requiem20"
@@ -6663,7 +6663,40 @@
     "design": "Pre-registered experiment",
     "n": "1,200 MTurk participants"
    },
-   "theme": "evidence"
+   "theme": "evidence",
+   "stage": {
+    "takeaway": "A message can leave the norm where it was.",
+    "brief": "",
+    "caption": "",
+    "unit": "%",
+    "groups": [
+     {
+      "label": "Matches people reported",
+      "rows": [
+       [
+        "If all were honest",
+        17
+       ],
+       [
+        "No message",
+        45
+       ],
+       [
+        "Best of the four messages",
+        41
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     2
+    ],
+    "said": [
+     "Said one worked",
+     "Said none did"
+    ]
+   }
   },
   {
    "id": "dimant-notalie-causal",
@@ -6882,16 +6915,16 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players held an investor’s money. Sending enough back (complying) was cheap in some rounds and costly in others. Some faced a small fine, a message about others, or both.",
+   "scene": "Players held an investor’s money and chose how much to send back. Sending back enough to comply cost them little. Some faced a small fine, a message about others, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
-    "Fine plus “most others comply”, when complying was costly",
+    "Small fine plus “most others comply”",
     "Small fine alone",
-    "Fine plus “most think it’s right”, when complying was cheap",
+    "Small fine plus “most think it’s right”",
     "A message alone"
    ],
    "answer": 2,
-   "answerTitle": "A fine plus “most think it’s right” helped when complying was cheap",
+   "answerTitle": "A small fine plus “most think it’s right” helped",
    "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. No other option clearly raised it.",
    "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
@@ -7022,13 +7055,13 @@
    "format": "forecast",
    "track": "Culture & Society",
    "concept": "Being watched",
-   "title": "Giving while watched",
-   "scene": "To boost charity giving, an experiment let another person observe each decision to give to a charity or take from its account. In some versions the observer simply watched, with no rewards or consequences attached.",
+   "title": "Being watched",
+   "scene": "People online started with one dollar, and so did a charity. They could give to the charity or take from it. Some knew that another person would see what they did. That person could do nothing about it.",
    "question": "How likely is it that the study found this?",
-   "answerTitle": "Watching alone did little and could backfire",
-   "explain": "Bolton, Dimant and Schmidt show, with 1,650 online participants, that being watched alone backfired: the charity account shrank 28.3% under observation against 18.4% unobserved. Asking people first about others’ behavior turned this into a 9.3% gain.",
-   "implication": "Do not rely on visibility alone in giving or compliance drives; pair it with a clear statement of what is expected.",
-   "boundary": "Give-or-take charity games in the lab and online (1,650 decision makers online), where a decision maker chose with or without a passive observer watching.",
+   "answerTitle": "Being watched left the charity with less",
+   "explain": "Bolton, Dimant and Schmidt ran this online. The charity’s dollar shrank to $0.82 when nobody watched and to $0.72 when someone did. When people were first asked what others had done, it grew to $1.09, even though someone watched.",
+   "implication": "Before you watch people, bring the norm to mind. In this study it was enough to ask people first what others had done.",
+   "boundary": "A game online with small stakes. People decided once whether to give to a charity or take from it.",
    "sources": [
     "observ21"
    ],
@@ -7039,11 +7072,11 @@
     },
     {
      "q": "What fixed it?",
-     "a": "Increasing the salience of norms mitigated the unintended consequences and increased pro-social behavior."
+     "a": "Asking people first what others had done. That made the norm clear, and people then gave more."
     },
     {
      "q": "Do people care about being observed at all?",
-     "a": "Yes. Individuals were sensitive to the observability of their actions; observation alone just rarely moved behavior in the intended direction."
+     "a": "Yes, being watched changed what they did. Alone, it rarely moved them in the direction one would hope for."
     }
    ],
    "study": {
@@ -7052,23 +7085,59 @@
    },
    "theme": "honesty",
    "forecast": {
-    "claim": "Letting another person watch each donation decision raised giving.",
+    "claim": "Being watched left the charity with more money.",
     "truth": false
    },
    "chart": {
     "labels": [
-     "Unobserved",
-     "Observed",
-     "Observed, asked first about others"
+     "Not watched",
+     "Watched",
+     "Watched, first asked about others"
     ],
     "values": [
-     -18.4,
-     -28.3,
-     9.3
+     0.82,
+     0.72,
+     1.09
     ],
-    "unit": "%",
+    "unit": "",
     "highlight": 1,
-    "note": "Change in the charity account."
+    "note": "What became of the charity’s one dollar."
+   },
+   "stage": {
+    "takeaway": "Before you watch people, bring the norm to mind.",
+    "brief": "The charity’s dollar grew only when people were first asked what others had done.",
+    "caption": "",
+    "unit": "",
+    "groups": [
+     {
+      "label": "What became of the charity’s one dollar",
+      "rows": [
+       [
+        "Not watched",
+        0.82,
+        "$0.82"
+       ],
+       [
+        "Watched",
+        0.72,
+        "$0.72"
+       ],
+       [
+        "Watched, and first asked what others did",
+        1.09,
+        "$1.09"
+       ]
+      ]
+     }
+    ],
+    "highlight": [
+     0,
+     1
+    ],
+    "said": [
+     "Said it left more",
+     "Said it did not"
+    ]
    }
   },
   {
@@ -7288,12 +7357,12 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Seeing two camps",
-   "scene": "US adults in pairs each put 0 to 4 into a shared pot. First they saw others’ choices: close together (a tight norm) or in two camps at the extremes.",
+   "scene": "US adults played in pairs. Each could put 0 to 4 into a shared pot. First they saw what others had put in: amounts close together, or two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
     "They spread out towards both ends",
     "They gathered in the middle, around 2",
-    "They chose the same as after a tight norm",
+    "Like those who saw amounts close together",
     "They gave very little"
    ],
    "answer": 0,
@@ -7345,7 +7414,7 @@
      {
       "rows": [
        [
-        "Saw a tight norm",
+        "Saw amounts close together",
         1.26
        ],
        [
@@ -8818,7 +8887,7 @@
    ],
    "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "When an AI reports what most people prefer, it can set a norm. Test what such a message does to a choice before you deploy it.",
+   "implication": "An AI that reports what people prefer can shift choices. Test what such a message does before you deploy it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8845,9 +8914,56 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "When an AI reports what people prefer, it can set a norm.",
+    "takeaway": "An AI that reports what people prefer can shift choices.",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
+   }
+  },
+  {
+   "id": "own-fix-poll",
+   "format": "poll",
+   "classOnly": true,
+   "own": true,
+   "track": "Business",
+   "concept": "Side effects before launch",
+   "title": "Your own fix",
+   "scene": "Think of one rule, fine or message you introduced at work.",
+   "question": "Which question do you wish you had asked?",
+   "options": [
+    "What does it say others do?",
+    "What does it say others approve of?",
+    "Could people push back?",
+    "Does it turn a duty into a price?"
+   ],
+   "answerTitle": "What you wish you had asked",
+   "explain": "These questions come from the studies in this session.",
+   "implication": "Before your next launch, ask all four.",
+   "boundary": "The answers of the people in this room.",
+   "sources": [
+    "gneezy00"
+   ],
+   "follow": [
+    {
+     "q": "Why would people push back?",
+     "a": "Psychologists call it reactance. People push back when they feel that their freedom to choose is being taken away."
+    },
+    {
+     "q": "What others do or what they approve of?",
+     "a": "A descriptive norm is what most people do. An injunctive norm is what most people approve of."
+    },
+    {
+     "q": "How can a duty become a price?",
+     "a": "In the day-care study, parents came late more often once lateness had a fine, and it stayed that way after the fine ended."
+    }
+   ],
+   "study": {
+    "design": "A question to this room",
+    "n": "Everyone who answers"
+   },
+   "theme": "norms",
+   "stage": {
+    "takeaway": "",
+    "brief": ""
    }
   }
  ],
@@ -10193,9 +10309,94 @@
     "dimant-polarizednorms-choice",
     "mm-class-dilemma-poll",
     "mm-class-dilemma-ai-poll",
-    "biz05",
+    "dimant-observability-choice",
     "bz08",
-    "dimant-deviant-choice"
+    "dimant-deviant-choice",
+    "own-fix-poll"
+   ],
+   "show": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "join",
+    "civic-wallet-rank",
+    "civic-wallet-experts",
+    "p6",
+    "dimant-proximity-estimate",
+    "p7",
+    "misperceived-norms-support",
+    "p8",
+    "p9",
+    "dimant-polarizednorms-choice",
+    "mm-class-dilemma-poll",
+    "mm-class-dilemma-ai-poll",
+    "p10",
+    "p11",
+    "dimant-observability-choice",
+    "p12",
+    "p13",
+    "bz08",
+    "dimant-deviant-choice",
+    "p14",
+    "results",
+    "p15",
+    "p16",
+    "own-fix-poll",
+    "p17"
+   ]
+  },
+  {
+   "id": "cambridge-emba-2027-b",
+   "title": "Your judgement against the evidence, spare decision 7",
+   "blurb": "Eight decisions from seven published studies, and two moral polls that are not scored.",
+   "edition": "cambridge",
+   "audience": "Executive MBA, Cambridge Judge Business School",
+   "ids": [
+    "civic-wallet-rank",
+    "civic-wallet-experts",
+    "dimant-proximity-estimate",
+    "misperceived-norms-support",
+    "dimant-polarizednorms-choice",
+    "mm-class-dilemma-poll",
+    "mm-class-dilemma-ai-poll",
+    "dimant-observability-choice",
+    "dimant-requiem-forecast",
+    "dimant-deviant-choice",
+    "own-fix-poll"
+   ],
+   "show": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "join",
+    "civic-wallet-rank",
+    "civic-wallet-experts",
+    "p6",
+    "dimant-proximity-estimate",
+    "p7",
+    "misperceived-norms-support",
+    "p8",
+    "p9",
+    "dimant-polarizednorms-choice",
+    "mm-class-dilemma-poll",
+    "mm-class-dilemma-ai-poll",
+    "p10",
+    "p11",
+    "dimant-observability-choice",
+    "p12",
+    "p13",
+    "dimant-requiem-forecast",
+    "dimant-deviant-choice",
+    "p14",
+    "results",
+    "p15",
+    "p16",
+    "own-fix-poll",
+    "p17"
    ]
   }
  ]

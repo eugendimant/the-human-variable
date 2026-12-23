@@ -188,7 +188,7 @@ def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
 
 
 def test_only_enter_or_console_reopens_the_console():
-    assert L.key_action('') == 'console' and L.key_action('  \n') == 'console' and L.key_action('Console') == 'console'
+    assert L.key_action('') == 'open' and L.key_action('  \n') == 'open' and L.key_action('Console') == 'console'
     assert L.key_action('new') == 'new' and L.key_action(' NEW ') == 'new'
     assert L.key_action('x') is None and L.key_action('hello there') is None
 
@@ -220,7 +220,7 @@ def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatc
 def test_ready_block_prints_the_build_so_the_copy_on_the_laptop_can_be_told_apart():
     """Loop 9: the black window names its build (the number in VERSION and the short commit hash, from git or from the BUILD file in a zip), and VERSION moves with every merge."""
     b = L.build_id(); assert re.fullmatch(r'\d+ [0-9a-f]{4,40}|\d+', b), b
-    src = (ROOT / 'start_cambridge.py').read_text(); assert "READY. Build {build_id()}." in src
+    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('109 abc', s)[0].startswith('READY. Build 109 abc.') for s in (True, False))
     assert re.fullmatch(r'\d+', (ROOT / 'VERSION').read_text().strip()) and int((ROOT / 'VERSION').read_text()) >= 95
 
 
@@ -277,7 +277,7 @@ def test_no_short_link_says_so_plainly_and_names_where_the_long_link_is():
 
 
 def test_only_enter_or_console_reopens_the_console():
-    assert L.key_action('') == 'console' and L.key_action('  \n') == 'console' and L.key_action('Console') == 'console'
+    assert L.key_action('') == 'open' and L.key_action('  \n') == 'open' and L.key_action('Console') == 'console'
     assert L.key_action('new') == 'new' and L.key_action(' NEW ') == 'new'
     assert L.key_action('x') is None and L.key_action('hello there') is None
 
@@ -309,7 +309,7 @@ def test_console_prefers_chrome_and_falls_back_to_the_default_browser(monkeypatc
 def test_ready_block_prints_the_build_so_the_copy_on_the_laptop_can_be_told_apart():
     """Loop 9: the black window names its build (the number in VERSION and the short commit hash, from git or from the BUILD file in a zip), and VERSION moves with every merge."""
     b = L.build_id(); assert re.fullmatch(r'\d+ [0-9a-f]{4,40}|\d+', b), b
-    src = (ROOT / 'start_cambridge.py').read_text(); assert "READY. Build {build_id()}." in src
+    src = (ROOT / 'start_cambridge.py').read_text(); assert "ready_lines(build_id(), " in src; assert all(L.ready_lines('109 abc', s)[0].startswith('READY. Build 109 abc.') for s in (True, False))
     assert re.fullmatch(r'\d+', (ROOT / 'VERSION').read_text().strip()) and int((ROOT / 'VERSION').read_text()) >= 95
 
 
@@ -369,7 +369,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 108 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 109 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
@@ -459,3 +459,15 @@ def test_when_only_the_tunnel_stops_the_server_and_the_answers_stay(tmp_path, mo
         if not list(tmp_path.glob('thv_data_*')): break   # the end of the server is the end of the class: now the folder goes
         time.sleep(0.5)
     assert not list(tmp_path.glob('thv_data_*'))
+
+
+def test_the_load_check_fills_a_room_of_its_own_and_says_what_happened(tmp_path):
+    import threading
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'l.sqlite3'); app.LIMIT = app.Limiter(); srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start(); port = srv.server_address[1]
+    try:
+        out = L.load_check(f'http://127.0.0.1:{port}', port, '', 40, 8)
+        assert out[0].startswith('40 of 40 laptops joined and answered.') and out[0].endswith(' 0 failed.') and out[1] == 'The link is ready for the room.', out
+        gone = L.load_check('http://127.0.0.1:9', port, '', 4, 2); assert gone[0].startswith('0 of 4') and 'struggled' in gone[1]
+    finally: srv.shutdown()
+    assert L.key_action(' Test ') == 'test'

@@ -311,14 +311,14 @@ class Store:
             n_part = db.execute('SELECT COUNT(*) FROM participants WHERE code=?', (code,)).fetchone()[0]
             n_resp = db.execute('SELECT COUNT(*) FROM responses WHERE code=? AND challenge=?', (code, r[3])).fetchone()[0] if r[3] else 0
             joining, preset, revealed = db.execute('SELECT joining, preset, revealed FROM sessions WHERE code=?', (code,)).fetchone()
-            hit = {'_t': time.time(), 'code': r[0], 'title': r[2], 'challenge': r[3], 'phase': r[4], 'version': r[5], 'participants': n_part, 'responses': n_resp, 'joining': bool(joining), '_revealed': json.loads(revealed)}
+            hit = {'_t': time.time(), 'code': r[0], 'title': r[2], 'challenge': r[3], 'phase': r[4], 'version': r[5], 'participants': n_part, 'responses': n_resp, 'joining': bool(joining), '_revealed': json.loads(revealed), '_played': json.loads(r[7])}
             if preset in PRESETS: hit.update({'preset': preset, 'sequence': PRESETS[preset]['ids'], 'edition': PRESETS[preset].get('edition', '')})
             if r[4] == 'revealed' and r[3]: hit['aggregate'] = self.aggregate(code, r[3])
             if r[4] == 'results': hit['_scoreboard'] = self.scoreboard(code)
             self.cache[code] = hit
         out = {k: v for k, v in hit.items() if not k.startswith('_')}
         if not admin and out['phase'] != 'revealed': out.pop('aggregate', None)
-        if admin: out['revealed'] = hit['_revealed']   # the console's sequence counts what is done
+        if admin: out['revealed'] = hit['_revealed']; out['played'] = hit['_played']   # the console's sequence counts what is done
         if admin and '_scoreboard' in hit: out['scoreboard'] = hit['_scoreboard']   # names and totals go to the console (and its projector view) only
         return out
 
@@ -472,7 +472,7 @@ class Store:
 
 def public_challenge(c: dict) -> dict:
     """Everything a participant needs to answer, nothing that reveals the answer."""
-    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare', 'message')  # concept can name the result
+    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare', 'message', 'own')  # concept can name the result
     out = {k: c[k] for k in keep if k in c}
     if c['format'] == 'estimate':
         out['estimate'] = {k: c['estimate'][k] for k in ('min', 'max', 'label', 'unit', 'step', 'tolerance') if k in c['estimate']}

@@ -1,0 +1,121 @@
+"""The one-window show (/show): the slides and the class in one full-screen window, moved by one clicker, served to the presenter's own laptop alone.
+The real slides are not part of the repository, so a tiny stand-in deck with the same functions is used."""
+import base64, json, re, subprocess, sys, threading, time, urllib.error, urllib.request
+from pathlib import Path
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import start_cambridge as L
+from server import app, classroom as cl
+
+PRE = 'cambridge-emba-2027'
+DECK = """<!doctype html><title>deck</title><h1 id=t></h1><script>
+const P = Array.from({ length: 21 }, (_, i) => i), starts = [1,2,3,4,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21]; let i = 0;
+const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
+window.live = { go, P, starts, play() { }, rest() { }, busy: () => false };</script>"""
+
+
+@pytest.fixture()
+def show(tmp_path, monkeypatch):
+    deck = tmp_path / 'x_live.html'; deck.write_text(DECK, encoding='utf-8')
+    monkeypatch.setattr(app, 'SHOW_DECK', str(deck)); app.STORE = S = cl.Store(tmp_path / 's.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield S, f'http://127.0.0.1:{srv.server_address[1]}'
+    srv.shutdown()
+
+
+def status(url, **headers):
+    try: return urllib.request.urlopen(urllib.request.Request(url, headers=headers)).status
+    except urllib.error.HTTPError as e: return e.code
+
+
+def test_the_show_and_the_slides_stay_on_the_presenters_laptop(show, monkeypatch):
+    _, base = show
+    for path in ('/show', '/show/deck'):
+        assert status(base + path) == 200
+        for h in ({'Host': 'brave-lemon.trycloudflare.com'}, {'CF-Connecting-IP': '1.2.3.4'}, {'X-Forwarded-For': '1.2.3.4'}, {'Host': '192.168.1.4:8000'}): assert status(base + path, **h) == 404, (path, h)
+    monkeypatch.setattr(app, 'SHOW_DECK', '')
+    assert status(base + '/show') == 404 and status(base + '/show/deck') == 404
+    assert not [p for p in subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, text=True).stdout.split('\n') if p.endswith(('_live.html', '.pdf', '.tex'))]
+
+
+def test_the_running_order_plays_every_decision_once_and_both_orders_agree():
+    a, b = (next(p for p in cl.BANK['presets'] if p['id'] == i) for i in (PRE, PRE + '-b'))
+    for p in (a, b):
+        assert [x for x in p['show'] if x in cl.CHALLENGES] == p['ids'] and [x for x in p['show'] if re.fullmatch(r'p\d+', x)] == [f'p{n}' for n in range(1, 18)]
+        assert set(p['show']) - set(p['ids']) - {f'p{n}' for n in range(1, 18)} == {'join', 'results'}
+    assert [(x, y) for x, y in zip(a['show'], b['show']) if x != y] == [('bz08', 'dimant-requiem-forecast')]
+
+
+def test_the_launcher_opens_the_show_when_the_slides_are_there_and_the_console_otherwise(tmp_path, monkeypatch):
+    game = tmp_path / 'game'; (game / 'slides').mkdir(parents=True); s = {'code': 'AB2CD', 'secret': 'k' * 32, 'title': 'x', 'preset': PRE}; pub = 'https://a-b.trycloudflare.com'
+    assert L.find_deck(game) is None
+    old, new = game / 'slides' / 'S_v1_live.html', game / 'slides' / 'S_v2_live.html'; old.write_text('1'); new.write_text('2'); import os; os.utime(old, (1, 1))
+    assert L.find_deck(game) == new
+    monkeypatch.setattr(L, 'find_deck', lambda *a: new); link = L.class_link(pub, 8123, s); assert link.startswith('http://127.0.0.1:8123/show#launch=')
+    blob = link.split('#launch=')[1]; assert json.loads(base64.urlsafe_b64decode(blob + '=' * (-len(blob) % 4))) == {**s, 'public': pub}
+    assert L.server_env('p', 1, tmp_path)['THV_SHOW_DECK'] == str(new) and 'press F' not in ' '.join(L.ready_lines('1', False)) and 'full screen' in L.ready_lines('1', True)[0]
+    monkeypatch.setattr(L, 'find_deck', lambda *a: None); assert L.class_link(pub, 8123, s) == L.console_link(pub, s)
+
+
+@pytest.fixture(scope='module')
+def browser():
+    pw = pytest.importorskip('playwright.sync_api')
+    with pw.sync_playwright() as p:
+        try: b = p.chromium.launch()
+        except Exception as e: pytest.skip(f'no browser: {e}')
+        yield b; b.close()
+
+
+class Stage:
+    def __init__(self, browser, S, base, n=5):
+        self.S, self.base = S, base; self.s = S.create('Cambridge Judge EMBA', PRE); self.toks = [S.join(self.s['code'])['token'] for _ in range(n)]
+        self.ctx = browser.new_context(viewport={'width': 1280, 'height': 720}); self.errors = []; self.pg = self.open(self.ctx)
+    def open(self, ctx):
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: self.errors.append(str(e))); blob = base64.urlsafe_b64encode(json.dumps({**self.s, 'public': 'https://a-b.trycloudflare.com'}).encode()).decode().rstrip('=')
+        pg.goto(self.base + '/show#launch=' + blob); pg.wait_for_function('() => window.show', timeout=20000); return pg
+    def step(self, pg=None): return (pg or self.pg).evaluate('show.steps[show.at]')
+    def name(self, pg=None): return self.step(pg)['name']
+    def answer(self):
+        st = self.step(); f = cl.CHALLENGES[st['id']]['format'] if st['kind'] == 'open' else ''
+        for t in self.toks if f else (): self.S.submit(self.s['code'], t, {'rank': [1, 2, 0], 'multi': [0, 1], 'choice': 1, 'poll': 0}.get(f, 40), None, st['id'])
+    def forward(self, twice=False):
+        i = self.pg.evaluate('show.at'); t = time.time()
+        while self.pg.evaluate('show.at') == i and time.time() - t < 9:
+            self.pg.keyboard.press('PageDown')
+            if twice: self.pg.wait_for_timeout(100); self.pg.keyboard.press('PageDown')
+            self.pg.wait_for_timeout(150)
+        return self.pg.evaluate('show.at') - i
+    def until(self, name):
+        for _ in range(60):
+            if self.name() == name: return
+            self.answer(); assert self.forward() == 1, self.name()
+        raise AssertionError(name)
+    def keys(self, *k):
+        for x in k: self.pg.keyboard.press(x)
+        self.pg.wait_for_timeout(700)
+
+
+def test_forward_alone_plays_the_whole_session_and_a_double_press_skips_nothing(show, browser):
+    st = Stage(browser, *show); n = st.pg.evaluate('show.steps.length'); seen = [st.name()]
+    while st.pg.evaluate('show.at') < n - 1:
+        st.answer(); assert st.forward(twice=True) == 1, st.name(); seen.append(st.name())
+        if len(seen) == 15: st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); assert st.name() == seen[-1]   # a reload stays where it was
+    assert seen[0] == 'Page 1' and seen[-1] == 'Page 17' and 'Join screen' in seen, seen
+    r = st.S.state(st.s['code'], admin=True); assert sorted(r['revealed']) == sorted(set(cl.PRESETS[PRE]['ids']) - {'mm-class-dilemma-poll'}) and not st.errors, st.errors
+
+
+def test_jumps_back_a_backup_page_a_second_window_and_the_spare_decision(show, browser):
+    st = Stage(browser, *show); d3 = 'Seeing peers’ choices'; st.until(d3)
+    st.keys('1', '8', 'Enter'); assert st.pg.evaluate("document.querySelector('#deck').classList.contains('on')") and st.name() == d3
+    st.keys('PageDown'); assert st.pg.evaluate("document.querySelector('#game').classList.contains('on')") and st.name() == d3   # the backup page hands back to the open decision
+    st.keys('1', '2', 'Enter'); assert st.name() == d3 and 'Reveal the open decision first' in st.pg.text_content('#note')
+    st.until(d3 + ', result'); st.pg.wait_for_timeout(2300); st.keys('PageUp'); assert st.name() == 'Page 6'   # back never reopens a decision
+    st.keys('PageDown'); assert st.name() == d3 + ', result' and st.S.state(st.s['code'], admin=True)['phase'] == 'revealed'
+    other = browser.new_context(viewport={'width': 1280, 'height': 720}); pg = st.open(other); assert st.name(pg) == d3 + ', result'; other.close()   # another browser opens where the class is
+    st.pg.wait_for_timeout(1800); st.keys('1', '3', 'Enter'); assert st.name() == 'Page 13'; st.keys('s'); assert 'Four honesty messages' in st.pg.text_content('#note')
+    st.forward(); assert st.step()['id'] == 'dimant-requiem-forecast' and st.S.state(st.s['code'], admin=True)['challenge'] == 'dimant-requiem-forecast'
+    assert 'Decision 7 of 8' in st.pg.frame_locator('#game').locator('.stage-kick').text_content()
+    st.keys('s'); assert 'already seen' in st.pg.text_content('#note') and st.step()['id'] == 'dimant-requiem-forecast'
+    st.keys('t'); assert 'Page 13' in st.pg.text_content('#times') and not st.errors, st.errors

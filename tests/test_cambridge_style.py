@@ -96,8 +96,8 @@ def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('Sending enough back (complying) was cheap in some rounds and costly in others.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 22: the options say cheap or costly, so nobody carries a definition
-    assert c['options'][0] == 'Fine plus “most others comply”, when complying was costly' and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
+    assert c['scene'].count('Sending back enough to comply cost them little.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 43: one situation, so nobody holds two factors in mind; the costly case is the surprise on page 14
+    assert c['options'][0] == 'Small fine plus “most others comply”' and c['options'][c['answer']] == 'Small fine plus “most think it’s right”' and 'costly' not in ' '.join(c['options'])
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
 
@@ -137,7 +137,7 @@ def test_room_screens_use_plain_labels_loop_10():
 # Loop 11
 def test_d8_stem_cannot_score_a_chance_difference_as_wrong():
     c = C['dimant-deviant-choice']
-    assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Fine plus “most think it’s right”, when complying was cheap'
+    assert 'clearly raised the share sent back' in c['question'] and c['options'][c['answer']] == 'Small fine plus “most think it’s right”'
     assert c['explain'].endswith('No other option clearly raised it.')
 
 
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 108 ' in t and (ROOT / 'VERSION').read_text().strip() == "108"
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 109 ' in t and (ROOT / 'VERSION').read_text().strip() == "109"
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():

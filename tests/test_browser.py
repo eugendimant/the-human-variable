@@ -893,9 +893,9 @@ def test_console_runs_the_sequence_in_order(browser, tmp_path):
     try:
         inst = page(browser); inst.goto(base + '/classroom'); inst.fill('#title', 'x'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
         inst.wait_for_selector('.seq-pos'); seq = cl.PRESETS['cambridge-emba-2027']['ids']
-        polls = [i for i in seq if cl.CHALLENGES[i]['format'] == 'poll']; scored = [i for i in seq if i not in polls]
+        polls = [i for i in seq if cl.CHALLENGES[i]['format'] == 'poll' and not cl.CHALLENGES[i].get('own')]; scored = [i for i in seq if cl.CHALLENGES[i]['format'] != 'poll']
         for k, cid in enumerate(seq, 1):   # scored decisions and class polls are counted apart: "Decision 3 of 8", "Poll 1 of 2"
-            pos = f'Poll {polls.index(cid) + 1} of {len(polls)}' if cid in polls else f'Decision {scored.index(cid) + 1} of {len(scored)}'
+            pos = cl.CHALLENGES[cid]['title'] if cl.CHALLENGES[cid].get('own') else f'Poll {polls.index(cid) + 1} of {len(polls)}' if cid in polls else f'Decision {scored.index(cid) + 1} of {len(scored)}'
             b = inst.locator('.stage [data-open], .card [data-open]').first
             assert b.get_attribute('data-open') == cid and b.text_content().strip() == 'Next: ' + cl.CHALLENGES[cid]['title'] and inst.text_content('.seq-pos').strip() == pos
             b.click(); inst.wait_for_selector('text=Answers are open.')
@@ -1101,7 +1101,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 else: e = c['estimate']; a = e['min'] + e.get('step', 1) * rnd.randrange(int((e['max'] - e['min']) / e.get('step', 1)) + 1)
                 S.submit(code, t, a)
             inst.reload(); inst.wait_for_selector('.stage-h'); meta = inst.text_content('.stage-meta')
-            assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta)
+            assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta or 'Your own fix' in meta)
             assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
             S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(900)
             small = [(round(s, 1), t) for s, t in inst.evaluate(scan) if s < 19.9]
@@ -1393,7 +1393,7 @@ def test_loop9_projector_phone_and_launcher_text(browser, tmp_path):
         assert ph.locator('.follow details').count() >= 1   # the follow-up questions stay
         # D8: stakes defined once, the options use the two words
         S.control(code, key, 'open', 'dimant-deviant-choice'); ph.wait_for_selector('.opt', timeout=10000)
-        assert ph.inner_text('#view').count('Sending enough back (complying) was cheap in some rounds and costly in others.') == 1
+        assert ph.inner_text('#view').count('Sending back enough to comply cost them little.') == 1
         # a reopened tab is the same participant as soon as the first tab has closed; a second tab beside a live one is a new participant
         num = lambda pg: str(pg.evaluate(f"sessionStorage.getItem('thv:room:{code}:n')"))
         n1 = num(ph); ph.wait_for_timeout(2500)
@@ -1802,7 +1802,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
     app.STORE = S = cl.Store(tmp_path / 'l16.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
-    figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('49%', '29%'), 'biz05': ('0.98', '0.10'),
+    figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('49%', '29%'), 'dimant-observability-choice': ('$0.82', '$0.72', '$1.09'),
                'bz08': ('7.25', '12.5', '15.25', 'one centre of six'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
     probe = """() => { const z = +document.body.style.zoom || 1, R = e => e.getBoundingClientRect(), px = e => { const v = e.ownerSVGElement; return parseFloat(getComputedStyle(e).fontSize) * (v ? R(v).width / v.viewBox.baseVal.width : z) };
       const min = q => { const a = [...document.querySelectorAll(q)].map(px); return a.length ? Math.min(...a) : null }, p = [...document.querySelectorAll('.stg-panel')].map(R);
@@ -1817,10 +1817,11 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
             S.control(code, key, 'reveal')
             for w, h, pg in pages:
                 pg.reload(); pg.wait_for_selector('.stg'); pg.wait_for_timeout(500); m = pg.evaluate(probe); t = pg.inner_text('.stg').replace('\u00a0', ' ')
+                if c.get('own'): assert m['bottom'] <= h + 1 and m['sh'] <= h + 1 and all(o in t for o in c['options']) and c['boundary'] not in t and not pg.errors, (m, t); continue   # four questions and the room's dots, no study panel
                 assert m['num'] >= 32 * h / 720 - .1 and m['lab'] >= 20 * h / 720 - .1 and m['head'] >= 37 * h / 720 * .95, (cid, w, m)
                 assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .9, (cid, w, m)
                 assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
-                assert m['panels'] == (1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
+                assert m['panels'] == (0 if c.get('own') else 1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
                 assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)
                 if cid in figures: assert all(v in pg.inner_text('.stg-panel:last-child') for v in figures[cid]), (cid, t)
                 if cid == 'civic-wallet-rank': assert 'put' not in pg.inner_text('.stg-panel:first-child').lower() and 'cash' not in pg.inner_text('.stg-panel:first-child')   # the room's panel names no wallet
@@ -1860,7 +1861,7 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
     app.STORE = S = cl.Store(tmp_path / 'l16r.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'; ids = cl.PRESETS['cambridge-emba-2027']['ids']
-    wrong = {'civic-wallet-rank': [1, 0, 2], 'dimant-proximity-estimate': 120, 'dimant-polarizednorms-choice': 1, 'biz05': [1, 2], 'bz08': 90}
+    wrong = {'civic-wallet-rank': [1, 0, 2], 'dimant-proximity-estimate': 120, 'dimant-polarizednorms-choice': 1, 'dimant-observability-choice': 90, 'bz08': 90}
     def room(answers):
         s = S.create('x', 'cambridge-emba-2027'); toks = [S.join(s['code'])['token'] for _ in range(10)]
         for cid in ids:
@@ -1872,7 +1873,7 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
     def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(2400)
     try:
         for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'They spread out towards both ends', 'They gathered in the middle, around 2')),
-                         ('biz05', ('100%', 'No face: light users used more', 'No face: heavy users used more')), ('bz08', ('100%', 'False', 'said the claim was true'))):
+                         ('dimant-observability-choice', ('100%', 'False', 'said the claim was true')), ('bz08', ('100%', 'False', 'said the claim was true'))):
             pg = room({cid: (wrong[cid], 10)}); press(pg)
             assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
             t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and (cl.CHALLENGES[cid]['stage']['question'] if cl.CHALLENGES[cid]['format'] == 'estimate' else cl.CHALLENGES[cid]['forecast']['claim'] if cl.CHALLENGES[cid]['format'] == 'forecast' else cl.CHALLENGES[cid]['question']).replace('\u00a0', ' ') in t, (cid, t)
