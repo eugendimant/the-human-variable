@@ -420,3 +420,15 @@ def test_the_closing_question_is_unscored_and_repeats_the_four_questions_of_the_
     store.control(code, key, 'open', 'own-fix-poll'); [store.submit(code, t, a) for t, a in zip(toks, (0, 3, 3))]; store.control(code, key, 'reveal')   # it opens after the results
     assert store.aggregate(code, 'own-fix-poll')['counts'] == [1, 0, 0, 2]
     after = store.scoreboard(code); assert after['n_decisions'] == before['n_decisions'] and [x['id'] for x in after['decisions']] == ['bz08']
+
+
+def test_own_words_and_names_reach_the_presenter_alone(store):
+    s = store.create('x', 'cambridge-emba-2027'); code, key = s['code'], s['secret']; toks = [store.join(code, n)['token'] for n in ('Amara', 'Ben', '')]
+    store.control(code, key, 'open', 'bz08'); [store.submit(code, t, a, note='not asked for') for t, a in zip(toks, (100, 0, 100))]
+    assert store.state(code, True)['voices'] == []   # nobody is named while a question is open
+    store.control(code, key, 'reveal'); right = store.state(code, True)['voices']; assert len(right) == 1 and right[0]['name'] in ('Amara', 'Ben') and set(right[0]) == {'number', 'name'}
+    store.control(code, key, 'open', 'own-fix-poll'); store.submit(code, toks[0], 3, note='  Late   fee for expenses <b>' + 'x' * 60); store.submit(code, toks[1], 0)
+    v = store.state(code, True)['voices']; assert [(x['name'], x['answer'], bool(x['note'])) for x in v] == [('Amara', 3, True), ('Ben', 0, False)] and len(v[0]['note']) <= cl.NOTE_MAX + 1 and v[0]['note'].startswith('Late fee for expenses')
+    assert 'voices' not in store.state(code) and 'Late fee' not in json.dumps(store.state(code)) and store.my_note(code, toks[0], 'own-fix-poll') == v[0]['note'] and store.my_note(code, toks[1], 'own-fix-poll') == ''
+    csv = store.export_csv(code, key); assert csv.splitlines()[0].endswith(',note') and csv.count('Late fee') == 1 and 'not asked for' not in csv
+    store.control(code, key, 'end'); assert not store.db().execute('SELECT * FROM notes').fetchall()

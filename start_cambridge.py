@@ -7,7 +7,7 @@ Press Ctrl+C or type quit and press Enter to stop everything and remove the temp
 server and the tunnel, but Windows then skips the clean-up, so the folder stays in the temporary folder until the next launch removes it.
 """
 from __future__ import annotations
-import base64, json, os, platform, queue, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser
+import base64, json, os, platform, queue, random, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -133,7 +133,7 @@ def find_deck(root: Path = ROOT) -> Path | None:
 
 def server_env(passcode: str, port: int, data_dir: Path) -> dict:
     """The environment of the game server: loopback only, this launch's passcode and port, and the data folder outside the game folder."""
-    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''))
+    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''), THV_SPARE_LINKS='1')
 
 
 def free_port(start: int = 8502) -> int:
@@ -241,13 +241,13 @@ def interstitial(final_url: str, body: str, long_url: str) -> bool:
     return 'preview' in head and ('tinyurl' in head or 'is.gd' in head)
 
 
-def shorten(long_url: str, code: str, opener=urllib.request.urlopen) -> str:
+def shorten(long_url: str, code: str, opener=urllib.request.urlopen, again: bool = False) -> str:
     """A short, typable address for the join link, from a free shortener that needs no account. Returns '' when none answers.
 
     is.gd first, with a readable alias (thv plus the room code), then is.gd with its own alias, then TinyURL. The result is only used
     when it redirects to the join page and that page is not a preview or warning page, so a refused or broken short link never reaches the projector."""
     q = urllib.parse.quote(long_url, safe='')
-    alias = 'thv' + ''.join(c for c in code.lower() if c.isalnum())
+    alias = 'thv' + ''.join(c for c in code.lower() if c.isalnum()) + (str(secrets.randbelow(90) + 10) if again else '')   # the first alias is taken when the class moves to its second link
     tries = [f'https://is.gd/create.php?format=simple&url={q}&shorturl={alias}', f'https://is.gd/create.php?format=simple&url={q}',
              f'https://tinyurl.com/api-create.php?url={q}']
     for api in tries:
@@ -309,9 +309,9 @@ def load_check(public: str, port: int, passcode: str, people: int = 40, seconds:
 
 
 def key_action(line: str):
-    """What a line typed in the black window does: 'new' starts a fresh session, 'test' sends forty simulated laptops through the public link, 'quit' ends the class, an empty line opens the show again, "console" opens the two-window spare, anything else is ignored."""
+    """What a line typed in the black window does: 'new' starts a fresh session, 'rehearse' starts one with thirty simulated students in it, 'test' sends forty simulated laptops through the public link, 'quit' ends the class, an empty line opens the show again, "console" opens the two-window spare, anything else is ignored."""
     word = line.strip().lower()
-    return word if word in ('new', 'test') else 'quit' if word == 'quit' else 'open' if word == '' else 'console' if word == 'console' else None
+    return word if word in ('new', 'test', 'rehearse') else 'quit' if word == 'quit' else 'open' if word == '' else 'console' if word == 'console' else None
 
 
 REOPEN_GAP = 5.0   # seconds: a second Enter inside this window is ignored, so a double press never opens two consoles
@@ -322,12 +322,100 @@ def reopen_ok(now: float, last: float, gap: float = REOPEN_GAP) -> bool:
     return now - last >= gap
 
 
-def tunnel_down_lines(local: str) -> list:
-    """What the black window says when only the public link has stopped. The game server and every answer stay; the console still works on this laptop."""
-    return ['', 'THE PUBLIC LINK IS DOWN. The laptops in the room can no longer reach the game, and a new link would be a new address.',
-            'The game server is still running and no answer has been lost. Press Enter here to open the console on this laptop and download the answers (CSV).',
-            f'  Console on this laptop: {local}/classroom',
-            'Type quit and press Enter to stop everything and remove the temporary answers folder.']
+def tunnel_down_lines() -> list:
+    """What the black window says when every public link has stopped. A new one is already being opened, and the server keeps the class and every answer."""
+    return ['', 'THE PUBLIC LINK STOPPED. A new one opens by itself and its address appears on the projector. No answer has been lost.']
+
+
+class Links:
+    """The public addresses of one class. Two tunnels lead to the same server. The laptops know both and change over by themselves when one stops,
+    and a new tunnel then takes its place. The projector shows the short address of the one that newcomers should use."""
+    def __init__(self, exe: str, port: int, passcode: str):
+        self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.next_try, self.checked = exe, port, passcode, [], '', '', 0.0, 0.0
+
+    def open(self) -> str:
+        """Start one tunnel and wait until it answers. Returns its address, or raises SystemExit with a plain message."""
+        p = subprocess.Popen([self.exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+        t = {'p': p, 'url': '', 'bad': 0}; self.tunnels.append(t)
+        try:
+            url = tunnel_url(iter(p.stdout.readline, ''))
+            if not get_ok(url + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
+            if url in self.up(): raise SystemExit('The same address came back.')
+        except BaseException:
+            self.close(t); raise
+        t['url'] = url; self.public = self.public or url
+        return url
+
+    def close(self, t: dict) -> None:
+        if t in self.tunnels: self.tunnels.remove(t)
+        if t['p'].poll() is None: t['p'].terminate()
+
+    def up(self) -> list: return [t['url'] for t in self.tunnels if t['url'] and t['p'].poll() is None]
+
+    def tell(self) -> None:
+        """Hand the addresses to the game server on this laptop, which passes them to the laptops in the room and to the projector."""
+        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'public': self.public, 'short': self.short}).encode()
+        try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{self.port}/api/links', method='POST', headers={'Content-Type': 'application/json'}, data=body), timeout=5).read()
+        except OSError: pass
+
+    def tend(self, code: str, now: float) -> list:
+        """One look at the tunnels. Returns the lines to print, usually none."""
+        said = []
+        if now - self.checked >= 15 and len(self.up()) > 1:   # a tunnel that runs but no longer answers is replaced, as long as the other one does answer
+            self.checked = now
+            for t in list(self.tunnels): t['bad'] = 0 if get_ok(t['url'] + '/api/health', 1) else t['bad'] + 1
+            if any(t['bad'] == 0 for t in self.tunnels):
+                for t in [t for t in self.tunnels if t['bad'] >= 3]: self.close(t)
+        had = bool(self.tunnels)
+        for t in [t for t in self.tunnels if t['p'].poll() is not None]: self.close(t)
+        if had and not self.tunnels: said += tunnel_down_lines(); self.next_try = 0
+        if len(self.tunnels) < 2 and now >= self.next_try:
+            try: self.open(); self.tell()
+            except (SystemExit, OSError): self.next_try = time.time() + (5 if not self.tunnels else 60)
+        if self.public not in self.up() and self.up():
+            self.public = self.up()[0]; self.short = shorten(f'{self.public}/?room={code}&edition=cambridge', code, again=True); self.tell()
+            said += ['The class now runs over its second link. Laptops in the room changed over by themselves.', f'  Join link for newcomers: {self.short or self.public + "/?room=" + code + "&edition=cambridge"}']
+        return said
+
+
+NAMES = 'Helena James Marcus Priya Tom Wei Fatima Oliver Chloe Daniel Sofia Ravi Anna Kofi Lena Omar Grace Hugo Mei Paul Ines Karl Yara Ben'.split()
+FIXES = [['League table of sales offices', 'List of late timesheets', 'Mail on missed deadlines', 'Dashboard of open tickets', 'Weekly ranking of branches', 'Notice on unwashed cups', 'Count of skipped checks'],
+         ['Poster on respect', 'Thank-you note for reporting errors', 'Pledge on safety', 'Award for helping other teams', 'Letter from the chair', 'Code of conduct video'],
+         ['Two signatures for every order', 'Badge check at every door', 'Fixed template for reports', 'Approval for every trip', 'Call recording', 'Mandatory weekly update'],
+         ['Fee for late expenses', 'Charge for a missed booking', 'Parking fine', 'Penalty for late invoices', 'Fee for lost badges', 'Printing charge']]
+
+
+def pretend(c: dict, before: dict, rnd: random.Random) -> dict:
+    """One simulated student's answer to a decision, in the spread that a room would show."""
+    f, n = c['format'], len(c.get('options') or [])
+    if f == 'rank': return {'answer': rnd.sample(range(n), n)}
+    if f == 'estimate': e = c['estimate']; lo, hi = e['min'], e['max']; return {'answer': int(min(hi, max(lo, 5 * round(rnd.gauss(lo + (hi - lo) * .5, (hi - lo) * .12) / 5))))}
+    if f == 'forecast': return {'answer': rnd.choice([20, 30, 60, 70, 80, 90])}
+    if c.get('compare') in before and rnd.random() < .7: return {'answer': before[c['compare']]}
+    a = rnd.randrange(n); return {'answer': a, 'note': rnd.choice(FIXES[a]) if c.get('own') and rnd.random() < .75 else ''}
+
+
+def rehearse(port: int, code: str, stop: threading.Event, pace: float = 1.0) -> None:
+    """Thirty simulated students for a rehearsal without a room: they join, and each answers every decision after ten seconds to a little over a minute."""
+    rnd = random.Random(); base = f'http://127.0.0.1:{port}/api/rooms/{code}'
+    def ask(path='', data=None, who='rehearsal'):
+        q = urllib.request.Request(base + path, data=None if data is None else json.dumps(data).encode(), headers={'Content-Type': 'application/json', 'X-Client-Id': who})
+        with urllib.request.urlopen(q, timeout=10) as r: return json.load(r)
+    room, seen, due = [], None, []
+    for i in range(30):
+        if stop.wait(.25 * pace): return
+        room.append({'who': f'rehearsal{i}', 'token': ask('/join', {'name': NAMES[i] if i < len(NAMES) else ''})['token'], 'said': {}})
+    while not stop.wait(.5 * min(1, pace)):
+        try:
+            d = ask(); c = d.get('decision') or {}
+            if d.get('phase') != 'open': seen, due = None, []; continue
+            if seen != c['id']: seen = c['id']; due = [(time.time() + pace * rnd.triangular(8, 70, 25), p) for p in room]
+            for t, p in [x for x in due if x[0] <= time.time()]:
+                due.remove((t, p)); a = pretend(c, p['said'], rnd); p['said'][seen] = a['answer']; ask('/responses', {'token': p['token'], 'challenge': seen, **a}, p['who'])
+        except urllib.error.HTTPError as e:
+            if e.code == 404: return
+        except (OSError, ValueError, KeyError): continue
 
 
 def class_link(public: str, port: int, session: dict) -> str:
@@ -351,6 +439,9 @@ def console_link(public: str, session: dict, page: str = '/classroom') -> str:
     return f'{public}{page}#launch={blob}'
 
 
+STOP = threading.Event()   # set by `quit`: the class ends, everything started here stops and the answers folder goes
+
+
 def main() -> None:
     os.chdir(ROOT)
     disable_quick_edit()   # first, so a click in the black window during the 30 to 90 seconds before READY cannot pause the launcher
@@ -360,60 +451,75 @@ def main() -> None:
     clean_stale_data_dirs()   # folders an earlier launch left behind when its window was closed with the X
     data_dir = fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (Ctrl+C, quit, or the server stopping)
     env = server_env(passcode, port, data_dir)
-    procs = []
+    STOP.clear(); links = None
+    serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env)
     try:
         say('Starting the game server on this laptop ...')
-        procs.append(subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env))
+        server = serve()
         if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
-        exe = cloudflared()
+        links = Links(cloudflared(), port, passcode)
         say('Opening the public link (Cloudflare, free, no account) ...')
-        cf = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
-        procs.append(cf)
-        public = tunnel_url(iter(cf.stdout.readline, ''))
-        say('Waiting until the public link answers ...')
-        if not get_ok(public + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
-        session = create_session(port, passcode, public)
-        open_console(class_link(public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
+        links.open()
+        session = create_session(port, passcode, links.public); links.short = session.get('short', ''); links.tell()
+        open_console(class_link(links.public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
         say('')
         for line in ready_lines(build_id(), find_deck() is not None): say(line)
-        for line in join_lines(public, session): say(line)
+        for line in join_lines(links.public, session): say(line)
         say(f'  Room code:   {session["code"]}')
         say('If you close the browser tab, click this window and press Enter once. It opens again at the same place.')
-        say('To start a fresh session instead, type new and press Enter.')
+        say('To practise alone, type rehearse and press Enter. Thirty simulated students join and answer.')
+        say('To start a fresh session, type new and press Enter.')
         say('Keep this window open during the class. Closing it ends the class link, and the room would have to join again.')
-        link = {'base': public, 'up': True, 'quit': False}   # the address the console opens at: the public one, or this laptop's own once the tunnel has stopped
+        guests = threading.Event()   # set when the simulated students of a rehearsal should leave
+        def fresh():
+            nonlocal session
+            guests.set(); session = create_session(port, passcode, links.public); links.short = session.get('short', ''); links.tell()
         def keys():
-            nonlocal session, opened
+            nonlocal opened, guests
             try:
                 for line in sys.stdin:
                     what = key_action(line)
-                    if what == 'quit': link['quit'] = True; return
-                    if what == 'new':
-                        if not link['up']: say('The public link is down, so a new session could not be joined from other laptops. Type quit and press Enter, then double-click again.'); continue
-                        session = create_session(port, passcode, public); say(f'New session {session["code"]}.')
-                        for ln in join_lines(public, session): say(ln)
+                    if what == 'quit': STOP.set(); return
+                    if what in ('new', 'rehearse'):
+                        fresh(); say(f'New session {session["code"]}.')
+                        if what == 'new':
+                            for ln in join_lines(links.public, session): say(ln)
+                        else:
+                            guests = threading.Event(); threading.Thread(target=rehearse, args=(port, session['code'], guests), daemon=True).start()
+                            say('REHEARSAL. Thirty simulated students are joining. For the class itself, close this window and double-click again.')
                     elif what == 'test':
                         say('Forty simulated laptops are using the public link. This takes two minutes.')
-                        try: [say(ln) for ln in load_check(public, port, passcode)]
+                        try: [say(ln) for ln in load_check(links.public, port, passcode)]
                         except Exception as e: say(f'The test could not run: {e}')
                         continue
                     elif what is None: continue   # a stray key and Enter does nothing
                     elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
-                    open_console(console_link(link['base'], session) if what == 'console' or not link['up'] else class_link(public, port, session)); opened = time.time()
+                    now = dict(session, short=links.short) if links.short else session
+                    open_console(console_link(links.public if links.up() else f'http://127.0.0.1:{port}', now) if what == 'console' else class_link(links.public, port, now)); opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
-        server, tunnel = procs
-        while server.poll() is None and not link['quit']:
-            if link['up'] and tunnel.poll() is not None:   # only the public link stopped: the server and the answers stay (loop 13)
-                link['up'] = False; link['base'] = f'http://127.0.0.1:{port}'
-                for ln in tunnel_down_lines(link['base']): say(ln)
-            time.sleep(2)
-        if link['quit']: say('Stopping the class and removing the temporary answers folder.')
+        def tend():
+            while not STOP.is_set():
+                try:
+                    for ln in links.tend(session['code'], time.time()): say(ln)
+                except Exception as e: say(f'Link check: {e}')
+                STOP.wait(2)
+        threading.Thread(target=tend, daemon=True).start()
+        falls = []
+        while not STOP.is_set():
+            if server.poll() is not None:   # the answers are in a file, so a new server carries on where the old one stopped
+                falls = [t for t in falls if time.time() - t < 60] + [time.time()]
+                if len(falls) > 5: break
+                server = serve()
+                if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
+            STOP.wait(1)
+        if STOP.is_set(): say('Stopping the class and removing the temporary answers folder.')
         else: say('The game server stopped. Close this window and double-click again. The room will need the new link.')
     except KeyboardInterrupt:
         pass
     finally:
+        STOP.set()
+        procs = [server] + ([t['p'] for t in links.tunnels] if links else [])
         for p in procs:
             if p.poll() is None: p.terminate()
         for p in procs:

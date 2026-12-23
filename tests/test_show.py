@@ -160,3 +160,33 @@ def test_a_laptop_keeps_the_findings_beside_its_own_answers(show, browser):
     with ph.expect_download(timeout=9000) as d: ph.click('[data-act=save-class]')
     h = Path(d.value.path()).read_text(encoding='utf-8'); assert d.value.suggested_filename.endswith('.html') and 'Could people push back?' in h and 'You said: 35%.' in h and 'https://doi.org/' in h and code not in h and not errs, errs
     ph.close()
+
+
+def test_the_closing_question_shows_the_rooms_own_fixes_and_h_hides_them(show, browser):
+    st = Stage(browser, *show); S, code = st.S, st.s['code']; words = ['Late fee for expenses', 'Badge check at every door', '', 'League table', '<b>Parking fine</b>']
+    st.keys('1', '6', 'Enter'); st.forward(); assert st.name() == 'Your own fix'
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.set_viewport_size({'width': 1536, 'height': 730})
+    for t, a, w in zip(st.toks, (3, 2, 1, 0, 3), words): S.submit(code, t, a, None, 'own-fix-poll', w)
+    G = st.pg.frame_locator('#game'); rv = G.locator('.own-rv')
+    d.wait_for_function("() => document.querySelector('#fixes').innerText.includes('Badge check')", timeout=9000); assert 'Badge check' not in G.locator('body').inner_text()   # the presenter reads them first
+    st.forward(); G.locator('.own-rv.named').wait_for(timeout=9000); t = rv.inner_text(); assert all(w in t for w in words)   # typed markup stays plain text
+    st.keys('h'); t = rv.inner_text(); assert 'Late fee' not in t and 'late parents' in t
+    st.keys('h'); assert 'Late fee' in rv.inner_text() and not st.errors, st.errors
+
+
+def test_a_laptop_changes_over_to_the_second_address_in_the_middle_of_a_question(show, browser, monkeypatch):
+    S, base = show; A, B = 'https://one-a.trycloudflare.com', 'https://two-b.trycloudflare.com'; dead = set()
+    monkeypatch.setattr(app, 'LINKS', {'all': [A, B], 'short': '', 'public': A, 'v': 1}); monkeypatch.setattr(app, 'CSP', app.CSP.replace("connect-src 'self'", "connect-src 'self' https://*.trycloudflare.com"))
+    s = S.create('x', PRE); ctx = browser.new_context(viewport={'width': 1536, 'height': 730}); errors = []
+    def route(r):
+        h = r.request.url.split('/')[2]
+        return r.abort() if h in dead else r.fulfill(response=r.fetch(url=r.request.url.replace('https://' + h, base)))
+    ctx.route('https://*.trycloudflare.com/**', route); pg = ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.goto(f'{A}/?room={s["code"]}&edition=cambridge'); pg.wait_for_selector('#room-name-in'); S.control(s['code'], s['secret'], 'open', 'misperceived-norms-support'); pg.wait_for_selector('#lock-btn')
+    dead.add(A[8:]); pg.locator('input[type=range]').first.fill('40'); pg.click('#lock-btn')
+    for _ in range(80):
+        if S.state(s['code'], True)['responses']: break
+        pg.wait_for_timeout(250)
+    assert S.state(s['code'], True)['responses'] == 1
+    S.control(s['code'], s['secret'], 'reveal'); pg.wait_for_selector('.lap-rv', timeout=15000); assert not errors, errors

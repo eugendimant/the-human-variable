@@ -369,3 +369,15 @@ def test_a_second_lock_returns_the_stored_answer_and_the_poll_names_it(base):
     r = urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'rl2', 'X-Room-Token': other})
     assert json.loads(urllib.request.urlopen(r, timeout=10).read())['my_answer']['answer'] is None   # one person's answer never reaches another
     assert 'my_answer' not in json.loads(urllib.request.urlopen(urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'rl3'}), timeout=10).read())   # no token, no answer
+
+def test_the_class_answers_at_both_of_its_own_addresses_and_at_no_other(base, monkeypatch):
+    A, B = 'https://one-a.trycloudflare.com', 'https://two-b.trycloudflare.com'
+    monkeypatch.setattr(app, 'PASSCODE', 'p' * 12); monkeypatch.setattr(app, 'LINKS', {'all': [], 'short': '', 'public': '', 'v': 0})
+    d = {'all': [A, B, 'https://evil.example', 'http://one-a.trycloudflare.com'], 'public': A, 'short': 'is.gd/abcde'}
+    assert req(base, '/api/links', d)[0] == 404 and req(base, '/api/links', {**d, 'passcode': 'p' * 12})[0] == 200 and app.LINKS['all'] == [A, B]
+    s = req(base, '/api/rooms', {'title': 'x', 'passcode': 'p' * 12})[1]; path = f"/api/rooms/{s['code']}"
+    def ask(origin, method='GET', p=path):
+        with urllib.request.urlopen(urllib.request.Request(base + p, headers={'Origin': origin, 'X-Client-Id': 'c'}, method=method), timeout=10) as r: return r.headers.get('Access-Control-Allow-Origin')
+    assert ask(B) == B and ask(B, 'OPTIONS') == B and ask('https://evil.example') is None and ask('https://evil.example', 'OPTIONS') is None and ask(B, p='/api/health') is None
+    mine, room = req(base, path, key=s['secret'])[1], req(base, path)[1]
+    assert mine['short'] == 'is.gd/abcde' and mine['public'] == A and room['links'] == [A, B] and 'short' not in room and 'public' not in room

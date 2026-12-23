@@ -11,6 +11,7 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 #bar{flex:1;display:flex;justify-content:space-between;align-items:center;gap:2vw}
 .fig b{display:block;font-size:min(17vh,8vw);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.fig span{font-size:2.6vh;color:#c4c7ce}
 #left{margin:auto 0}#left b{font-size:min(25vh,11.4vw)}.late b,#skip{color:#e8b23a}
+#who{flex:1;order:1;font-size:3.6vh;line-height:1.25;color:#c4c7ce;min-width:0}#ans{order:2}#who b{color:#fff}#who:empty{display:none}[hidden]{display:none!important}body.own #next-h span{display:none}body.own #left,body.own #skip{display:none}body.own #next{flex:1;aspect-ratio:auto!important;min-height:0}#fixes{position:absolute;inset:0;padding:1.4vh 1vw;overflow:hidden;background:#000;line-height:1.28}#fixes[hidden]{display:none}#fixes h3{margin:.55em 0 .1em;font-size:1em;color:#e8b23a}#fixes h3:first-child{margin-top:0}#fixes p{margin:0}#fixes b{font-weight:700}#fixes span{color:#c4c7ce}
 #skip{font-size:3.4vh;line-height:1.25;font-weight:700;margin:0 0 auto}#skip:empty{display:none}
 #keys{font-size:2.1vh;color:#c4c7ce;margin:0;white-space:nowrap}#keys b{color:#fff}
 #times{position:absolute;inset:0;z-index:5;background:#000;padding:3vh 3vw;font-size:3.5vh;columns:2;column-gap:5vw;overflow:auto}#times[hidden]{display:none}
@@ -20,9 +21,9 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 <main>
 <div><h2><span>Now</span><i id="n1" style="font-style:normal"></i></h2>
 <div class="box" id="now"><iframe id="d1" src="/show/deck" title="Slide now" tabindex="-1"></iframe><iframe id="g1" title="Game now" tabindex="-1"></iframe></div>
-<div id="bar"><div class="fig"><b id="clock"></b><span id="clock-s"></span></div><div class="fig" id="ans"><b></b><span>have answered</span></div></div></div>
-<div><h2><span>Next</span><i id="n2" style="font-style:normal"></i></h2>
-<div class="box" id="next"><iframe id="d2" src="/show/deck" title="Slide next" tabindex="-1"></iframe><div id="card" hidden></div></div>
+<div id="bar"><div class="fig"><b id="clock"></b><span id="clock-s"></span></div><div class="fig" id="ans"><b></b><span>have answered</span></div><div id="who"></div></div></div>
+<div><h2 id="next-h"><span>Next</span><i id="n2" style="font-style:normal"></i></h2>
+<div class="box" id="next"><iframe id="d2" src="/show/deck" title="Slide next" tabindex="-1"></iframe><div id="card" hidden></div><div id="fixes" hidden></div></div>
 <div class="fig" id="left"><b></b><span></span></div><p id="skip"></p><p id="keys"></p></div>
 </main><div id="times" hidden></div><p id="gone" hidden>Press M in the show to open this screen again.</p>
 <script>
@@ -30,7 +31,7 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 const $ = s => document.querySelector(s), show = () => { try { return opener && !opener.closed && opener.show } catch { return null } };
 const two = n => String(n).padStart(2, '0'), at = m => { const n = 14 * 60 + 45 + Math.floor(m); return Math.floor(n / 60) + ':' + two(((n % 60) + 60) % 60) };
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t };
-let copied = '', asked = 0;
+let copied = '', asked = 0; const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // a frame shows the projector's page at its real size, scaled to the box
 function fit(f, w, h) { const r = f.parentNode.clientWidth / w; f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${r})`; f.parentNode.style.aspectRatio = w + '/' + h }
 function slide(f, i) { const L = f.contentWindow.live; if (!L) return; if (f._i === i) return L.busy() ? L.rest() : 0; f._i = i; L.go(i, true); L.rest() }
@@ -55,9 +56,15 @@ function tick() {
   put($('#clock'), at(m)); const lag = s.lag(); put($('#clock-s'), lag > 2 ? 'late' : 'on time'); $('#clock').parentNode.classList.toggle('late', lag > 2);
   const L = $('#left'), sec = f ? (f.due - m) * 60 : (90 - m) * 60, a = Math.floor(Math.abs(sec)); put(L.querySelector('b'), (sec < 0 ? '+' : '') + Math.floor(a / 60) + ':' + two(a % 60)); L.classList.toggle('late', sec < 0);
   put(L.querySelector('span'), f ? (sec < 0 ? 'over, ' : 'left, ') + f.name + ' at ' + at(f.due) : 'left, end at 16:15');
-  $('#ans').style.visibility = !deckUp && (st.phase === 'open' || st.phase === 'closed') ? 'visible' : 'hidden'; put($('#ans b'), `${st.responses ?? 0} of ${st.participants ?? 0}`);
+  const counts = !deckUp && (st.phase === 'open' || st.phase === 'closed'); $('#ans').hidden = !counts; $('#who').hidden = counts; put($('#ans b'), `${st.responses ?? 0} of ${st.participants ?? 0}`);
+  const V = st.voices || [], named = !deckUp && st.phase === 'revealed' && V.length && V[0].answer == null ? V.map(v => v.name) : [], W = named.length ? `Right: <b>${named.slice(0, 6).map(esc).join(', ')}</b>${named.length > 6 ? ` and ${named.length - 6} more` : ''}` : '';   // people to call on
+  if ($('#who')._h !== W) $('#who').innerHTML = $('#who')._h = W;
+  const own = !deckUp && V.length && V[0].answer != null ? s.game.options(st.challenge).map((q, i) => { const p = V.filter(v => v.answer === i); return p.length ? `<h3>${esc(q)} ${p.length}</h3>${p.sort((a, b) => !a.note - !b.note).map(v => v.note ? `<p><b>${esc(v.name || 'Participant ' + v.number)}</b> ${esc(v.note)}</p>` : `<span>${esc(v.name || 'Participant ' + v.number)}, </span>`).join('').replace(/, <\/span>$/, '</span>')}` : '' }).join('') : '';
+  document.body.classList.toggle('own', !!own); if (own && f) { const z = Math.max(0, Math.floor((f.due - m) * 60)), W2 = `<b>${Math.floor(z / 60)}:${two(z % 60)}</b><br>until page 17`; if ($('#who')._h !== W2) $('#who').innerHTML = $('#who')._h = W2 }
+  const F = $('#fixes'); if (F._h !== own) { F._h = own; F.innerHTML = own; F.hidden = !own; let z = 3.4; do F.style.fontSize = z + 'vh'; while (F.scrollHeight > F.clientHeight && (z -= .1) > 1.2); if (own) put($('#n2'), 'Their fixes') }
+  if (own) put($('#n2'), 'Their fixes');
   const o = s.offer(); put($('#skip'), o ? `Press K to skip page ${o}` : '');
-  const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times']].filter(Boolean);
+  const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, own && V.some(v => v.note) ? ['H', 'hide the fixes'] : ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times']].filter(Boolean);
   const H = keys.map(([k, t]) => `<b>${k}</b> ${t}`).join('&ensp; '); if ($('#keys')._h !== H) $('#keys').innerHTML = $('#keys')._h = H;
 }
 addEventListener('keydown', e => {
