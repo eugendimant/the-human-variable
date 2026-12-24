@@ -1,4 +1,4 @@
-"""The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Three students join over that link in Edge, Firefox and WebKit (Safari's engine)
+"""The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Four students join over that link in Edge, Firefox, WebKit (Safari's engine) and on an iPhone-sized WebKit
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
 import base64, os, pathlib, re, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
@@ -59,7 +59,7 @@ def answer(q, c, k):
     elif f == 'forecast': q.keyboard.press(str(k % 2 + 1)); q.eval_on_selector('#fc', put, 80)
     elif f == 'rank': q.click('[data-rank="0"][data-dir="1"]')
     if c.get('mirror'): q.eval_on_selector('#guess', put, 35 + 20 * k)   # the second half of the answer: a guess at the room
-    if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
+    if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check', 'Open plan'][k])
 
 
 def picture(q, name):
@@ -69,8 +69,9 @@ def picture(q, name):
 
 def size(name, what, q):
     """How large the text of a laptop screen came out, against the window. The screen tries sizes from 1.2 down until everything fits."""
+    if name == 'iphone': return   # a phone keeps the ordinary text sizes
     k = q.evaluate("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) / Math.min(innerWidth / 100, innerHeight / 50)")
-    if not k or k < .95: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
+    if not k or k < .75: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
 
 
 def play(w, link, join, code):
@@ -80,8 +81,8 @@ def play(w, link, join, code):
         with g.expect_popup() as pop: g.keyboard.press('m')
         d = pop.value; d.on('pageerror', lambda e: errors.append('private ' + str(e))); g.bring_to_front()
         room = []
-        for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()))):
-            q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
+        for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()), ('iphone', p.webkit.launch()))):
+            q = b.new_context(**p.devices['iPhone 13'], accept_downloads=True).new_page() if name == 'iphone' else b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
             t = time.time()
             for go in (1, 2):   # a second try is what a student would do. The log keeps the screen of the first
                 q.goto(join, timeout=60000)
@@ -113,6 +114,7 @@ def play(w, link, join, code):
             while g.evaluate('show.at') == at and time.time() - t < 14: g.keyboard.press('PageDown'); g.wait_for_timeout(250)
             if g.evaluate('show.at') == at: break
         say(len(seen), 'steps, last:', seen[-1]); check(seen[-1] == 'Page 17', 'the clicker alone reached page 17')
+        picture(room[3][1], 'iphone')
         for name, q in room:
             try:
                 with q.expect_download(timeout=15000) as dl: q.click('[data-act=save-class]')

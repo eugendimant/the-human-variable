@@ -5,7 +5,7 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 115 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
+5. Check that the black window says READY with the build you expect (`Build 116 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Start the launcher again before the real class.
 
