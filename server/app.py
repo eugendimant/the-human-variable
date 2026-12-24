@@ -122,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
     def cross(self):
         """A page opened at one public address of this class, also one that has stopped since, may ask the class at the other one. No cookies are used, so nothing is shared beyond what the page sends itself."""
         o = self.headers.get('Origin', '')
-        if (o in LINKS['all'] or o in LINKS['past']) and CODE_RE.match(urllib.parse.urlsplit(self.path).path): self.send_header('Access-Control-Allow-Origin', o); self.send_header('Vary', 'Origin')
+        if (o in LINKS['all'] or o in LINKS.get('past', ())) and CODE_RE.match(urllib.parse.urlsplit(self.path).path): self.send_header('Access-Control-Allow-Origin', o); self.send_header('Vary', 'Origin')
 
     def do_OPTIONS(self):
         self.send_response(204); self.send_header('Content-Length', '0'); self.headers_common(); self.cross()
