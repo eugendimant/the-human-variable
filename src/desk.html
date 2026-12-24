@@ -52,7 +52,7 @@ function tick() {
   const page = deckUp ? s.deck.starts.filter(x => x <= s.deck.i + 1).length : 0;
   put($('#n1'), page ? 'Page ' + page : now.name); put($('#n2'), next ? next.name : 'End');
   const d = next && next.kind === 'deck'; $('#d2').classList.toggle('on', !!d); $('#card').hidden = !!d;
-  if (d) slide($('#d2'), next.i); else { const q = next && next.id ? s.game.ask(next.id) : {}; put($('#card'), !next ? '' : next.kind === 'open' ? q.question : next.kind === 'reveal' ? q.answer || '' : next.kind === 'close' ? 'Stop the answers' : next.kind === 'spot' ? 'What most of the room got wrong' : next.kind === 'all' ? 'All decisions and the top three' : next.name) }
+  if (d) slide($('#d2'), next.i); else { const q = next && next.id ? s.game.ask(next.id) : {}; put($('#card'), !next ? '' : next.kind === 'open' ? q.question : next.kind === 'reveal' ? q.answer || '' : next.kind === 'close' ? 'Stop the answers' : next.kind === 'spot' ? 'How often the room was right when it felt sure' : next.kind === 'all' ? 'All decisions, then third, second and first place' : next.name) }
   put($('#clock'), at(m)); const lag = s.lag(); put($('#clock-s'), lag > 2 ? 'late' : 'on time'); $('#clock').parentNode.classList.toggle('late', lag > 2);
   const L = $('#left'), sec = f ? (f.due - m) * 60 : (90 - m) * 60, a = Math.floor(Math.abs(sec)); put(L.querySelector('b'), (sec < 0 ? '+' : '') + Math.floor(a / 60) + ':' + two(a % 60)); L.classList.toggle('late', sec < 0);
   put(L.querySelector('span'), f ? (sec < 0 ? 'over, ' : 'left, ') + f.name + ' at ' + at(f.due) : 'left, end at 16:15');

@@ -366,7 +366,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 114 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
+    assert 'Build 115 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
@@ -502,6 +502,8 @@ def test_thirty_simulated_students_fill_a_rehearsal(tmp_path):
             else: pytest.fail(cid)
             if cid != 'pause': app.STORE.control(s['code'], s['secret'], 'close' if cid == 'mm-class-dilemma-poll' else 'reveal')
         assert sum(bool(v['note']) for v in app.STORE.state(s['code'], True)['voices']) > 10 and 'voices' not in app.STORE.state(s['code'])
+        rec = L.Record(srv.server_address[1], s, 'Rehearsal', tmp_path / 'class records'); assert rec.write(time.time()) and rec.path.name.startswith('Rehearsal 20')   # the presenter's own page about the class: what the room said, never who said it
+        h = rec.path.read_text(encoding='utf-8'); assert 'The fixes they named' in h and 'The middle guess was' in h and not [v['name'] for v in app.STORE.state(s['code'], True)['voices'] if v['name'] and v['name'] in h]
     finally: stop.set(); t.join(5); srv.shutdown()
     assert not t.is_alive()
 

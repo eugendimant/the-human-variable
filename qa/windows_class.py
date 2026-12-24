@@ -58,12 +58,19 @@ def answer(q, c, k):
     elif f == 'estimate': q.eval_on_selector('#est', put, 35 + 20 * k)
     elif f == 'forecast': q.keyboard.press(str(k % 2 + 1)); q.eval_on_selector('#fc', put, 80)
     elif f == 'rank': q.click('[data-rank="0"][data-dir="1"]')
+    if c.get('mirror'): q.eval_on_selector('#guess', put, 35 + 20 * k)   # the second half of the answer: a guess at the room
     if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
 
 
 def picture(q, name):
     """A small picture of a screen, written into the log."""
     say(f'PICTURE {name} ' + base64.b64encode(q.screenshot(type='jpeg', quality=45)).decode())
+
+
+def size(name, what, q):
+    """How large the text of a laptop screen came out, against the window. The screen tries sizes from 1.2 down until everything fits."""
+    k = q.evaluate("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) / Math.min(innerWidth / 100, innerHeight / 50)")
+    if not k or k < .95: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
 
 
 def play(w, link, join, code):
@@ -75,7 +82,15 @@ def play(w, link, join, code):
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()))):
             q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
-            t = time.time(); q.goto(join, timeout=60000); code and q.keyboard.type(code.lower()); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
+            t = time.time()
+            for go in (1, 2):   # a second try is what a student would do. The log keeps the screen of the first
+                q.goto(join, timeout=60000)
+                if code: q.click('#c'); q.keyboard.type(code.lower(), delay=90)   # as a person types: all five at once lost the first letter in WebKit before the field was ready
+                try: q.wait_for_selector('.room-wait', timeout=40000); break
+                except Exception:
+                    say(name, 'try', go, 'is still at', q.url.split('/?')[0], '|', q.inner_text('body')[:300].replace('\n', ' / ')); picture(q, f'{name}_join_{go}')
+                    if go == 2: raise
+            say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
         seen, shown = [], []
@@ -85,13 +100,13 @@ def play(w, link, join, code):
                 c = cl.CHALLENGES[st['id']]
                 for k, (name, q) in enumerate(room):
                     try:
-                        q.wait_for_selector('#lock-btn', timeout=15000); q.wait_for_timeout(250); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_a.png')); answer(q, c, k); q.click('#lock-btn', timeout=5000); q.wait_for_selector('text=Your answer is in', timeout=15000)
+                        q.wait_for_selector('#lock-btn', timeout=15000); q.wait_for_timeout(250); size(name, st['id'] + ' question', q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_a.png')); answer(q, c, k); q.click('#lock-btn', timeout=5000); q.wait_for_selector('text=Your answer is in', timeout=15000)
                         q.wait_for_timeout(200); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_b.png'))
-                        wide = q.evaluate('document.documentElement.scrollWidth > innerWidth + 1'); wide and fails.append(f'{name} {st["id"]}: wider than the window')
+                        size(name, st['id'], q); wide = q.evaluate('document.documentElement.scrollWidth > innerWidth + 1'); wide and fails.append(f'{name} {st["id"]}: wider than the window')
                     except Exception as e: check(False, f'{name} {st["id"]}: {str(e)[:300]}'); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_fail.png'))
             elif st['kind'] in ('reveal', 'results', 'spot', 'all'):
                 g.wait_for_timeout(2600)
-                for name, q in room: q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
+                for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
             at = g.evaluate('show.at'); t = time.time()
@@ -103,6 +118,8 @@ def play(w, link, join, code):
                 with q.expect_download(timeout=15000) as dl: q.click('[data-act=save-class]')
                 dl.value.save_as(str(OUT / f'keep_{name}.html')); t = (OUT / f'keep_{name}.html').read_text(encoding='utf-8'); check('Before your next launch' in t and len(t) > 2000, f'{name}: the page to keep')
             except Exception as e: check(False, f'{name}: the page to keep, {str(e)[:200]}')
+            with q.expect_download(timeout=15000) as dl: q.click('[data-act=remind-class]')
+            check(dl.value.suggested_filename.endswith('.ics'), f'{name}: the reminder')
         d.screenshot(path=str(OUT / 'private.png')); check(not errors, 'no page errors ' + ' / '.join(errors[:5]))
 
 
@@ -117,6 +134,7 @@ def main():
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
     w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(8)
+    kept = list((GAME.parent / 'class records').glob('Class *.html')); check(bool(kept) and 'The fixes they named' in kept[-1].read_text(encoding='utf-8'), 'the page about the class is kept')
     check(not (set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')) - before), 'the answers folder is gone')
     left = ps("Get-Process cloudflared -ErrorAction SilentlyContinue").strip(); check(not left, 'nothing keeps running ' + left[:200])
 

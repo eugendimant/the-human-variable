@@ -2099,6 +2099,26 @@
 "Should we roll this out right now?": "In training, use AI tutors that give hints rather than answers, and test skills without AI",
 "Is it ethical to act on this?": "The study records what happened. What is right is your call. What it covers: Nearly 1,000 "
 },
+"room-mirror-poll": {
+"What is the design?": "Design: A question to this room. Sample: Everyone who answers. The design follows the stud",
+"What is the sample?": "Design: A question to this room. Sample: Everyone who answers. The design follows the stud",
+"Who took part?": "Who was studied: Everyone who answers. Design: A question to this room. What the study cov",
+"How big was the effect?": "The design follows the study in Riyadh: people say what they think themselves, then guess ",
+"What should a manager do?": "What this room thinks, and what it guessed. The design follows the study in Riyadh: people",
+"Did it last?": "Three to five months later, 16.2 per cent of wives in the informed group had applied for a",
+"Does this replicate?": "The answers of the people in this room. The study itself: The design follows the study in ",
+"Was this randomized?": "Design: A question to this room. Sample: Everyone who answers. The design follows the stud",
+"What is the catch?": "What the study covers: The answers of the people in this room. The finding itself: The des",
+"Who wrote this?": "Bursztyn, González & Yanagizawa-Drott (2020), American Economic Review. Design: A question",
+"Explain it simply": "What this room thinks, and what it guessed. The design follows the study in Riyadh: people",
+"Would this work in Europe?": "What the study covers: The answers of the people in this room. Sample: Everyone who answer",
+"Was real money at stake?": "Design: A question to this room. Sample: Everyone who answers. What the study covers: The ",
+"Who benefited most?": "What this room thinks, and what it guessed. The design follows the study in Riyadh: people",
+"Was the difference significant?": "The design follows the study in Riyadh: people say what they think themselves, then guess ",
+"Should we use this when we hire?": "Before you assume what your team thinks, ask in private. Why: The design follows the study",
+"Should we roll this out right now?": "Before you assume what your team thinks, ask in private. Why: The design follows the study",
+"Is it ethical to act on this?": "The study records what happened. What is right is your call. What it covers: The answers o"
+},
 "rule-violations-honesty": {
 "What is the design?": "Design: Cross-country lab experiment. Sample: 2,568 students, 23 countries. Mean claims we",
 "What is the sample?": "Design: Cross-country lab experiment. Sample: 2,568 students, 23 countries. Mean claims we",

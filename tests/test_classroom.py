@@ -117,7 +117,7 @@ def test_student_join_does_not_revive_the_lock(tmp_path):
 def test_preset_sequence_exists_and_is_ordered():
     p = cl.PRESETS['cambridge-emba-2027']
     assert p['title'] == 'Your judgement against the evidence' and p.get('edition') == 'cambridge'
-    want = ['civic-wallet-rank', 'civic-wallet-experts', 'dimant-proximity-estimate', 'misperceived-norms-support', 'dimant-polarizednorms-choice',
+    want = ['civic-wallet-rank', 'civic-wallet-experts', 'dimant-proximity-estimate', 'misperceived-norms-support', 'room-mirror-poll', 'dimant-polarizednorms-choice',
             'mm-class-dilemma-poll', 'mm-class-dilemma-ai-poll', 'dimant-observability-choice', 'bz08', 'dimant-deviant-choice', 'own-fix-poll']
     assert p['ids'] == want   # every id is a live decision, in the owner's order
     assert [x['id'] for x in BANK['presets'] if x['id'] == p['id']] and all(i in cl.CHALLENGES for i in BANK['presets'][0]['ids'])
