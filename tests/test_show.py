@@ -189,7 +189,7 @@ def test_a_laptop_changes_over_to_the_second_address_in_the_middle_of_a_question
         if S.state(s['code'], True)['responses']: break
         pg.wait_for_timeout(250)
     assert S.state(s['code'], True)['responses'] == 1
-    S.control(s['code'], s['secret'], 'reveal'); pg.wait_for_selector('.lap-rv', timeout=15000); assert not errors, errors
+    S.control(s['code'], s['secret'], 'reveal'); pg.wait_for_selector('.lap-rv', timeout=15000); ctx.close(); assert not errors, errors
 
 
 def test_the_room_guesses_itself_and_sees_the_gap(show, browser):

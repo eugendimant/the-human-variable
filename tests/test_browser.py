@@ -1101,7 +1101,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 else: e = c['estimate']; a = e['min'] + e.get('step', 1) * rnd.randrange(int((e['max'] - e['min']) / e.get('step', 1)) + 1)
                 S.submit(code, t, a, 50 if c.get('mirror') else None)
             inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); meta = inst.text_content('.stage-meta')
-            assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta or 'Your own fix' in meta)
+            assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta or 'Your own fix' in meta or 'Now this room' in meta)
             assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
             S.control(code, key, 'reveal'); inst.reload(); inst.wait_for_selector('.stg'); inst.wait_for_timeout(900)
             small = [(round(s, 1), t) for s, t in inst.evaluate(scan) if s < 19.9]
@@ -1861,7 +1861,7 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
     app.STORE = S = cl.Store(tmp_path / 'l16r.sqlite3'); app.LIMIT = app.Limiter()
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'; ids = cl.PRESETS['cambridge-emba-2027']['ids']
-    wrong = {'civic-wallet-rank': [1, 0, 2], 'dimant-proximity-estimate': 120, 'dimant-polarizednorms-choice': 1, 'dimant-observability-choice': 90, 'bz08': 90}
+    wrong = {'civic-wallet-rank': [1, 0, 2], 'dimant-proximity-estimate': 120, 'dimant-polarizednorms-choice': 1, 'dimant-observability-choice': 70, 'bz08': 90}   # nobody was sure of the first claim, everybody of the second
     def room(answers):
         s = S.create('x', 'cambridge-emba-2027'); toks = [S.join(s['code'])['token'] for _ in range(10)]
         for cid in ids:
@@ -1873,10 +1873,10 @@ def test_loop16_results_take_two_presses_when_the_room_agreed_on_a_wrong_answer(
     def press(pg): pg.keyboard.press('Space'); pg.wait_for_timeout(2400)
     try:
         for cid, big in (('dimant-proximity-estimate', ('120', '80')), ('dimant-polarizednorms-choice', ('100%', 'They spread out towards both ends', 'They gathered in the middle, around 2')),
-                         ('dimant-observability-choice', ('100%', 'False', 'said the claim was true')), ('bz08', ('100%', 'False', 'said the claim was true'))):
+                         ('dimant-observability-choice', ('100%', 'False', 'said the claim was true')), ('bz08', ('When you felt sure, you were right 0% of the time', 'at least 80% sure of', '10 wrong'))):
             pg = room({cid: (wrong[cid], 10)}); press(pg)
             assert pg.locator('.stg-spot').count() == 1 and not pg.locator('.sb-card').count(), cid
-            t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and (cl.CHALLENGES[cid]['stage']['question'] if cl.CHALLENGES[cid]['format'] == 'estimate' else cl.CHALLENGES[cid]['forecast']['claim'] if cl.CHALLENGES[cid]['format'] == 'forecast' else cl.CHALLENGES[cid]['question']).replace('\u00a0', ' ') in t, (cid, t)
+            t = pg.inner_text('.stg-spot').replace('\u00a0', ' '); assert all(b in t for b in big) and (big[-1] if cid == 'bz08' else cl.CHALLENGES[cid]['stage']['question'] if cl.CHALLENGES[cid]['format'] == 'estimate' else cl.CHALLENGES[cid]['forecast']['claim'] if cl.CHALLENGES[cid]['format'] == 'forecast' else cl.CHALLENGES[cid]['question']).replace('\u00a0', ' ') in t, (cid, t)
             r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
             press(pg); assert pg.locator('.stg-fin').count() == 1 and not pg.locator('.stg-spot, .sb-card').count()   # the closing screen (loop 18): eight bars, the top three, one takeaway
             r = pg.evaluate(PROJ_JS); assert not r['bad'] and r['minText'] >= 19.9, (cid, r)
