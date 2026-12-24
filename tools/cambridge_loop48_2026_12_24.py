@@ -16,6 +16,7 @@ st = C['dimant-deviant-choice']['stage']; st['groups'][0]['rows'][2:] = [['Small
 V = [8.0, 16.4, 18.7]   # the simple average of the six fined centres in Table 2 of Gneezy and Rustichini (2000), checked against the weekly counts of Table 1
 dc = C['bz08']; g = dc['stage']['groups'][0]; g['label'] = 'Late parents per week, average of six centres'; dc['chart']['values'] = V; dc['chart']['note'] = 'Late parents per week, average of the six fined centres.'
 for r, v in zip(g['rows'], V): r[1:] = [v, f'{v:.1f}']
+x = C['dimant-deviant-choice']; x['explain'] = x['explain'].replace('No other option clearly raised it.', 'The fine alone gave 34.4%, and no other option clearly raised it.')
 dc['explain'] = 'In Gneezy and Rustichini’s six fined centres, late parents rose from 8.0 a week on average to 16.4 while the fine applied, and to 18.7 after it ended. Four centres without a fine did not change.'
 C['mm-class-dilemma-ai-poll']['stage']['takeaway'] = 'Test what an AI message does before you use it.'   # true whatever the room did
 C['mm-class-dilemma-ai-poll']['implication'] = 'An AI that reports what people prefer can shift choices. Test what such a message does before you use it.'

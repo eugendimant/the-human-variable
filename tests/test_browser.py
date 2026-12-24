@@ -1230,7 +1230,7 @@ def test_loop5_room_screens(browser, tmp_path):
             c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
             ph.wait_for_selector('#lock-btn', timeout=10000)
             if cid == 'civic-wallet-rank': assert 'from most to least often reported to the owner.' in ph.text_content('.q')
-            if f == 'poll': assert 'not scored' in ph.text_content('.actionbar .kicker')
+            if f == 'poll': assert ('Name your fix' if c.get('own') else 'not scored') in ph.text_content('.actionbar .kicker')
             if f == 'poll':
                 inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); assert 'Not scored.' in inst.text_content('.stage-meta')
             if f == 'multi': assert 'two' in ph.inner_text('#view').lower()   # loop 20: the laptop says how many to choose, the projector leaves it out
@@ -1932,7 +1932,7 @@ def test_loop18_class_pages_are_dark_and_open_questions_fill_the_screen(browser,
         ph.goto(f"{base}/?room={s['code']}&edition=cambridge"); ph.wait_for_selector('#lock-btn', timeout=15000)
         assert ph.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(0, 0, 0)'
         ph.eval_on_selector('#est', "e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
-        ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.lap-box', timeout=15000); ph.wait_for_timeout(900)
+        ph.wait_for_selector('text=Your answer is in'); assert ph.locator('.lap-box').count() == 2; S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.lap-end', timeout=15000); ph.wait_for_timeout(900)
         t = ph.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return [r('.lap-end').bottom/innerHeight, r('.lap-two').width/innerWidth, r('.lap-two').height/innerHeight]})()"); assert t[0] > .85 and t[1] > .85 and t[2] > .35, t   # loop 45: the result fills the laptop
         ctx.close(); pg.context.close()
     finally:
