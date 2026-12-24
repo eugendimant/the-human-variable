@@ -114,11 +114,31 @@ function table(node) {
 }
 function times() { const t = $('#times'); if (!t.hidden) { t.hidden = true; return } table(t); t.hidden = false }
 // M opens a second window for the presenter's own screen: what is up, what comes next, the clock and the answers
-let desk = null;
+let desk = null, screens = null;
+const own = () => screens.screens.find(s => s.isInternal) || screens.screens.find(s => s.isPrimary) || screens.screens[0];
+const two = () => screens && screens.screens.length > 1;
 function privately() {
-  if (document.fullscreenElement) return say('Press F first, then M.');
   if (desk && !desk.closed) { desk.focus(); return }
+  if (two()) { const s = own(); desk = open('/show/desk', 'thv-desk', `popup,left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}`); return }
+  if (document.fullscreenElement) return say('Press F first, then M.');
   const s = screen; desk = open('/show/desk', 'thv-desk', `popup,left=${(s.availLeft || 0) + 60},top=${(s.availTop || 0) + 110},width=${Math.min(1280, s.availWidth - 80)},height=${Math.min(680, s.availHeight - 160)}`);
+}
+// With a projector the show fills it and the private screen opens on the laptop, also when the cable goes in later. Chrome allows this in the window that the launcher opens, anywhere else M and F do it by hand
+let placing = 0;
+async function place() {
+  if (!two() || placing) return; placing = 1;
+  try {
+    const big = screens.screens.find(s => s !== own());
+    if (screens.currentScreen !== big || !document.fullscreenElement) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      moveTo(big.availLeft, big.availTop); await wait(500); await document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => say('Press F for full screen.'));
+    }
+    await wait(500); if (!desk || desk.closed) privately();
+  } catch { } finally { placing = 0 }
+}
+async function watch() {
+  try { if ((await navigator.permissions.query({ name: 'window-management' })).state !== 'granted') return; screens = await getScreenDetails() } catch { return }
+  let t = 0; screens.addEventListener('screenschange', () => { clearTimeout(t); t = setTimeout(place, 1500) }); await place();
 }
 function key(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
@@ -156,6 +176,6 @@ async function ready(f, what) { for (let i = 0; i < 200; i++) { try { const x = 
   if (!isDeck(steps[j]) && standing(steps[j]) !== 'here') { const h = steps.findIndex(s => !isDeck(s) && s.kind !== 'join' && standing(s) === 'here'); if (h >= 0) j = h }
   await enter(j, -1);
   window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press, key, deck, game, minutes, lag, offer, following, table, get next() { return away !== null ? steps[at] : steps[ahead()] } };
-  setInterval(pace, 5000); focus();
+  setInterval(pace, 5000); focus(); watch();
 })();
 })();

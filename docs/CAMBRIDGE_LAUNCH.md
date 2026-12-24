@@ -5,16 +5,15 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 116 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
+5. Check that the black window says READY with the build you expect (`Build 117 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
-7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Start the launcher again before the real class.
+7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Type `new` to go back to an empty class.
 
 **On the day**
-1. Connect the projector and press **Windows key + P**. Duplicate and Extend both work.
-2. Double-click **start_cambridge.bat** 15 minutes before the start. After about half a minute the show opens in Chrome on page 1.
-3. If the projector is a second screen, drag the window there. Press **F** for full screen.
-4. The forward button of the clicker runs the whole session: slides, join screen, questions, results, closing page.
-5. Keep the black window open and the lid up. The laptop stays awake.
+1. Connect the projector.
+2. Double-click **start_cambridge.bat** 15 minutes before the start. After about half a minute page 1 fills the projector and the private screen opens on the laptop. A projector that is connected later is filled as soon as Windows shows it as a second screen.
+3. The forward button of the clicker runs the whole session: slides, join screen, questions, results, closing page.
+4. Keep the black window open and the lid up. The laptop stays awake.
 
 **Keys in the show**
 
@@ -27,7 +26,7 @@
 | R | Play the picture again |
 | B | Black screen on and off |
 | T | Minutes planned and spent for each part, amber where you ran over. C copies the table |
-| M | Opens the private screen for the laptop: what is up, what comes next, the clock, how many have answered, who was right. Before F |
+| M | Opens the private screen again: what is up, what comes next, the clock, how many have answered, who was right |
 | J | Puts address and code back above the question. They leave after the second result |
 | H | Hides or shows what people wrote at the closing question |
 | K | Takes page 10, 12 or 15 out of the running order. Works only when you are more than two minutes late |
@@ -39,11 +38,13 @@ A small amber dot in the bottom right corner means that the session is more than
 Everyone opens **eugendimant.github.io/go** and types the five letters on the screen. The address is the same in every class, the code is new each time. The QR code leads a phone straight in. The private screen (M) shows address and code all session, for latecomers. Someone who joins after the first question opens shows as Participant N unless they set a name there.
 
 **If something goes wrong**
-- **Show closed:** click the black window and press **Enter** once. It opens again at the same place.
+- **Show closed:** it opens again by itself at the same place.
+- **Show or private screen on the wrong screen:** click the black window and press **Enter** once. Both open again where they belong.
 - **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
 - **A long address on the projector** (four words and `.trycloudflare.com`): the short one did not answer. The long one leads straight into the class, and the short one comes back by itself.
 - **No internet at the start:** the slides open all the same. The way in appears on the projector as soon as there is a connection.
 - **THE PUBLIC LINK STOPPED, or the game stopped:** both start again by themselves within about half a minute. A second link stands by, laptops that have joined change over to it, and every answer is kept.
-- **Black window closed:** double-click again. There is a new link and the room joins again.
+- **Black window closed, or the laptop restarted:** double-click again. Once five people have joined, the class carries on with the same code and every answer, and the laptops in the room find it by themselves within about a minute. To start afresh instead, type `new`.
+- **Double-clicked twice:** the second one only brings the show back.
 
-Answers sit in a temporary folder that is removed when you type `quit`. If you close the black window with its X, the next launch removes it. One page about each class stays in the folder `class records` beside the game folder: what the room answered and the fixes people named, without names.
+Answers sit in a temporary folder that is removed when you type `quit`. If you close the black window with its X, the folder stays for a few hours, so that the class can carry on, and a later launch removes it. One page about each class stays in the folder `class records` beside the game folder: what the room answered and the fixes people named, without names.

@@ -12,6 +12,12 @@ import shortlink as K
 
 L_SHORT = K.SHORT
 
+
+@pytest.fixture(autouse=True)
+def own_temporary_folder(tmp_path, monkeypatch):
+    """A launch looks there for a class that runs already, so tests that run side by side must not see each other."""
+    monkeypatch.setattr(L.tempfile, 'tempdir', str(tmp_path))
+
 PUBLIC = 'https://brave-lemon-quiet-river.trycloudflare.com'
 BANNER = ['2026-12-19T14:34:37Z INF Requesting new quick Tunnel on trycloudflare.com...',
           '2026-12-19T14:34:37Z INF Post "https://api.trycloudflare.com/tunnel"',
@@ -197,7 +203,7 @@ def test_without_a_short_link_the_bare_address_is_the_way_in():
     """When the short address does not answer, the room types the address of the public link and nothing behind it."""
     bare = PUBLIC[len('https://'):]
     assert L.join_lines(PUBLIC, 'AB2CD', '')[0] == f'  Join link:   {bare}'
-    assert L.join_lines(PUBLIC, 'AB2CD', K.SHORT) == ['  Join at:     eugendimant.github.io/go   Code: AB2CD', f'  Spare link:  {bare}'] and 'No public link yet' in L.join_lines('', 'AB2CD', '')[0]
+    assert L.join_lines(PUBLIC, 'AB2CD', K.SHORT) == ['  Join at:     eugendimant.github.io/go   Code: AB2CD'] and 'No public link yet' in L.join_lines('', 'AB2CD', '')[0]
 
 
 def test_only_enter_or_console_reopens_the_console():
@@ -360,13 +366,13 @@ def test_the_data_folder_is_fresh_and_outside_the_game_folder(monkeypatch, tmp_p
 
 def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
     body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
-    assert 'data_dir = fresh_data_dir()' in body and 'env = server_env(passcode, port, data_dir)' in body and 'shutil.rmtree(data_dir' in body
+    assert 'else fresh_data_dir()' in body and 'env = server_env(passcode, port, data_dir)' in body and 'shutil.rmtree(data_dir' in body
     assert body.index('fresh_data_dir()') < body.index("'server.app'")
 
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 116 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
+    assert 'Build 117 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 

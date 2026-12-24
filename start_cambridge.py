@@ -7,7 +7,7 @@ Press Ctrl+C or type quit and press Enter to stop everything and remove the temp
 server and the tunnel, but Windows then skips the clean-up, so the folder stays in the temporary folder until the next launch removes it.
 """
 from __future__ import annotations
-import base64, json, os, platform, queue, random, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, json, os, platform, queue, random, re, secrets, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
 from shortlink import publish
@@ -49,6 +49,63 @@ def open_console(url: str) -> None:
         except OSError: pass
     say(NO_CHROME)
     webbrowser.open(url)
+
+
+def two_screens(done: list = []) -> None:
+    """Windows: a projector that shows the same picture as the laptop becomes a second screen, as with Windows key + P and Extend. Done once, so it never argues with the presenter. With one screen nothing happens."""
+    if os.name != 'nt' or done: return
+    try:
+        import ctypes
+        u, paths, modes = ctypes.windll.user32, ctypes.c_uint32(), ctypes.c_uint32()
+        if u.GetSystemMetrics(80) == 1 and u.GetDisplayConfigBufferSizes(2, ctypes.byref(paths), ctypes.byref(modes)) == 0 and paths.value > 1:   # one picture on two screens
+            done.append(1); u.SetDisplayConfig(0, None, 0, None, 0x80 | 0x4); time.sleep(3)
+    except Exception: done.append(1)
+
+
+class Show:
+    """The window with the slides and the game, in a Chrome of its own: no other tabs, no notices, and with the leave to put itself on the projector and the private screen on the laptop.
+    There is only ever one: opening it again closes the one before, and it comes back at the same place."""
+    FLAGS = ['--no-first-run', '--no-default-browser-check', '--disable-search-engine-choice-screen', '--hide-crash-restore-bubble', '--disable-popup-blocking', '--disable-features=Translate',
+             '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+
+    def __init__(self, folder: Path): self.folder, self.p, self.url, self.opened, self.again = folder, None, '', 0.0, []
+
+    def open(self, url: str) -> None:
+        chrome = find_chrome(); self.close(); self.clear(); self.url, self.opened = url, time.time()
+        if not chrome or '/show#' not in url: return open_console(url)
+        two_screens(); prefs = self.folder / 'Default' / 'Preferences'
+        try:
+            if not prefs.exists():
+                here = {f'http://127.0.0.1:{n},*': {'setting': 1} for n in range(8502, 8552)}
+                prefs.parent.mkdir(parents=True, exist_ok=True); prefs.write_text(json.dumps({'profile': {'content_settings': {'exceptions': {'window_placement': here, 'automatic_fullscreen': here}}}}), encoding='utf-8')
+            self.p = subprocess.Popen([chrome, *self.FLAGS, *shlex.split(os.environ.get('THV_CHROME', '')), f'--user-data-dir={self.folder}', f'--app={url}'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError: self.p = None; open_console(url)
+
+    def close(self) -> None:
+        """Ask first, so that Chrome writes down where the show stands."""
+        p, self.p = self.p, None
+        if not p or p.poll() is not None: return
+        if os.name == 'nt': subprocess.run(['taskkill', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else: p.terminate()
+        try: p.wait(4)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            try: p.wait(4)
+            except subprocess.TimeoutExpired: pass
+
+    def clear(self) -> None:
+        """After a closed black window the show of before still stands there, in a Chrome that nobody looks after. Only a Chrome with this very folder is stopped."""
+        if self.p or not self.folder.exists(): return
+        name = self.folder.parent.name
+        cmd = ['pkill', '-f', name] if os.name != 'nt' else ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='chrome.exe'\" | Where-Object { $_.CommandLine -like '*" + name + "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"]
+        try: subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15); time.sleep(.5)
+        except (OSError, subprocess.SubprocessError): pass
+
+    def gone(self, now: float) -> bool:
+        """True when the window was closed or Chrome stopped. After four times in a minute it stays closed."""
+        if not self.p or self.p.poll() is None: return False
+        self.p = None
+        self.again = [t for t in self.again if now - t < 60] + [now]; return len(self.again) < 4
 
 
 def build_id() -> str:
@@ -123,6 +180,61 @@ def fresh_data_dir(root: Path = ROOT) -> Path:
     return d
 
 
+class Seat:
+    """A small file in the answers folder that says which class runs there. A second double-click finds it and opens the show of the running class instead of starting another one,
+    and a launch after a closed window or a restarted laptop finds the class that was interrupted."""
+    ALIVE, RESUME = 6.0, 45 * 60   # seconds since the last sign of life: running, and worth carrying on
+
+    def __init__(self, folder: Path): self.file, self.d = folder / 'class.json', {}
+
+    def save(self, **d) -> None:
+        self.d.update(d); tmp = self.file.with_suffix('.tmp')
+        try: tmp.write_text(json.dumps(self.d), encoding='utf-8'); tmp.replace(self.file)
+        except OSError: pass
+
+    def beat(self) -> None:
+        try: os.utime(self.file)
+        except OSError: pass
+
+    def moves(self) -> bool:
+        """A class that runs gives a sign every two seconds. One whose window was closed a moment ago does not."""
+        def last():
+            try: return self.file.stat().st_mtime
+            except OSError: return 0
+        t0, end = last(), time.time() + self.ALIVE
+        while time.time() < end:
+            if last() > t0: return True
+            time.sleep(.3)
+        return False
+
+    def asked(self) -> bool:
+        """A second double-click has asked for the show."""
+        f = self.file.with_name('open')
+        if not f.exists(): return False
+        try: f.unlink()
+        except OSError: pass
+        return True
+
+    @classmethod
+    def found(cls, now: float) -> list:
+        """Every class in the temporary folder with its age in seconds, the newest first."""
+        out = []
+        for f in Path(tempfile.gettempdir()).glob('thv_data_*/class.json'):
+            try: s = cls(f.parent); s.d = json.loads(f.read_text(encoding='utf-8')); out.append((now - f.stat().st_mtime, s))
+            except (OSError, ValueError): continue
+        return sorted(out, key=lambda x: x[0])
+
+
+def carry_on(port: int, old: dict) -> bool:
+    """Is the interrupted class worth carrying on? Five people or more have joined and the results are not out yet. A test with one phone and a rehearsal always start afresh."""
+    if old.get('kind') != 'Class' or not old.get('session'): return False
+    try:
+        q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{old['session']['code']}", headers={'X-Instructor-Key': old['session']['secret']})
+        with urllib.request.urlopen(q, timeout=5) as r: d = json.load(r)
+    except (OSError, ValueError, KeyError): return False
+    return d.get('participants', 0) >= 5 and d.get('phase') != 'results'
+
+
 def find_deck(root: Path = ROOT) -> Path | None:
     """The slides for the one-window show: the newest *_live.html in the game's own slides folder (the update copies them there) or beside the game folder.
     They are never part of the repository. None when there are none, and then the console opens as before."""
@@ -141,6 +253,7 @@ def server_env(passcode: str, port: int, data_dir: Path) -> dict:
 def free_port(start: int = 8502) -> int:
     for port in range(start, start + 50):
         with socket.socket() as s:
+            if os.name != 'nt': s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # connections of the class before that are still closing do not count
             try: s.bind(('127.0.0.1', port)); return port
             except OSError: continue
     raise SystemExit('No free port between 8502 and 8551.')
@@ -244,7 +357,7 @@ def join_lines(public: str, code: str, short: str) -> list:
     """What the black window says about the way in. The bare address of the public link leads into the class too, so it stands in when the short one does not work."""
     bare = public[len('https://'):]
     if not bare: return ['  No public link yet. A new try starts every few seconds, and the way in then appears on the projector.']
-    return [f'  Join at:     {short}   Code: {code}', f'  Spare link:  {bare}'] if short else [f'  Join link:   {bare}', '  The short address does not answer. The projector shows this one until it does.']
+    return [f'  Join at:     {short}   Code: {code}'] if short else [f'  Join link:   {bare}', '  The short address does not answer. The projector shows this one until it does.']
 
 
 def load_check(public: str, port: int, passcode: str, people: int = 40, seconds: float = 120) -> list:
@@ -271,7 +384,7 @@ def load_check(public: str, port: int, passcode: str, people: int = 40, seconds:
     with ThreadPoolExecutor(people) as ex: got = sum(ex.map(laptop, range(people)))
     lat.sort(); slow = lat[int(len(lat) * .95)] if lat else 0
     out = [f'{got} of {people} laptops joined and answered. {len(lat)} requests, 95 in 100 within {slow:.1f} seconds, {len(bad)} failed.']
-    return out + (['The link is ready for the room.'] if got == people and len(bad) <= len(lat) / 200 and slow < 3 else ['The link struggled. Double-click again for a new one and repeat the test.', *sorted(set(bad))[:3]])
+    return out + (['The link is ready for the room.'] if got == people and len(bad) <= len(lat) / 200 and slow < 3 else ['The link struggled. Type quit, double-click again and repeat the test.', *sorted(set(bad))[:3]])
 
 
 def key_action(line: str):
@@ -298,6 +411,7 @@ class Links:
     and a new tunnel then takes its place. The projector shows the short address, which is the same in every class, and the code (shortlink.py)."""
     def __init__(self, exe: str, port: int, passcode: str):
         self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.code, self.next_try, self.checked = exe, port, passcode, [], '', '', '', 0.0, 0.0
+        self.past = []   # every address this class has had: a page that was opened at one of them may still ask
         self.left, self.next_left = [], 0.0   # the addresses that the short one leads to, and when they are due again
 
     def open(self) -> str:
@@ -312,7 +426,7 @@ class Links:
             if url in self.up(): raise SystemExit('The same address came back.')
         except BaseException:
             self.close(t); raise
-        t['url'] = url; self.public = self.public or url
+        t['url'] = url; self.public = self.public or url; self.past = ([url] + self.past)[:20]
         return url
 
     def close(self, t: dict) -> None:
@@ -323,21 +437,22 @@ class Links:
 
     def tell(self) -> None:
         """Hand the addresses to the game server on this laptop, which passes them to the laptops in the room and to the projector."""
-        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'public': self.public, 'short': self.short, 'code': self.code}).encode()
+        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'past': self.past, 'public': self.public, 'short': self.short, 'code': self.code}).encode()
         try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{self.port}/api/links', method='POST', headers={'Content-Type': 'application/json'}, data=body), timeout=5).read()
         except OSError: pass
 
     def shorten(self, now: float) -> None:
-        """Leave today's addresses behind the short one: at the start, when they change and every hour. Until a try succeeds the projector shows an address that works."""
-        if not self.up(): return
-        short = publish(self.code, self.up())
-        if short: self.left, self.next_left = self.up(), now + 3600
+        """Leave today's address behind the short one: at the start, when it changes and every hour. Until a try succeeds the projector shows an address that works.
+        Everybody is sent to the same address, so that a closed tab, opened again, is the same person."""
+        if self.public not in self.up(): return
+        short = publish(self.code, [self.public])
+        if short: self.left, self.next_left = [self.public], now + 3600
         else: self.next_left = now + 30
         self.short = short or (self.short if set(self.left) & set(self.up()) else '')
 
     def tend(self, now: float) -> list:
         """One look at the tunnels. Returns the lines to print, usually none."""
-        said = []
+        said, moved = [], False
         if now - self.checked >= 15 and len(self.up()) > 1:   # a tunnel that runs but no longer answers is replaced, as long as the other one does answer
             self.checked = now
             for t in list(self.tunnels): t['bad'] = 0 if get_ok(t['url'] + '/api/health', 1) else t['bad'] + 1
@@ -347,16 +462,17 @@ class Links:
         for t in [t for t in self.tunnels if t['p'].poll() is not None]: self.close(t)
         if had and not self.tunnels: said += tunnel_down_lines(); self.next_try = 0
         if len(self.tunnels) < 2 and now >= self.next_try:
-            try: self.open(); self.next_left = 0; self.tell()
+            try: self.open(); self.tell()
             except (SystemExit, OSError): self.next_try = time.time() + (5 if not self.tunnels else 60)
+        if self.public not in self.up() and self.up():
+            self.public = self.up()[0]; self.next_left = 0; moved = True
         if self.up() and now >= self.next_left:
             old = self.short; self.shorten(now)
             if self.short != old: self.tell()
             if self.short and not old and not first: said.append(join_lines(self.public, self.code, self.short)[0])
         if first and self.public: said += ['The public link is there.', *join_lines(self.public, self.code, self.short)]
-        if self.public not in self.up() and self.up():
-            self.public = self.up()[0]; self.tell()
-            said += ['The class now runs over its second link. Laptops in the room changed over by themselves.'] + ([] if self.short else [f'  Join link for newcomers: {self.public[len("https://"):]}'])
+        if moved:
+            self.tell(); said += ['The class now runs over its second link. Laptops in the room changed over by themselves.'] + ([] if self.short else [f'  Join link for newcomers: {self.public[len("https://"):]}'])
         return said
 
 
@@ -430,7 +546,7 @@ def class_link(public: str, port: int, session: dict) -> str:
 def ready_lines(build: str, show: bool) -> list:
     """What the black window says at READY."""
     if show:
-        return [f'READY. Build {build}. The slides are open in your browser. Press M there for your private screen, and F for full screen. The clicker runs the whole session.']
+        return [f'READY. Build {build}. The show is open. With a projector it fills the projector, and your private screen is on the laptop. The clicker runs the whole session.']
     return [f'READY. Build {build}. The instructor console is open in your browser. Click Projector view.']
 
 
@@ -440,6 +556,15 @@ def console_link(public: str, session: dict, page: str = '/classroom') -> str:
     return f'{public}{page}#launch={blob}'
 
 
+def finished(port: int, session: dict) -> bool:
+    """The results are out: a show that is closed now stays closed."""
+    try:
+        q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{session['code']}", headers={'X-Instructor-Key': session['secret']})
+        with urllib.request.urlopen(q, timeout=5) as r: return json.load(r).get('phase') == 'results'
+    except (OSError, ValueError): return False
+
+
+RUNNING = 9   # how a second double-click ends: start_cambridge.bat then closes its window without a question
 STOP = threading.Event()   # set by `quit`: the class ends, everything started here stops and the answers folder goes
 
 
@@ -448,36 +573,43 @@ def main() -> None:
     disable_quick_edit()   # first, so a click in the black window during the 30 to 90 seconds before READY cannot pause the launcher
     if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
-    port = free_port()
     clean_stale_data_dirs()   # folders an earlier launch left behind when its window was closed with the X
-    data_dir = fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (Ctrl+C, quit, or the server stopping)
+    age, old = next(iter(Seat.found(time.time())), (9e9, None))
+    if age < Seat.ALIVE and old.moves():   # a second double-click
+        old.file.with_name('open').touch(); say('The class is already running. Its window comes to the front.'); time.sleep(4); raise SystemExit(RUNNING)
+    old = old if age < Seat.RESUME and old.d.get('kind') == 'Class' and old.d.get('session') else None
+    port = free_port(old.d['port']) if old else free_port()   # with the same port a show that is still open carries on
+    data_dir = old.file.parent if old else fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (Ctrl+C, quit, or the server stopping)
     env = server_env(passcode, port, data_dir)
-    STOP.clear(); links = None
+    STOP.clear(); links = None; seat = old or Seat(data_dir); before = dict(seat.d); seat.save(port=port); show = Show(data_dir / 'chrome')
+    threading.Thread(target=lambda: [seat.beat() for _ in iter(lambda: STOP.wait(2), True)], daemon=True).start()
     serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env)
+    ended = old is None   # an interrupted class is kept until it has ended
     try:
         say('Starting the game server on this laptop ...')
         server = serve()
         if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
-        links = Links('', port, passcode)
-        say('Opening the public link (Cloudflare, free, no account) ...')
-        try: links.open()
+        links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before)
+        if same: say(f"The class {before['session']['code']} was interrupted. It carries on with the same code and every answer. To start afresh instead, type new.")
+        else: say('Opening the public link (Cloudflare, free, no account) ...')
+        try: same or links.open()   # an interrupted class shows its slides first, and tend() brings the link
         except (SystemExit, OSError) as e: say(f'{e}\nThe slides open all the same.')   # the talk never waits for the internet: tend() keeps trying
-        def begin() -> dict:
-            s = create_session(port, passcode); links.code, links.left, links.short = s['code'], [], ''; links.shorten(time.time()); links.tell()
+        def begin(kind: str = 'Class', s: dict | None = None) -> dict:
+            s = s or create_session(port, passcode); seat.save(kind=kind, session=s, past=links.past); links.code, links.left, links.short = s['code'], [], ''; links.shorten(time.time()); links.tell()
             return dict(s, short=links.short) if links.short else s
-        session = begin()
-        open_console(class_link(links.public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
+        session = begin(s=before['session'] if same else None); seat.asked()
+        show.open(class_link(links.public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
         say('')
         for line in ready_lines(build_id(), find_deck() is not None): say(line)
         for line in join_lines(links.public, session['code'], links.short): say(line)
-        say('Tab closed? Press Enter here once and it opens at the same place.')
+        say('Show not where it should be? Press Enter here once. It opens again at the same place.')
         say('To practise, type rehearse. To start afresh, type new. To end the class, type quit.')
         say('Keep this window open during the class.')
         guests = threading.Event()   # set when the simulated students of a rehearsal should leave
         record = Record(port, session)
         def fresh(kind: str = 'Class'):
             nonlocal session, record
-            guests.set(); record.write(time.time() + 60); session = begin(); record = Record(port, session, kind)
+            guests.set(); record.write(time.time() + 60); session = begin(kind); record = Record(port, session, kind)
         def keys():
             nonlocal opened, guests
             try:
@@ -490,48 +622,55 @@ def main() -> None:
                             for ln in join_lines(links.public, session['code'], links.short): say(ln)
                         else:
                             guests = threading.Event(); threading.Thread(target=rehearse, args=(port, session['code'], guests), daemon=True).start()
-                            say('REHEARSAL. Thirty simulated students are joining. For the class itself, close this window and double-click again.')
+                            say('REHEARSAL. Thirty simulated students are joining. To go back to an empty class, type new.')
                     elif what == 'test':
                         say('Forty simulated laptops are using the public link. This takes two minutes.')
                         try: [say(ln) for ln in load_check(links.public, port, passcode)]
                         except Exception as e: say(f'The test could not run: {e}')
                         continue
                     elif what is None: continue   # a stray key and Enter does nothing
-                    elif not reopen_ok(time.time(), opened): say('The console was opened a moment ago. Wait 5 seconds before pressing Enter again.'); continue   # one press opens it; a second press must not open another
+                    elif not reopen_ok(time.time(), opened): say('The show was opened a moment ago. Wait 5 seconds, then press Enter again.'); continue   # one press opens it; a second press must not open another
                     now = dict(session, short=links.short) if links.short else session
-                    open_console(console_link(links.public if links.up() else f'http://127.0.0.1:{port}', now) if what == 'console' else class_link(links.public, port, now)); opened = time.time()
+                    if what == 'console': open_console(console_link(links.public if links.up() else f'http://127.0.0.1:{port}', now))
+                    else: show.open(class_link(links.public, port, now))
+                    opened = time.time()
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
         def tend():
             while not STOP.is_set():
                 try:
                     for ln in links.tend(time.time()): say(ln)
+                    if links.past != seat.d.get('past'): seat.save(past=list(links.past))
                 except Exception as e: say(f'Link check: {e}')
                 record.write(time.time())
                 STOP.wait(2)
         threading.Thread(target=tend, daemon=True).start()
-        falls = []
+        falls = []; ended = False
         while not STOP.is_set():
             if server.poll() is not None:   # the answers are in a file, so a new server carries on where the old one stopped
                 falls = [t for t in falls if time.time() - t < 60] + [time.time()]
                 if len(falls) > 5: break
                 server = serve()
                 if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
+            two_screens(); asked, gone = seat.asked(), show.gone(time.time())
+            again = gone and not finished(port, session)
+            if again: say('The show was closed, so it opens again. To end the class, type quit.')
+            if asked or again: show.open(class_link(links.public, port, dict(session, short=links.short) if links.short else session)); opened = time.time()
             STOP.wait(1)
         if record.write(time.time() + 60): say(f'What the room said is kept here: {record.path}')
-        if STOP.is_set(): say('Stopping the class and removing the temporary answers folder.')
-        else: say('The game server stopped. Close this window and double-click again. The room will need the new link.')
-    except KeyboardInterrupt:
-        pass
+        ended = STOP.is_set()
+        if ended: say('Stopping the class and removing the temporary answers folder.')
+        else: say('The game server stopped. Close this window and double-click again. The class carries on with the same code.')
+    except KeyboardInterrupt: ended = True
     finally:
-        STOP.set()
+        STOP.set(); show.close()
         procs = [server] + ([t['p'] for t in links.tunnels] if links else [])
         for p in procs:
             if p.poll() is None: p.terminate()
         for p in procs:
             try: p.wait(timeout=5)
             except Exception: pass
-        shutil.rmtree(data_dir, ignore_errors=True)   # best effort: the server has stopped, so the database files can go
+        if ended: shutil.rmtree(data_dir, ignore_errors=True)   # best effort: the server has stopped, so the database files can go
 
 
 if __name__ == '__main__':

@@ -405,7 +405,7 @@ function tutorChips(c, all) {   // up to seven suggestions, each one checked aga
   const base = cand.filter(q => ok(q) && (!/How long did the effect last/.test(q) || durationOk(c)));   // the duration chip only where the study answers it (review 46, m-3; review 47, m-I2)
   return all ? base : base.slice(0, 7);   // the decision's own questions are already open as the list beside it, each with its stored answer
 }
-function srcHtml(c) { const s = SOURCE[c.sources[0]] || {}; return s.authors ? `Source: <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.authors)} (${s.year}), ${esc(s.venue)}</a>.` : '' }   // every study opens at its DOI (owner, 2026-11-12)
+function srcHtml(c, link = !(EDITION && st.room)) { const s = SOURCE[c.sources[0]] || {}; if (!link) return esc(srcLine(c)); return s.authors ? `Source: <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.authors)} (${s.year}), ${esc(s.venue)}</a>.` : '' }   // every study opens at its DOI (owner, 2026-11-12). During the class it is plain text, so nobody leaves the class by a click; the page to keep has the links
 function srcLine(c) { const s = SOURCE[c.sources[0]] || {}; return s.authors ? `Source: ${s.authors} (${s.year}), ${s.venue}.` : '' }
 function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 function fmtU(v, u) { u = u || ''; return /^[$€£]/.test(u) ? u + v : v + u }   // currency before the number
@@ -736,7 +736,7 @@ function classPage() {
 <h2>${esc(own.implication)}</h2>${ownNote() ? `<p>Your fix: <strong>${esc(ownNote())}</strong></p>` : ''}<ol>${own.options.map((o, i) => `<li${i === pick ? ' class="mine"' : ''}><strong>${esc(o)}</strong><small>${esc((keep.notes || [])[i] || '')}${i === pick ? ' You wished you had asked this one.' : ''}</small></li>`).join('')}</ol>
 ${mir && BY_ID[mir.id] ? `<h2>This room about itself</h2><p>${esc(BY_ID[mir.id].question)} <strong class="in">${mir.yes}% of the room said yes.</strong>${mir.guess == null ? '' : ` You guessed ${mir.guess}%.`}</p>` : ''}
 ${keep.design ? `<h2>In your intervention design</h2><div class="two">${keep.design.map(([k, t]) => `<p><strong>${esc(k)}</strong><span>${esc(t)}</span></p>`).join('')}</div>` : ''}
-${mine.length ? `<h2>The findings and your answers</h2><ul>${mine.map(r => `<li><span><strong>${esc(r.answerTitle || r.title)}</strong><small>${srcHtml(BY_ID[r.id] || { sources: [] }).replace('Source: ', '')}</small></span><span>${esc(use(r))}<small>${classSaid(r)}${had(r)}</small></span></li>`).join('')}</ul>` : ''}
+${mine.length ? `<h2>The findings and your answers</h2><ul>${mine.map(r => `<li><span><strong>${esc(r.answerTitle || r.title)}</strong><small>${srcHtml(BY_ID[r.id] || { sources: [] }, true).replace('Source: ', '')}</small></span><span>${esc(use(r))}<small>${classSaid(r)}${had(r)}</small></span></li>`).join('')}</ul>` : ''}
 ${keep.read ? `<h2>Read next</h2><div class="two">${keep.read.map(([t, who, u]) => `<p><strong><a href="${esc(u)}">${esc(t)}</a></strong><small>${esc(who)}</small></p>`).join('')}</div>` : ''}</html>`;
 }
 // The same questions once more in four weeks: a calendar entry with the person's own fix and the question they picked
@@ -755,6 +755,23 @@ function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) 
 // The class has two public addresses. After two polls without an answer the page asks the class at the next one and stays there; nothing on the screen changes
 const roomURL = path => ((st.room && st.room.base) || '') + '/api/rooms/' + path;
 function roomNext(R) { const L = R.links || []; if (L.length) R.base = L[(L.indexOf(R.base || location.origin) + 1) % L.length]; if (R.base === location.origin) R.base = '' }
+// The laptop at the front was restarted: every known address is dead. The new one lies under the class code on the board where the short address looks too (shortlink.py, launcher/go.html), so the page finds it by itself and stays the same participant
+async function roomFind(R) {
+  const enc = new TextEncoder(), k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('thv-go-1'), iterations: 100000 }, await crypto.subtle.importKey('raw', enc.encode(R.code), 'PBKDF2', false, ['deriveBits']), 768));
+  const key = b => crypto.subtle.importKey('raw', b, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sign = async (q, d) => new Uint8Array(await crypto.subtle.sign('HMAC', q, d)), seal = await key(k.slice(32, 64)), mac = await key(k.slice(64));
+  const r = await fetch('https://ntfy.sh/thv' + [...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('') + '/json?poll=1&since=12h', { cache: 'no-store', signal: AbortSignal.timeout(8000) }); if (!r.ok) return [];
+  for (const l of (await r.text()).trim().split('\n').reverse()) {
+    let raw; try { raw = Uint8Array.from(atob(JSON.parse(l).message.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) } catch { continue }
+    const want = await sign(mac, raw.slice(16)); if (raw.length < 33 || raw.slice(0, 16).some((b, i) => b !== want[i])) continue;
+    const body = raw.slice(32); for (let i = 0; i * 32 < body.length; i++) { const pad = await sign(seal, new Uint8Array([...raw.slice(16, 32), i])); for (let j = 0; j < 32 && i * 32 + j < body.length; j++) body[i * 32 + j] ^= pad[j] }
+    return new TextDecoder().decode(body).split(' ').filter(h => /^[a-z0-9-]+\.trycloudflare\.com$/.test(h)).map(h => 'https://' + h);
+  }
+  return [];
+}
+async function roomLost(R) {   // asked every half minute at most, and never by the whole room in the same second
+  if (!R.links || Date.now() < (R.ask || 0)) return; const first = !R.ask; R.ask = Date.now() + (first ? 4000 + 8000 * Math.random() : 20000 + 15000 * Math.random()); if (first) return;
+  try { const L = await roomFind(R); if (L.length && L[0] !== (R.base || location.origin)) { R.links = [...new Set([...L, ...R.links])].slice(0, 6); R.base = L[0] } } catch { }
+}
 async function roomName(name) {   // set or clear the name on the room's results; the server cleans it (length, control characters)
   const R = st.room; if (!R) return;
   try { const r = await fetch(roomURL(`${R.code}/name`), { method: 'POST', headers: roomHeaders(true), body: JSON.stringify({ token: R.token, name: String(name || '').slice(0, 64) }) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'The name was not saved.');
@@ -805,7 +822,7 @@ async function roomPoll() {
     const r = await fetch(roomURL(`${R.code}?v=${encodeURIComponent(R.etag)}`), { headers: roomHeaders(), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
     if (r.status === 404 && /json/.test(r.headers.get('content-type') || '')) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the session. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Session ended'); return }   // a dialog, so the end is not missed
     if (!r.ok) throw Error('poll ' + r.status);   // a 429 or error body is not class state: keep the current card and answer
-    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code } R.misses = 0;   // the question screen says when the phone lost the class (review 35, m10)
+    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code; R.misses = 0; const live = qs('#room-live'); if (live) live.textContent = roomLine() } R.misses = 0; R.ask = 0;   // the question screen says when the phone lost the class (review 35, m10)
     if (d.links) R.links = d.links;
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
@@ -827,7 +844,7 @@ async function roomPoll() {
     const f = R.failed;   // a stranded answer: checked on every good poll, including an unchanged room (audit 49, M2)
     if (f && (R.challenge !== f.cid || R.phase === 'revealed')) { R.failed = null; if (st.view === 'play') render() }   // the class moved on: never file it under another decision (audit 49, M1)
     else if (f && !R.resending && R.phase === 'open' && Date.now() >= f.next && f.tries < 10) { R.resending = true; roomSubmit(f.c, f.rec, true).finally(() => { if (st.room) st.room.resending = false }) }
-  } catch { R.misses++; if (R.misses > 1) roomNext(R); if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
+  } catch { R.misses++; if (R.misses > 1) { roomNext(R); await roomLost(R) } if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
   clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
 function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw"><b>${m.matched}</b> of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
