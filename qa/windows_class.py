@@ -78,7 +78,8 @@ def play(w, link, join, code):
             q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
             t = time.time()
             for go in (1, 2):   # a second try is what a student would do. The log keeps the screen of the first
-                q.goto(join, timeout=60000); code and q.keyboard.type(code.lower())
+                q.goto(join, timeout=60000)
+                if code: q.click('#c'); q.keyboard.type(code.lower(), delay=90)   # as a person types: all five at once lost the first letter in WebKit before the field was ready
                 try: q.wait_for_selector('.room-wait', timeout=40000); break
                 except Exception:
                     say(name, 'try', go, 'is still at', q.url.split('/?')[0], '|', q.inner_text('body')[:300].replace('\n', ' / ')); picture(q, f'{name}_join_{go}')
