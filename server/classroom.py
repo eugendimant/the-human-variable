@@ -5,7 +5,7 @@ State that every participant polls is cached in memory and versioned, so 50 phon
 every two seconds cost a dictionary lookup, not a database query.
 """
 from __future__ import annotations
-import csv, hashlib, hmac, io, json, math, os, random, re, secrets, sqlite3, statistics, threading, time, unicodedata
+import csv, hashlib, hmac, html, io, json, math, os, random, re, secrets, sqlite3, statistics, threading, time, unicodedata
 from pathlib import Path
 from . import scoring
 
@@ -18,6 +18,7 @@ CHALLENGES = {c['id']: c for c in BANK['challenges'] if all(s in LIVE_SOURCES fo
 PRESETS = {p['id']: p | {'ids': [i for i in p['ids'] if i in CHALLENGES]} for p in BANK.get('presets', [])}
 NAME_MAX = 24   # a full name fits on the projected results (loop 13: 16 cut "Alexandria Konst")
 
+SURE = 80   # from this certainty on, an answer to a claim counts as given by somebody who felt sure
 NOTE_MAX = 40   # the few words in which a participant names a fix of their own
 
 def clean_name(raw, limit: int = NAME_MAX) -> str:
@@ -279,7 +280,10 @@ class Store:
         c = CHALLENGES[r[3]]
         if not scoring.valid(c, answer): raise ClassroomError('That answer does not fit this decision')
         if confidence is not None and (type(confidence) not in (int, float) or not 0 <= confidence <= 100): raise ClassroomError('Confidence must be 0 to 100')
-        confidence = None   # no format asks for it any more; a client that still sends one is not stored (owner, 2026-11-19)
+        if c.get('mirror'):   # the question about the room takes two answers: the person's own, and a guess at the share of the room
+            if confidence is None: raise ClassroomError('Add your guess about the room')
+            confidence = half_up(confidence)
+        else: confidence = None   # no other format asks for a second figure; a client that still sends one is not stored (owner, 2026-11-19)
         s = scoring.score(c, answer)
         with self.lock:
             db = self.db()
@@ -297,6 +301,10 @@ class Store:
         num = self._participant(code, token)
         r = self.db().execute('SELECT answer FROM responses WHERE code=? AND num=? AND challenge=?', (code, num, cid)).fetchone()
         return json.loads(r[0]) if r else None
+
+    def my_guess(self, code: str, token: str, cid: str):
+        r = self.db().execute('SELECT confidence FROM responses WHERE code=? AND num=? AND challenge=?', (code, self._participant(code, token), cid)).fetchone()
+        return r[0] if r else None
 
     def my_note(self, code: str, token: str, cid: str) -> str:
         r = self.db().execute('SELECT note FROM notes WHERE code=? AND num=? AND challenge=?', (code, self._participant(code, token), cid)).fetchone()
@@ -364,7 +372,12 @@ class Store:
         num = self._participant(code, token)
         tally = self._tally(code); p = tally[4].get(num)
         if not p: return None
-        return {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched'], 'room': half_up(100 * sum(r[3] for r in tally[3]) / len(tally[3]))}
+        right = {cid: [sum(r[4] for r in tally[3] if r[1] == cid), sum(1 for r in tally[3] if r[1] == cid)] for cid in tally[1]}   # for the page to keep: how many of the room had each finding right
+        out = {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched'], 'room': half_up(100 * sum(r[3] for r in tally[3]) / len(tally[3])), 'right': right}
+        for cid in tally[0]:
+            m = self.aggregate(code, cid).get('mirror') if CHALLENGES[cid].get('mirror') else None
+            if m: out['mirror'] = {'id': cid, 'yes': m['yes'], 'guess': self.my_guess(code, token, cid)}
+        return out
 
     def scoreboard(self, code: str) -> dict:
         """The room against the evidence, over every decision this session has revealed, from the stored responses.
@@ -390,7 +403,9 @@ class Store:
             if CHALLENGES[cid]['format'] == 'poll' and CHALLENGES[cid].get('compare') in CHALLENGES:
                 cmp = self.aggregate(code, cid).get('compare')
                 if cmp and cmp['both']: shift = {'both': cmp['both'], 'moved': cmp['moved']} | ({'towards': cmp['towards']} if 'towards' in cmp else {})
-        return {'answerers': len(people), 'meanMatched': sum(p['matched'] for p in people.values()) / len(people) if people else None, 'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
+        fc = [(a, CHALLENGES[cid]['forecast']['truth']) for _, cid, a, _, _ in rows if CHALLENGES[cid]['format'] == 'forecast']
+        sure = [bool(truth) == (a > 50) for a, truth in fc if max(a, 100 - a) >= SURE]   # how often people were right when they felt sure
+        return {'sure': {'n': len(sure), 'right': sum(sure), 'from': SURE}, 'answerers': len(people), 'meanMatched': sum(p['matched'] for p in people.values()) / len(people) if people else None, 'shift': shift, 'decisions': decisions, 'n_decisions': len(revealed), 'participants': len(people),
                 'meanScore': half_up(100 * sum(all_scores) / len(all_scores)) if all_scores else None,
                 'top': top, 'misses': [d['id'] for d in misses], 'gaps': [d['id'] for d in gaps], 'biggestMiss': worst['id'] if worst else None}
 
@@ -401,7 +416,7 @@ class Store:
         scored = f != 'poll'
         out = {'n': n, 'format': f, 'meanScore': half_up(100 * sum(r[2] for r in rows) / n) if n and scored else None,
                'shareCorrect': half_up(100 * sum(r[3] for r in rows) / n) if n and scored else None,
-               'meanConfidence': half_up(statistics.mean([r[1] for r in rows if r[1] is not None])) if any(r[1] is not None for r in rows) else None}
+               'meanConfidence': None if c.get('mirror') else half_up(statistics.mean([r[1] for r in rows if r[1] is not None])) if any(r[1] is not None for r in rows) else None}
         if f in ('choice', 'causal', 'multi', 'poll'):
             counts = [0] * len(c['options'])
             for a in ans:
@@ -424,7 +439,11 @@ class Store:
             out['compare'] = {'id': c['compare'], 'n': len(before), 'counts': prior, 'both': len(both), 'moved': sum(1 for k in both if before[k] != after[k]), 'bothBefore': pb, 'bothAfter': pa}
             t = c.get('messageTowards')   # the one option the message names (an editorial field): a direction exists only when the bank states it
             if type(t) is int and 0 <= t < len(c['options']): out['compare']['towards'] = sum(1 for k in both if before[k] != t and after[k] == t); out['compare']['target'] = c['options'][t]   # named on the reveal, so a direction points at an answer (loop 8)
-        elif f in ('estimate', 'forecast'):
+        if c.get('mirror') and n:   # what the room thinks, and what it guessed that it thinks
+            g = [r[1] for r in rows if r[1] is not None]; pts = {}
+            for x in g: pts[x] = pts.get(x, 0) + 1
+            out['mirror'] = {'yes': half_up(100 * out['counts'][0] / n), 'points': sorted([v, k] for v, k in pts.items()), 'median': statistics.median(g) if g else None}
+        if f in ('estimate', 'forecast'):
             lo, hi = (c['estimate']['min'], c['estimate']['max']) if f == 'estimate' else (0, 100)
             bins = 10; w = (hi - lo) / bins; hist = [0] * bins
             for a in ans: hist[min(bins - 1, int((a - lo) / w))] += 1
@@ -481,6 +500,35 @@ class Store:
             w.writerow([f'P{num:03d}', cid, safe(str(c.get('title', ''))), c.get('format', ''), a, safe(answer_text(c, json.loads(a))), '' if conf is None else conf, half_up(100 * sc), ok, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t)), safe(notes.get((num, cid), ''))])
         return buf.getvalue()
 
+    def report(self, code: str, secret: str) -> str:
+        """One page for the presenter to keep once the answers are gone: the room on each decision, its two polls, its view of itself, and the fixes it named. Totals and words only, never who wrote them."""
+        self.require_admin(code, secret); e = html.escape; db = self.db(); r = self._row(code)
+        every, revealed, names, rows, people = self._tally(code); sb = self.scoreboard(code)
+        if not every: return ''
+        part = lambda h, body: f'<h2>{e(h)}</h2>{body}' if body else ''
+        line = lambda a, b, s='': f'<li><b>{e(a)}</b><span>{e(b)}{f"<small>{e(s)}</small>" if s else ""}</span></li>'
+        done = [d for d in sb['decisions'] if d['n']]
+        said = lambda d: f"{d['popular']['label']}: {d['popular']['text']}" + (f" ({d['popular']['pct']}%)" if d['popular']['pct'] is not None else '') + '.' if d.get('popular') else ''
+        dec = ''.join(line(d['title'], f"{sum(x[4] for x in rows if x[1] == d['id'])} of {d['n']} right", ' '.join(t for t in (said(d), CHALLENGES[d['id']].get('answerTitle', '').rstrip('.') + '.') if t)) for d in done)
+        s = sb['sure']; sure = f"<p>When people were at least {s['from']}% sure, they were right in {s['right']} of {s['n']} answers.</p>" if s['n'] else ''
+        polls = ''
+        for cid in every:
+            c = CHALLENGES[cid]
+            if c['format'] != 'poll' or c.get('own'): continue
+            a = self.aggregate(code, cid); m = a.get('mirror')
+            polls += line(c['question'], f"{m['yes']}% said yes. The middle guess was {half_up(m['median'])}%." if m and m['median'] is not None else ', '.join(f'{o}: {k}' for o, k in zip(c['options'], a['counts'])) + '.', f"{a['compare']['moved']} of {a['compare']['both']} changed their answer after the message." if a.get('compare') and a['compare']['both'] else '')
+        fixes = ''
+        for cid in every:
+            c = CHALLENGES[cid]
+            if not c.get('own'): continue
+            said_ = [(json.loads(a), t or '') for a, t in db.execute('SELECT r.answer, n.note FROM responses r LEFT JOIN notes n ON n.code = r.code AND n.num = r.num AND n.challenge = r.challenge WHERE r.code=? AND r.challenge=? ORDER BY r.created', (code, cid)).fetchall()]
+            fixes = ''.join(line(o, f'{sum(1 for a, _ in said_ if a == i)} chose it', '; '.join(t for a, t in said_ if a == i and t)) for i, o in enumerate(c['options']))
+        day = time.strftime('%d %B %Y, %H:%M', time.localtime(r[6])).lstrip('0')
+        avg = f"<p>On average, people got {sb['meanMatched']:.1f} of {sb['n_decisions']} right.</p>" if sb['meanMatched'] is not None else ''
+        return ('<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The class of ' + e(day) + '</title>'
+                '<style>body{margin:0 auto;padding:40px 24px;max-width:900px;font:16px/1.45 Arial,sans-serif;color:#111}h1{font-size:28px;margin:0}h2{font-size:19px;margin:28px 0 8px}ul{list-style:none;margin:0;padding:0;border-bottom:1px solid #ccc}li{display:grid;grid-template-columns:2fr 3fr;gap:18px;border-top:1px solid #ccc;padding:9px 0;break-inside:avoid}small{display:block;color:#555;font-size:14px}</style>'
+                f'<h1>{e(r[2] or "The class")}</h1><p>{e(day)}. {len(names)} people joined.</p>' + part('The decisions', f'{avg}{sure}<ul>{dec}</ul>' if dec else '') + part('The room about itself', f'<ul>{polls}</ul>' if polls else '') + part('The fixes they named', f'<ul>{fixes}</ul>' if fixes else '') + '</html>')
+
     def purge(self):
         cutoff = time.time() - RETENTION_HOURS * 3600
         with self.lock:
@@ -493,7 +541,7 @@ class Store:
 
 def public_challenge(c: dict) -> dict:
     """Everything a participant needs to answer, nothing that reveals the answer."""
-    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare', 'message', 'own')  # concept can name the result
+    keep = ('id', 'track', 'title', 'scene', 'question', 'options', 'format', 'rankLabel', 'dag', 'case', 'study', 'classOnly', 'compare', 'message', 'own', 'mirror')  # concept can name the result
     out = {k: c[k] for k in keep if k in c}
     if c['format'] == 'estimate':
         out['estimate'] = {k: c['estimate'][k] for k in ('min', 'max', 'label', 'unit', 'step', 'tolerance') if k in c['estimate']}

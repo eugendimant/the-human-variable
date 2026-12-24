@@ -466,3 +466,15 @@ body.projector .with-code.join-slim .join-line:first-child{display:flex}
 /* the dots of the largest answer always fit the width that the question leaves them */
 .own-rv:not(.named) span{container-type:inline-size;align-content:center}.own-rv:not(.named) i{width:calc(min(var(--d),100cqw/var(--c)) - 6px);height:calc(min(var(--d),100cqw/var(--c)) - 6px)}
 .own-rv.named p{white-space:normal;max-width:300px;padding:9px 0;text-wrap:balance}   /* two short lines, so the room's own words get the width */
+/* the question about the room itself: its second half stands under the first in amber */
+.mir-ask{margin:0;color:#e8b23a;font-weight:700;font-size:28px;line-height:1.2}body.projector .join-banner+.play-grid>.card>.mir-ask{font-size:calc(var(--u)*2.5*var(--q,1));margin:calc(var(--u)*1.5) 0 0}
+/* the way in leaves the questions once everyone is in, and the question takes its line */
+body.projector .join-known{display:none!important}body.projector .join-known+.play-grid.play-grid>.card:not(:has(.rv)){min-height:calc(100vh - var(--u)*4)}
+/* how often the room was right when it felt sure: all dots light up, then the wrong answers go out */
+.sure-r{fill:#e8b23a}.sure-w{fill:#4a4d56}
+.spot-play .sure-r{animation:sure-r .7s linear calc(1.6s + var(--el)) backwards}.spot-play .sure-w{animation:sure-r 1.1s linear calc(1.6s + var(--el)) backwards}@keyframes sure-r{from{fill:#fff}}
+.stg-sure.spot-play .late{animation-delay:calc(2.6s + var(--el))}
+/* the top three arrive as a ceremony: third, second, first */
+.fin-play .fin-top li{animation:fin-in .5s ease-out calc(.7s + var(--p)*1.1s + var(--el)) backwards}@keyframes fin-in{from{opacity:0;transform:translateX(-24px)}}
+.fin-top li:first-child strong{color:#e8b23a}
+@media (prefers-reduced-motion:reduce){.spot-play :is(.sure-r,.sure-w),.fin-play .fin-top li{animation:none!important}}

@@ -893,9 +893,9 @@ def test_console_runs_the_sequence_in_order(browser, tmp_path):
     try:
         inst = page(browser); inst.goto(base + '/classroom'); inst.fill('#title', 'x'); inst.select_option('#preset', 'cambridge-emba-2027'); inst.click('text=Create the session')
         inst.wait_for_selector('.seq-pos'); seq = cl.PRESETS['cambridge-emba-2027']['ids']
-        polls = [i for i in seq if cl.CHALLENGES[i]['format'] == 'poll' and not cl.CHALLENGES[i].get('own')]; scored = [i for i in seq if cl.CHALLENGES[i]['format'] != 'poll']
+        polls = [i for i in seq if cl.CHALLENGES[i]['format'] == 'poll' and not (cl.CHALLENGES[i].get('own') or cl.CHALLENGES[i].get('mirror'))]; scored = [i for i in seq if cl.CHALLENGES[i]['format'] != 'poll']
         for k, cid in enumerate(seq, 1):   # scored decisions and class polls are counted apart: "Decision 3 of 8", "Poll 1 of 2"
-            pos = cl.CHALLENGES[cid]['title'] if cl.CHALLENGES[cid].get('own') else f'Poll {polls.index(cid) + 1} of {len(polls)}' if cid in polls else f'Decision {scored.index(cid) + 1} of {len(scored)}'
+            pos = cl.CHALLENGES[cid]['title'] if cl.CHALLENGES[cid].get('own') or cl.CHALLENGES[cid].get('mirror') else f'Poll {polls.index(cid) + 1} of {len(polls)}' if cid in polls else f'Decision {scored.index(cid) + 1} of {len(scored)}'
             b = inst.locator('.stage [data-open], .card [data-open]').first
             assert b.get_attribute('data-open') == cid and b.text_content().strip() == 'Next: ' + cl.CHALLENGES[cid]['title'] and inst.text_content('.seq-pos').strip() == pos
             b.click(); inst.wait_for_selector('text=Answers are open.')
@@ -1099,7 +1099,7 @@ def test_projector_text_is_20px_and_the_results_card_fits_at_1280x720(browser, t
                 elif f == 'rank': a = list(range(len(c['options']))); rnd.shuffle(a)
                 elif f == 'multi': a = rnd.sample(range(len(c['options'])), len(c['multiAnswers']))
                 else: e = c['estimate']; a = e['min'] + e.get('step', 1) * rnd.randrange(int((e['max'] - e['min']) / e.get('step', 1)) + 1)
-                S.submit(code, t, a)
+                S.submit(code, t, a, 50 if c.get('mirror') else None)
             inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); meta = inst.text_content('.stage-meta')
             assert 'Answers are open.' in meta and ('Decision' in meta or 'Poll' in meta or 'Your own fix' in meta)
             assert not inst.evaluate("(() => { const e = document.querySelector('.stage-meta .proj-hide'); return e && getComputedStyle(e).display !== 'none' })()")   # no format or track name on the projector
@@ -1171,7 +1171,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
             elif f == 'estimate': ph.eval_on_selector('#est', "e=>{e.value=e.min;e.dispatchEvent(new Event('input',{bubbles:true}))}")
             elif f == 'forecast': ph.keyboard.press('2'); ph.eval_on_selector('#fc', "e=>{e.value=e.max;e.dispatchEvent(new Event('input',{bubbles:true}))}")
             elif f == 'rank': ph.click('[data-rank="0"][data-dir="1"]')
-            ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(500)
+            ph.locator('#guess').count() and ph.eval_on_selector('#guess', "e=>{e.value=50;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(500)
             if cid == 'civic-wallet-experts':
                 inst.reload(); inst.wait_for_selector('.stage-h, #joined-count')
                 assert inst.text_content('.stage-h').strip() == '“' + c['forecast']['claim'] + '”' and 'Is this what the study found? Choose true or false, then how sure you are.' in inst.text_content('.fc-ask')
@@ -1184,7 +1184,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
                 elif f == 'rank': a = list(c['rankAnswer'])
                 elif f == 'multi': a = list(c['multiAnswers'])
                 else: a = c['estimate']['target']
-                S.submit(code, t, a)
+                S.submit(code, t, a, 50 if c.get('mirror') else None)
             S.control(code, key, 'reveal')
             if cid != 'mm-class-dilemma-poll':
                 ph.wait_for_selector('#r-h', timeout=15000)
@@ -1244,10 +1244,10 @@ def test_loop5_room_screens(browser, tmp_path):
             elif f == 'forecast': ph.keyboard.press('1' if c['forecast']['truth'] else '2'); ph.eval_on_selector('#fc', "e=>{e.value=e.max;e.dispatchEvent(new Event('input',{bubbles:true}))}")
             elif f == 'rank': ph.click('[data-rank="1"][data-dir="1"]')   # the second item down one place: 2 of 3 pairs in the study's order
             assert not banned.search(chrome(ph, PH)), (cid, chrome(ph, PH))
-            ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(300)
+            ph.locator('#guess').count() and ph.eval_on_selector('#guess', "e=>{e.value=50;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn'); ph.wait_for_selector('.room-wait', timeout=10000); ph.wait_for_timeout(300)
             for t in others:
                 a = 0 if f in ('choice', 'poll') else 90 if f == 'forecast' else list(c['rankAnswer']) if f == 'rank' else list(c['multiAnswers']) if f == 'multi' else c['estimate']['target']
-                S.submit(code, t, a)
+                S.submit(code, t, a, 50 if c.get('mirror') else None)
             S.control(code, key, 'reveal')
             if cid != 'mm-class-dilemma-poll': ph.wait_for_selector('#r-h', timeout=15000)
             if f == 'estimate':
@@ -1482,7 +1482,7 @@ def _loop13_room(tmp_path, name, names=('Alexandria Konstantin', 'Ola', 'Mei', '
         S.control(code, key, 'open', cid)
         c = cl.CHALLENGES[cid]
         for k, t in enumerate(toks):
-            if c['format'] == 'poll': S.submit(code, t, (k % 2), None)
+            if c['format'] == 'poll': S.submit(code, t, (k % 2), 50 if c.get('mirror') else None)
             elif c['format'] == 'estimate' and k < 4: S.submit(code, t, int(c['estimate']['min'] + (c['estimate']['max'] - c['estimate']['min']) * (0.3 + 0.1 * k)), None)
         S.control(code, key, 'reveal')
     return app, S, srv, base, s, code, key, toks
@@ -1813,7 +1813,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
         pages = [(w, h, _projected(browser, base, s, w, h)) for w, h in ((1280, 720), (1920, 1080))]
         for cid in cl.PRESETS['cambridge-emba-2027']['ids']:
             c = cl.CHALLENGES[cid]; S.control(code, key, 'open', cid)
-            for t, a in zip(toks, _answers(c, 12)): S.submit(code, t, a)
+            for t, a in zip(toks, _answers(c, 12)): S.submit(code, t, a, 50 if c.get('mirror') else None)
             S.control(code, key, 'reveal')
             for w, h, pg in pages:
                 pg.reload(); pg.wait_for_selector('.stg'); pg.wait_for_timeout(500); m = pg.evaluate(probe); t = pg.inner_text('.stg').replace('\u00a0', ' ')
@@ -1821,7 +1821,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
                 assert m['num'] >= 32 * h / 720 - .1 and m['lab'] >= 20 * h / 720 - .1 and m['head'] >= 37 * h / 720 * .95, (cid, w, m)
                 assert m['zoom'] >= .97 and m['bottom'] <= h + 1 and m['sh'] <= h + 1 and m['wide'] > .86, (cid, w, m)   # the side margins are those of the lecture slides (loop 47)
                 assert all(v == 1 for v in m['late']), (cid, m)   # a reload shows the final state at once
-                assert m['panels'] == (0 if c.get('own') else 1 if c['format'] == 'estimate' or cid.startswith('mm-class-dilemma') else 2), (cid, m)
+                assert m['panels'] == (0 if c.get('own') else 1 if c['format'] == 'estimate' or c.get('mirror') or cid.startswith('mm-class-dilemma') else 2), (cid, m)
                 assert c['stage']['takeaway'] in t and c['explain'] not in t and c['boundary'] not in t and 'Matched' not in t and 'Score' not in t, (cid, t)
                 if cid in figures: assert all(v in pg.inner_text('.stg-panel:last-child') for v in figures[cid]), (cid, t)
                 if cid == 'civic-wallet-rank': assert 'put' not in pg.inner_text('.stg-panel:first-child').lower() and 'cash' not in pg.inner_text('.stg-panel:first-child')   # the room's panel names no wallet

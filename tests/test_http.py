@@ -349,7 +349,7 @@ def test_results_hand_each_phone_its_own_average_and_no_one_elses(base):
     req(base, f'/api/rooms/{code}/control', {'action': 'reveal'}, key=key); req(base, f'/api/rooms/{code}/control', {'action': 'results'}, key=key)
     def poll(token):
         r = urllib.request.Request(base + f'/api/rooms/{code}', headers={'X-Client-Id': 'own-poll', 'X-Room-Token': token}); return json.loads(urllib.request.urlopen(r, timeout=10).read())
-    assert poll(a['token'])['mine'] == {'average': 100, 'answered': 1, 'matched': 1, 'room': 50} and poll(b['token'])['mine'] == {'average': 0, 'answered': 1, 'matched': 0, 'room': 50}
+    assert poll(a['token'])['mine'] == {'average': 100, 'answered': 1, 'matched': 1, 'room': 50, 'right': {'ai09': [1, 2]}} and poll(b['token'])['mine'] == {'average': 0, 'answered': 1, 'matched': 0, 'room': 50, 'right': {'ai09': [1, 2]}}
     assert 'mine' not in poll('forged') and 'mine' not in req(base, f'/api/rooms/{code}')[1] and 'mine' not in req(base, f'/api/rooms/{code}', key=key)[1]
 
 def test_a_second_lock_returns_the_stored_answer_and_the_poll_names_it(base):

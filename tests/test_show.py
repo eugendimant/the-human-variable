@@ -79,7 +79,7 @@ class Stage:
     def name(self, pg=None): return self.step(pg)['name']
     def answer(self):
         st = self.step(); f = cl.CHALLENGES[st['id']]['format'] if st['kind'] == 'open' else ''
-        for t in self.toks if f else (): self.S.submit(self.s['code'], t, {'rank': [1, 2, 0], 'multi': [0, 1], 'choice': 1, 'poll': 0}.get(f, 40), None, st['id'])
+        for t in self.toks if f else (): self.S.submit(self.s['code'], t, {'rank': [1, 2, 0], 'multi': [0, 1], 'choice': 1, 'poll': 0}.get(f, 40), 50 if cl.CHALLENGES[st['id']].get('mirror') else None, st['id'])
     def forward(self, twice=False):
         i = self.pg.evaluate('show.at'); t = time.time()
         while self.pg.evaluate('show.at') == i and time.time() - t < 9:
@@ -190,3 +190,41 @@ def test_a_laptop_changes_over_to_the_second_address_in_the_middle_of_a_question
         pg.wait_for_timeout(250)
     assert S.state(s['code'], True)['responses'] == 1
     S.control(s['code'], s['secret'], 'reveal'); pg.wait_for_selector('.lap-rv', timeout=15000); assert not errors, errors
+
+
+def test_the_room_guesses_itself_and_sees_the_gap(show, browser):
+    st = Stage(browser, *show); S, code, key = st.S, st.s['code'], st.s['secret']; ph = browser.new_page(viewport={'width': 1366, 'height': 641}); ph.on('pageerror', lambda e: st.errors.append(str(e)))
+    ph.goto(show[1] + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); st.keys('8', 'Enter'); st.forward(); assert st.step()['id'] == 'room-mirror-poll'
+    G = st.pg.frame_locator('#game'); G.locator('.mir-ask').wait_for(timeout=9000); assert 'What share of this room says yes?' in G.locator('.mir-ask').inner_text()
+    ph.wait_for_selector('#guess', timeout=9000); ph.keyboard.press('1'); ph.wait_for_timeout(150); assert ph.locator('#lock-btn').is_disabled()   # half an answer is not an answer
+    ph.evaluate("const e=document.querySelector('#guess');e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))"); ph.click('#lock-btn'); ph.wait_for_timeout(700)
+    with pytest.raises(cl.ClassroomError): S.submit(code, st.toks[0], 0, None, 'room-mirror-poll')
+    for t, a, g in zip(st.toks, (0, 0, 0, 0, 1), (30, 40, 50, 60, 20)): S.submit(code, t, a, g, 'room-mirror-poll')
+    st.forward(); G.locator('.stg').wait_for(timeout=9000); assert '83% of you said yes. You guessed 38%' in G.locator('body').inner_text()   # five of six, and the middle of six guesses
+    ph.wait_for_function("() => document.body.innerText.includes('More people said yes than you thought.')", timeout=9000); t = ph.inner_text('body'); assert '35%' in t and '83%' in t
+    assert S.state(code, admin=True).get('voices') in (None, []) and S.scoreboard(code)['n_decisions'] == 0 and not st.errors, st.errors   # no names, no score
+    h = S.report(code, key); assert '83% said yes. The middle guess was 38%.' in h and code not in h; ph.close()
+
+
+def test_results_say_how_often_the_room_was_right_when_it_felt_sure_and_j_brings_the_address_back(show, browser):
+    st = Stage(browser, *show); S, code = st.S, st.s['code']
+    st.until('Lost wallets, different contents'); G = st.pg.frame_locator('#game'); assert G.locator('.join-slim').is_visible()
+    for name, vals in (('What the experts expected', (90, 90, 95, 10, 10)), ('Fines for late parents', (90, 85, 80, 100, 10))):   # true, then false: three of five and one of five are sure and right
+        st.until(name)
+        for t, v in zip(st.toks, vals): S.submit(code, t, v, None, st.step()['id'])
+        st.forward()
+    st.until('Small fine, which message?'); assert G.locator('.join-slim').is_hidden(); st.keys('j'); assert G.locator('.join-slim').is_visible(); st.keys('j'); assert G.locator('.join-slim').is_hidden()
+    sb = S.scoreboard(code)['sure']; assert sb['from'] == 80 and sb['n'] >= 10 and 0 < sb['right'] < sb['n'], sb
+    st.until('Results'); t = G.locator('.stg').inner_text(); assert f"you were right {int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
+    st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); st.pg.wait_for_timeout(600); assert st.name() == 'Results'   # a reload stays on the picture
+    st.forward(); assert st.name() == 'Results, top three' and not st.errors, st.errors
+
+
+def test_a_reminder_for_the_calendar_carries_the_persons_own_fix(show, browser):
+    S, base = show; s = S.create('Cambridge Judge EMBA', PRE); code, key = s['code'], s['secret']; ph = browser.new_page(viewport={'width': 1366, 'height': 641}); errs = []; ph.on('pageerror', lambda e: errs.append(str(e)))
+    ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); S.control(code, key, 'open', 'own-fix-poll'); ph.wait_for_selector('#own-note', timeout=9000)
+    ph.fill('#own-note', 'Late fee; expenses, \\ travel'); ph.click('[data-choice="2"]'); ph.click('#lock-btn'); ph.wait_for_timeout(700); S.control(code, key, 'reveal')
+    with ph.expect_download(timeout=9000) as d: ph.click('[data-act=remind-class]')
+    raw = Path(d.value.path()).read_bytes(); t = raw.decode('utf-8'); assert d.value.suggested_filename.endswith('.ics') and all(len(l) <= 75 for l in raw.split(b'\r\n')), raw
+    u = t.replace('\r\n ', ''); day = (time.strftime('%Y%m%d', time.localtime(time.time() + 28 * 86400))); assert f'DTSTART;VALUE=DATE:{day}' in u and 'Late fee\\; expenses\\, \\\\ travel' in u and 'BEGIN:VALARM' in u and u.rstrip().endswith('END:VCALENDAR') and code not in u and not errs, (u, errs)
+    ph.close()

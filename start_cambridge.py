@@ -373,6 +373,7 @@ def pretend(c: dict, before: dict, rnd: random.Random) -> dict:
     if f == 'rank': return {'answer': rnd.sample(range(n), n)}
     if f == 'estimate': e = c['estimate']; lo, hi = e['min'], e['max']; return {'answer': int(min(hi, max(lo, 5 * round(rnd.gauss(lo + (hi - lo) * .5, (hi - lo) * .12) / 5))))}
     if f == 'forecast': return {'answer': rnd.choice([20, 30, 60, 70, 80, 90])}
+    if c.get('mirror'): return {'answer': int(rnd.random() > .85), 'confidence': int(min(95, max(10, 5 * round(rnd.gauss(55, 18) / 5))))}
     if c.get('compare') in before and rnd.random() < .7: return {'answer': before[c['compare']]}
     a = rnd.randrange(n); return {'answer': a, 'note': rnd.choice(FIXES[a]) if c.get('own') and rnd.random() < .75 else ''}
 
@@ -397,6 +398,26 @@ def rehearse(port: int, code: str, stop: threading.Event, pace: float = 1.0) -> 
         except urllib.error.HTTPError as e:
             if e.code == 404: return
         except (OSError, ValueError, KeyError): continue
+
+
+class Record:
+    """One page about the class for the presenter, kept beside the game folder: totals and the fixes people named, never who wrote them.
+    It is written again while the class runs, so it is there however the class ends."""
+    def __init__(self, port: int, session: dict, kind: str = 'Class', folder: Path | None = None):
+        self.port, self.session, self.due, self.text = port, session, 0.0, ''
+        self.path = (folder or ROOT.parent / 'class records') / f"{kind} {time.strftime('%Y-%m-%d %H.%M')} {session['code']}.html"
+
+    def write(self, now: float, gap: float = 20) -> bool:
+        """True once there is a page. Nothing is written before the first result is out."""
+        if now < self.due: return bool(self.text)
+        self.due = now + gap
+        try:
+            q = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/rooms/{self.session['code']}/report", headers={'X-Instructor-Key': self.session['secret']})
+            with urllib.request.urlopen(q, timeout=5) as r: text = json.load(r)['html']
+            if text and text != self.text:
+                self.path.parent.mkdir(parents=True, exist_ok=True); self.path.write_text(text, encoding='utf-8'); self.text = text
+        except (OSError, ValueError, KeyError): pass
+        return bool(self.text)
 
 
 def class_link(public: str, port: int, session: dict) -> str:
@@ -453,9 +474,10 @@ def main() -> None:
         say('To practise, type rehearse. To start afresh, type new. To end the class, type quit.')
         say('Keep this window open during the class.')
         guests = threading.Event()   # set when the simulated students of a rehearsal should leave
-        def fresh():
-            nonlocal session
-            guests.set(); session = begin()
+        record = Record(port, session)
+        def fresh(kind: str = 'Class'):
+            nonlocal session, record
+            guests.set(); record.write(time.time() + 60); session = begin(); record = Record(port, session, kind)
         def keys():
             nonlocal opened, guests
             try:
@@ -463,7 +485,7 @@ def main() -> None:
                     what = key_action(line)
                     if what == 'quit': STOP.set(); return
                     if what in ('new', 'rehearse'):
-                        fresh(); say(f'New session {session["code"]}.')
+                        fresh('Rehearsal' if what == 'rehearse' else 'Class'); say(f'New session {session["code"]}.')
                         if what == 'new':
                             for ln in join_lines(links.public, session['code'], links.short): say(ln)
                         else:
@@ -485,6 +507,7 @@ def main() -> None:
                 try:
                     for ln in links.tend(time.time()): say(ln)
                 except Exception as e: say(f'Link check: {e}')
+                record.write(time.time())
                 STOP.wait(2)
         threading.Thread(target=tend, daemon=True).start()
         falls = []
@@ -495,6 +518,7 @@ def main() -> None:
                 server = serve()
                 if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
             STOP.wait(1)
+        if record.write(time.time() + 60): say(f'What the room said is kept here: {record.path}')
         if STOP.is_set(): say('Stopping the class and removing the temporary answers folder.')
         else: say('The game server stopped. Close this window and double-click again. The room will need the new link.')
     except KeyboardInterrupt:

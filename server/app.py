@@ -226,8 +226,9 @@ class Handler(BaseHTTPRequestHandler):
                         except ClassroomError: pass
                         try:
                             if CHALLENGES[s['challenge']].get('own'): s['my_answer']['note'] = STORE.my_note(code, tok, s['challenge'])
+                            if CHALLENGES[s['challenge']].get('mirror'): s['my_answer']['guess'] = STORE.my_guess(code, tok, s['challenge'])
                         except ClassroomError: pass
-                    if not admin and s['phase'] == 'results' and tok:   # a participant's own record at the results, computed on the server from the same raw totals as the projector's top three
+                    if not admin and tok and (s['phase'] == 'results' or (s['phase'] == 'revealed' and CHALLENGES[s['challenge']].get('own'))):   # a participant's own record at the results, computed on the server from the same raw totals as the projector's top three
                         try: s['mine'] = STORE.mine(code, tok)
                         except ClassroomError: pass
                     return self.json(200, s)
@@ -235,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
                     data = STORE.export_csv(code, self.key()).encode('utf-8-sig')
                     self.send_response(200); self.send_header('Content-Type', 'text/csv; charset=utf-8'); self.send_header('Content-Disposition', f'attachment; filename="human-variable-{code}.csv"')
                     self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store'); self.headers_common(); self.end_headers(); self.wfile.write(data); return
+                if sub == '/report':
+                    return self.json(200, {'html': STORE.report(code, self.key())})   # as data: the launcher writes it to a file on the presenter's laptop
             self.json(404, {'error': 'Not found'})
         except ClassroomError as e: self.json(e.status, {'error': str(e)})
         except Exception: self.json(500, {'error': 'Server error'})

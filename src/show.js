@@ -134,6 +134,7 @@ function key(e) {
   else if (k === 'k' || k === 'K') drop();
   else if (k === 'm' || k === 'M') privately();
   else if (k === 'h' || k === 'H') game.hide();
+  else if (k === 'j' || k === 'J') game.join();
   else if (k === 'f' || k === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
   else if (k === 'b' || k === 'B' || k === '.') document.body.classList.toggle('off');
 }

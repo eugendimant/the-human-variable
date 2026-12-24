@@ -962,7 +962,7 @@ body.lap .a-col{min-height:0}body.lap .a-col .opts .opt>span{text-wrap:pretty}bo
 .lap-own .own-four small{color:var(--ink-2);font-size:.6em;margin-left:.8em}body.lap .lap-own .own-four{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);list-style:none;padding:0;counter-reset:n;line-height:1.2}
 body.lap .own-four li{counter-increment:n;display:grid;grid-template-columns:auto 1fr auto;gap:calc(var(--u)*1.8);align-items:center;border-top:1px solid var(--rule);font-size:calc(var(--u)*2.9);font-weight:650}
 body.lap .own-four li::before{content:counter(n);width:1.7em;height:1.7em;border-radius:50%;display:grid;place-items:center;font-size:.72em;font-weight:800;border:2px solid var(--ev);color:var(--ev-ink)}
-body.lap .own-four li.mine::before{background:var(--ev);color:#000}body.lap .own-four small{font-size:calc(var(--u)*1.7);font-weight:400;margin:0;white-space:nowrap}body.lap .own-save{margin:0}
+body.lap .own-four li.mine::before{background:var(--ev);color:#000}body.lap .own-four small{font-size:calc(var(--u)*1.7);font-weight:400;margin:0;white-space:nowrap}body.lap .own-save{margin:0;display:flex;flex-wrap:wrap;gap:calc(var(--u)*1.6)}body.lap .mir-row.conf-row{margin-top:calc(var(--u)*3)}
 body.lap .own-save .btn{font-size:calc(var(--u)*1.8);height:calc(var(--u)*5);padding:0 calc(var(--u)*2.8)}
 body.lap .room-wait:has(.room-mine){display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:calc(var(--u)*5);align-content:center;row-gap:calc(var(--u)*1.2)}
 body.lap .room-wait:has(.room-mine) .q{font-size:calc(var(--u)*3.6)}body.lap .room-wait:has(.room-mine) .q b{display:block;font-size:calc(var(--u)*15);line-height:.95;letter-spacing:-.05em;color:var(--ev-ink)}

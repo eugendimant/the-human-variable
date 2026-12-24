@@ -58,6 +58,7 @@ def answer(q, c, k):
     elif f == 'estimate': q.eval_on_selector('#est', put, 35 + 20 * k)
     elif f == 'forecast': q.keyboard.press(str(k % 2 + 1)); q.eval_on_selector('#fc', put, 80)
     elif f == 'rank': q.click('[data-rank="0"][data-dir="1"]')
+    if c.get('mirror'): q.eval_on_selector('#guess', put, 35 + 20 * k)   # the second half of the answer: a guess at the room
     if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
 
 
@@ -103,6 +104,8 @@ def play(w, link, join, code):
                 with q.expect_download(timeout=15000) as dl: q.click('[data-act=save-class]')
                 dl.value.save_as(str(OUT / f'keep_{name}.html')); t = (OUT / f'keep_{name}.html').read_text(encoding='utf-8'); check('Before your next launch' in t and len(t) > 2000, f'{name}: the page to keep')
             except Exception as e: check(False, f'{name}: the page to keep, {str(e)[:200]}')
+            with q.expect_download(timeout=15000) as dl: q.click('[data-act=remind-class]')
+            check(dl.value.suggested_filename.endswith('.ics'), f'{name}: the reminder')
         d.screenshot(path=str(OUT / 'private.png')); check(not errors, 'no page errors ' + ' / '.join(errors[:5]))
 
 
@@ -117,6 +120,7 @@ def main():
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
     w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(8)
+    kept = list((GAME.parent / 'class records').glob('Class *.html')); check(bool(kept) and 'The fixes they named' in kept[-1].read_text(encoding='utf-8'), 'the page about the class is kept')
     check(not (set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')) - before), 'the answers folder is gone')
     left = ps("Get-Process cloudflared -ErrorAction SilentlyContinue").strip(); check(not left, 'nothing keeps running ' + left[:200])
 

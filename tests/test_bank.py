@@ -200,7 +200,7 @@ def test_evidence_comes_from_versions_of_record():
     assert not bad, bad[:5]
 
 # Explanations without a number: full text not readable, so the abstract-level statement stands (docs/audit/explain_rewrites_2026_10_31.json).
-NO_NUMBER = {'social10', 'ai12', 'biz02', 'biz08', 'social04', 'social14', 'social20', 'axb11', 'axb12', 'bz14', 'bz16', 'axe08', 'axe09', 'axf04', 'own-fix-poll'}
+NO_NUMBER = {'social10', 'ai12', 'biz02', 'biz08', 'social04', 'social14', 'social20', 'axb11', 'axb12', 'bz14', 'bz16', 'axe08', 'axe09', 'axf04', 'own-fix-poll', 'room-mirror-poll'}
 GENERIC = re.compile(r"\b(research (highlights|documents|shows)|experiments link|the study found|studies show)\b", re.I)
 def test_explanations_carry_the_key_number():
     """Review 4, M7: the main teaching sentence states the result with its number, in plain words."""
