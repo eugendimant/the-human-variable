@@ -228,3 +228,23 @@ def test_a_reminder_for_the_calendar_carries_the_persons_own_fix(show, browser):
     raw = Path(d.value.path()).read_bytes(); t = raw.decode('utf-8'); assert d.value.suggested_filename.endswith('.ics') and all(len(l) <= 75 for l in raw.split(b'\r\n')), raw
     u = t.replace('\r\n ', ''); day = (time.strftime('%Y%m%d', time.localtime(time.time() + 28 * 86400))); assert f'DTSTART;VALUE=DATE:{day}' in u and 'Late fee\\; expenses\\, \\\\ travel' in u and 'BEGIN:VALARM' in u and u.rstrip().endswith('END:VCALENDAR') and code not in u and not errs, (u, errs)
     ph.close()
+
+
+def test_the_own_score_and_the_last_screen_keep_their_margins_at_every_size(show, browser):
+    S, base = show; s = S.create('Cambridge Judge EMBA', PRE); code, key = s['code'], s['secret']; ph = browser.new_page(viewport={'width': 1440, 'height': 760}); errs = []; ph.on('pageerror', lambda e: errs.append(str(e)))
+    ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); sizes = ((390, 780), (820, 700), (1024, 650), (1280, 600), (1440, 760), (1920, 950))
+    for cid in [i for i in cl.PRESETS[PRE]['ids'] if cl.CHALLENGES[i]['format'] in ('choice', 'causal', 'poll', 'forecast') and not cl.CHALLENGES[i].get('own')]:
+        S.control(code, key, 'open', cid); ph.wait_for_selector('#lock-btn', timeout=9000); ph.wait_for_timeout(150); ph.keyboard.press('1')
+        for i, v in (('#fc', 80), ('#guess', 60)): ph.locator(i).count() and ph.eval_on_selector(i, "(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", v)
+        ph.wait_for_timeout(120); ph.click('#lock-btn'); ph.wait_for_selector('text=Your answer is in', timeout=9000); S.control(code, key, 'reveal'); ph.wait_for_selector('.reveal-title,.lap-rv', timeout=9000)
+    S.control(code, key, 'results'); ph.wait_for_selector('.rm-found', timeout=9000); assert ph.locator('.rm-found li').count() >= 5
+    for w, h in sizes:
+        ph.set_viewport_size({'width': w, 'height': h}); ph.wait_for_timeout(350)
+        top, left, bottom, wide = ph.evaluate("() => { const r = document.querySelector('.rm-found').getBoundingClientRect(); return [r.top + scrollY, r.left, r.bottom + scrollY, document.documentElement.scrollWidth - innerWidth] }")
+        assert left >= 12 and wide <= 1 and top >= 12 and (w < 1000 or bottom <= h - 12), (w, h, top, left, bottom, wide)
+    S.control(code, key, 'open', 'own-fix-poll'); ph.wait_for_selector('#own-note', timeout=9000); ph.fill('#own-note', 'Late fee'); ph.click('[data-choice="0"]'); ph.click('#lock-btn'); ph.wait_for_timeout(700); S.control(code, key, 'reveal'); ph.wait_for_selector('.own-four', timeout=9000)
+    for w, h in sizes:
+        ph.set_viewport_size({'width': w, 'height': h}); ph.wait_for_timeout(350)
+        y = ph.evaluate("() => ['.lap-own h1', '.own-said', '.own-four', '.own-save'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom] })")
+        assert all(a[1] <= b[0] + 1 for a, b in zip(y, y[1:])) and (w < 1000 or y[-1][1] <= h), (w, h, y)
+    assert not errs, errs; ph.close()
