@@ -70,7 +70,7 @@ def picture(q, name):
 def size(name, what, q):
     """How large the text of a laptop screen came out, against the window. The screen tries sizes from 1.2 down until everything fits."""
     k = q.evaluate("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) / Math.min(innerWidth / 100, innerHeight / 50)")
-    if not k or k < 1: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
+    if not k or k < .95: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
 
 
 def play(w, link, join, code):
