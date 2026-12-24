@@ -10,6 +10,8 @@ from __future__ import annotations
 import base64, json, os, platform, queue, random, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
+from shortlink import publish
+
 ROOT = Path(__file__).resolve().parent
 PRESET = 'cambridge-emba-2027'
 TITLE = 'Cambridge Judge EMBA'
@@ -167,7 +169,7 @@ def cloudflared() -> str:
         socket.setdefaulttimeout(60)   # a stalled download ends in a plain message instead of waiting for ever
         urllib.request.urlretrieve(RELEASE + name, tmp)
     except OSError as e:
-        raise SystemExit(f'The download did not finish ({e}). Check the internet connection and double-click again.')
+        raise SystemExit(f'The download did not finish ({e}). Check the internet connection.')
     finally:
         socket.setdefaulttimeout(None)
     if name.endswith('.tgz'):
@@ -192,12 +194,12 @@ def tunnel_url(lines, timeout: float = 90) -> str:
     while True:
         try: line = q.get(timeout=max(0.0, end - time.time()))
         except queue.Empty:
-            raise SystemExit(f'Cloudflare did not answer in {round(timeout)} seconds. Check the internet connection, close this window and double-click again.\n' + '\n'.join(seen[-5:]))
+            raise SystemExit(f'Cloudflare did not answer in {round(timeout)} seconds. Check the internet connection.\n' + '\n'.join(seen[-5:]))
         if line is None: break
         m = URL_RE.search(line)
         if m and m.group(0) != 'https://api.trycloudflare.com': return m.group(0)
         seen.append(line.rstrip())
-    raise SystemExit('Cloudflare did not give a public link. Check the internet connection, close this window and double-click again.\n' + '\n'.join(seen[-5:]))
+    raise SystemExit('Cloudflare did not give a public link. Check the internet connection.\n' + '\n'.join(seen[-5:]))
 
 
 def keep_awake() -> None:
@@ -231,52 +233,18 @@ def get_ok(url: str, timeout: float) -> bool:
     return False
 
 
-def interstitial(final_url: str, body: str, long_url: str) -> bool:
-    """True when the page a short link ends on is a shortener's own preview or warning page and not the game.
-    A person opening the link in a browser could see such a page where a server-side redirect check does not, so the final address must be on the
-    tunnel host and the start of the page must carry no 'preview' notice from the shortener."""
-    host = lambda u: urllib.parse.urlsplit(u).netloc.lower()
-    if host(final_url) != host(long_url): return True
-    head = body.lower()
-    return 'preview' in head and ('tinyurl' in head or 'is.gd' in head)
-
-
-def shorten(long_url: str, code: str, opener=urllib.request.urlopen, again: bool = False) -> str:
-    """A short, typable address for the join link, from a free shortener that needs no account. Returns '' when none answers.
-
-    is.gd first, with a readable alias (thv plus the room code), then is.gd with its own alias, then TinyURL. The result is only used
-    when it redirects to the join page and that page is not a preview or warning page, so a refused or broken short link never reaches the projector."""
-    q = urllib.parse.quote(long_url, safe='')
-    alias = 'thv' + ''.join(c for c in code.lower() if c.isalnum()) + (str(secrets.randbelow(90) + 10) if again else '')   # the first alias is taken when the class moves to its second link
-    tries = [f'https://is.gd/create.php?format=simple&url={q}&shorturl={alias}', f'https://is.gd/create.php?format=simple&url={q}',
-             f'https://tinyurl.com/api-create.php?url={q}']
-    for api in tries:
-        try:
-            with opener(api, timeout=8) as r: short = r.read().decode('utf-8', 'replace').strip()
-        except Exception: continue
-        if not re.fullmatch(r'https://(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', short): continue
-        try:
-            with opener(short, timeout=10) as r:
-                if r.status == 200 and f'room={code}' in r.geturl() and not interstitial(r.geturl(), r.read(4096).decode('utf-8', 'replace'), long_url): return short[len('https://'):]
-        except Exception: continue
-    return ''
-
-
-def create_session(port: int, passcode: str, public: str = '') -> dict:
+def create_session(port: int, passcode: str) -> dict:
     req = urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms', method='POST', headers={'Content-Type': 'application/json'},
                                  data=json.dumps({'title': TITLE, 'passcode': passcode, 'preset': PRESET}).encode())
     with urllib.request.urlopen(req, timeout=10) as r: session = json.load(r)
-    if public.endswith('.trycloudflare.com'):
-        short = shorten(f'{public}/?room={session["code"]}&edition=cambridge', session['code'])
-        if short: session['short'] = short   # shown on the projector instead of the long tunnel address
     return session
 
 
-def join_lines(public: str, session: dict) -> list:
-    """What the black window says about the join link. The bare address of the public link leads into the class too, so it stands in when no short link came."""
+def join_lines(public: str, code: str, short: str) -> list:
+    """What the black window says about the way in. The bare address of the public link leads into the class too, so it stands in when the short one does not work."""
     bare = public[len('https://'):]
-    if session.get('short'): return [f'  Join link:   {session["short"]}', f'  Spare link:  {bare}']
-    return [f'  Join link:   {bare}', '  is.gd and TinyURL gave no shorter one today. The projector shows this address.']
+    if not bare: return ['  No public link yet. A new try starts every few seconds, and the way in then appears on the projector.']
+    return [f'  Join at:     {short}   Code: {code}', f'  Spare link:  {bare}'] if short else [f'  Join link:   {bare}', '  The short address does not answer. The projector shows this one until it does.']
 
 
 def load_check(public: str, port: int, passcode: str, people: int = 40, seconds: float = 120) -> list:
@@ -327,18 +295,20 @@ def tunnel_down_lines() -> list:
 
 class Links:
     """The public addresses of one class. Two tunnels lead to the same server. The laptops know both and change over by themselves when one stops,
-    and a new tunnel then takes its place. The projector shows the short address of the one that newcomers should use."""
+    and a new tunnel then takes its place. The projector shows the short address, which is the same in every class, and the code (shortlink.py)."""
     def __init__(self, exe: str, port: int, passcode: str):
         self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.code, self.next_try, self.checked = exe, port, passcode, [], '', '', '', 0.0, 0.0
+        self.left, self.next_left = [], 0.0   # the addresses that the short one leads to, and when they are due again
 
     def open(self) -> str:
         """Start one tunnel and wait until it answers. Returns its address, or raises SystemExit with a plain message."""
+        self.exe = self.exe or cloudflared()
         p = subprocess.Popen([self.exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
         t = {'p': p, 'url': '', 'bad': 0}; self.tunnels.append(t)
         try:
             url = tunnel_url(iter(p.stdout.readline, ''))
-            if not get_ok(url + '/api/health', 90): raise SystemExit('The public link did not answer. Close this window and double-click again.')
+            if not get_ok(url + '/api/health', 90): raise SystemExit('The public link did not answer.')
             if url in self.up(): raise SystemExit('The same address came back.')
         except BaseException:
             self.close(t); raise
@@ -357,7 +327,15 @@ class Links:
         try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{self.port}/api/links', method='POST', headers={'Content-Type': 'application/json'}, data=body), timeout=5).read()
         except OSError: pass
 
-    def tend(self, code: str, now: float) -> list:
+    def shorten(self, now: float) -> None:
+        """Leave today's addresses behind the short one: at the start, when they change and every hour. Until a try succeeds the projector shows an address that works."""
+        if not self.up(): return
+        short = publish(self.code, self.up())
+        if short: self.left, self.next_left = self.up(), now + 3600
+        else: self.next_left = now + 30
+        self.short = short or (self.short if set(self.left) & set(self.up()) else '')
+
+    def tend(self, now: float) -> list:
         """One look at the tunnels. Returns the lines to print, usually none."""
         said = []
         if now - self.checked >= 15 and len(self.up()) > 1:   # a tunnel that runs but no longer answers is replaced, as long as the other one does answer
@@ -365,15 +343,20 @@ class Links:
             for t in list(self.tunnels): t['bad'] = 0 if get_ok(t['url'] + '/api/health', 1) else t['bad'] + 1
             if any(t['bad'] == 0 for t in self.tunnels):
                 for t in [t for t in self.tunnels if t['bad'] >= 3]: self.close(t)
-        had = bool(self.tunnels)
+        had, first = bool(self.tunnels), not self.public
         for t in [t for t in self.tunnels if t['p'].poll() is not None]: self.close(t)
         if had and not self.tunnels: said += tunnel_down_lines(); self.next_try = 0
         if len(self.tunnels) < 2 and now >= self.next_try:
-            try: self.open(); self.tell()
+            try: self.open(); self.next_left = 0; self.tell()
             except (SystemExit, OSError): self.next_try = time.time() + (5 if not self.tunnels else 60)
+        if self.up() and now >= self.next_left:
+            old = self.short; self.shorten(now)
+            if self.short != old: self.tell()
+            if self.short and not old and not first: said.append(join_lines(self.public, self.code, self.short)[0])
+        if first and self.public: said += ['The public link is there.', *join_lines(self.public, self.code, self.short)]
         if self.public not in self.up() and self.up():
-            self.public = self.up()[0]; self.short = shorten(f'{self.public}/?room={code}&edition=cambridge', code, again=True); self.tell()
-            said += ['The class now runs over its second link. Laptops in the room changed over by themselves.', f'  Join link for newcomers: {self.short or self.public[len("https://"):]}']
+            self.public = self.up()[0]; self.tell()
+            said += ['The class now runs over its second link. Laptops in the room changed over by themselves.'] + ([] if self.short else [f'  Join link for newcomers: {self.public[len("https://"):]}'])
         return said
 
 
@@ -419,8 +402,8 @@ def rehearse(port: int, code: str, stop: threading.Event, pace: float = 1.0) -> 
 def class_link(public: str, port: int, session: dict) -> str:
     """What opens at READY. With slides on this laptop: the one-window show, served to this laptop alone, which knows the public address the room joins at.
     Without slides: the instructor console at the public address, as before."""
-    if find_deck() is None: return console_link(public, session)
-    return console_link(f'http://127.0.0.1:{port}', dict(session, public=public), '/show')
+    if find_deck() is None and public: return console_link(public, session)
+    return console_link(f'http://127.0.0.1:{port}', dict(session, public=public), '/show' if find_deck() else '/classroom')
 
 
 def ready_lines(build: str, show: bool) -> list:
@@ -454,21 +437,25 @@ def main() -> None:
         say('Starting the game server on this laptop ...')
         server = serve()
         if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
-        links = Links(cloudflared(), port, passcode)
+        links = Links('', port, passcode)
         say('Opening the public link (Cloudflare, free, no account) ...')
-        links.open()
-        session = create_session(port, passcode, links.public); links.short, links.code = session.get('short', ''), session['code']; links.tell()
+        try: links.open()
+        except (SystemExit, OSError) as e: say(f'{e}\nThe slides open all the same.')   # the talk never waits for the internet: tend() keeps trying
+        def begin() -> dict:
+            s = create_session(port, passcode); links.code, links.left, links.short = s['code'], [], ''; links.shorten(time.time()); links.tell()
+            return dict(s, short=links.short) if links.short else s
+        session = begin()
         open_console(class_link(links.public, port, session)); opened = time.time(); keep_awake(); disable_quick_edit()   # again: opening a browser can hand the console back its default mode
         say('')
         for line in ready_lines(build_id(), find_deck() is not None): say(line)
-        for line in join_lines(links.public, session): say(line)
+        for line in join_lines(links.public, session['code'], links.short): say(line)
         say('Tab closed? Press Enter here once and it opens at the same place.')
         say('To practise, type rehearse. To start afresh, type new. To end the class, type quit.')
         say('Keep this window open during the class.')
         guests = threading.Event()   # set when the simulated students of a rehearsal should leave
         def fresh():
             nonlocal session
-            guests.set(); session = create_session(port, passcode, links.public); links.short, links.code = session.get('short', ''), session['code']; links.tell()
+            guests.set(); session = begin()
         def keys():
             nonlocal opened, guests
             try:
@@ -478,7 +465,7 @@ def main() -> None:
                     if what in ('new', 'rehearse'):
                         fresh(); say(f'New session {session["code"]}.')
                         if what == 'new':
-                            for ln in join_lines(links.public, session): say(ln)
+                            for ln in join_lines(links.public, session['code'], links.short): say(ln)
                         else:
                             guests = threading.Event(); threading.Thread(target=rehearse, args=(port, session['code'], guests), daemon=True).start()
                             say('REHEARSAL. Thirty simulated students are joining. For the class itself, close this window and double-click again.')
@@ -496,7 +483,7 @@ def main() -> None:
         def tend():
             while not STOP.is_set():
                 try:
-                    for ln in links.tend(session['code'], time.time()): say(ln)
+                    for ln in links.tend(time.time()): say(ln)
                 except Exception as e: say(f'Link check: {e}')
                 STOP.wait(2)
         threading.Thread(target=tend, daemon=True).start()

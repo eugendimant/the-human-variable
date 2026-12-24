@@ -13,7 +13,7 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 #left{margin:auto 0}#left b{font-size:min(25vh,11.4vw)}.late b,#skip{color:#e8b23a}
 #who{flex:1;order:1;font-size:3.6vh;line-height:1.25;color:#c4c7ce;min-width:0}#ans{order:2}#who b{color:#fff}#who:empty{display:none}[hidden]{display:none!important}body.own #next-h span{display:none}body.own #left,body.own #skip{display:none}body.own #next{flex:1;aspect-ratio:auto!important;min-height:0}#fixes{position:absolute;inset:0;padding:1.4vh 1vw;overflow:hidden;background:#000;line-height:1.28}#fixes[hidden]{display:none}#fixes h3{margin:.55em 0 .1em;font-size:1em;color:#e8b23a}#fixes h3:first-child{margin-top:0}#fixes p{margin:0}#fixes b{font-weight:700}#fixes span{color:#c4c7ce}
 #skip{font-size:3.4vh;line-height:1.25;font-weight:700;margin:0 0 auto}#skip:empty{display:none}
-#keys{font-size:2.1vh;color:#c4c7ce;margin:0;white-space:nowrap}#keys b{color:#fff}
+#keys{font-size:2.1vh;color:#c4c7ce;margin:0;white-space:nowrap}#keys b{color:#fff}#way{margin:0;font-size:2.5vh;color:#c4c7ce;overflow-wrap:anywhere}#way b{color:#fff}#way:empty{display:none}
 #times{position:absolute;inset:0;z-index:5;background:#000;padding:3vh 3vw;font-size:3.5vh;columns:2;column-gap:5vw;overflow:auto}#times[hidden]{display:none}
 #times table{border-collapse:collapse;line-height:1.16;width:100%}#times td,#times th{text-align:right;padding:.5vh 0 .5vh 2vw;font-variant-numeric:tabular-nums}#times td:first-child,#times th:first-child{text-align:left;padding-left:0}#times .over td{color:#e8b23a;font-weight:700}
 #gone{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-content:center;font-size:4vh}#gone[hidden]{display:none}
@@ -24,7 +24,7 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 <div id="bar"><div class="fig"><b id="clock"></b><span id="clock-s"></span></div><div class="fig" id="ans"><b></b><span>have answered</span></div><div id="who"></div></div></div>
 <div><h2 id="next-h"><span>Next</span><i id="n2" style="font-style:normal"></i></h2>
 <div class="box" id="next"><iframe id="d2" src="/show/deck" title="Slide next" tabindex="-1"></iframe><div id="card" hidden></div><div id="fixes" hidden></div></div>
-<div class="fig" id="left"><b></b><span></span></div><p id="skip"></p><p id="keys"></p></div>
+<div class="fig" id="left"><b></b><span></span></div><p id="skip"></p><p id="way"></p><p id="keys"></p></div>
 </main><div id="times" hidden></div><p id="gone" hidden>Press M in the show to open this screen again.</p>
 <script>
 'use strict';
@@ -63,6 +63,7 @@ function tick() {
   document.body.classList.toggle('own', !!own); if (own && f) { const z = Math.max(0, Math.floor((f.due - m) * 60)), W2 = `<b>${Math.floor(z / 60)}:${two(z % 60)}</b><br>until page 17`; if ($('#who')._h !== W2) $('#who').innerHTML = $('#who')._h = W2 }
   const F = $('#fixes'); if (F._h !== own) { F._h = own; F.innerHTML = own; F.hidden = !own; let z = 3.4; do F.style.fontSize = z + 'vh'; while (F.scrollHeight > F.clientHeight && (z -= .1) > 1.2); if (own) put($('#n2'), 'Their fixes') }
   if (own) put($('#n2'), 'Their fixes');
+  const way = s.game.way(), W3 = way ? `Late? <b>${esc(way[0])}</b> Code <b>${esc(way[1])}</b>` : ''; if ($('#way')._h !== W3) $('#way').innerHTML = $('#way')._h = W3;
   const o = s.offer(); put($('#skip'), o ? `Press K to skip page ${o}` : '');
   const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, own && V.some(v => v.note) ? ['H', 'hide the fixes'] : ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times']].filter(Boolean);
   const H = keys.map(([k, t]) => `<b>${k}</b> ${t}`).join('&ensp; '); if ($('#keys')._h !== H) $('#keys').innerHTML = $('#keys')._h = H;

@@ -123,6 +123,7 @@ const noConf = c => true;
 function fcSync() { st.touched = st.tf != null && st.fcTouched; st.resp = st.tf == null ? 50 : st.tf ? st.fcSure : 100 - st.fcSure }
 function lockReady(c) { return S.ready(c, st.resp) && (!needsTouch(c) || st.touched) && (noConf(c) || st.confTouched) }
 function lockHint(c) {
+  if (c.own && st.room) return !S.ready(c, st.resp) ? 'Name your fix and choose a question.' : (st.room.note || '').trim() ? '' : 'Name your fix, then lock.';
   if (c.format === 'poll') return EDITION ? (S.ready(c, st.resp) ? '' : 'This poll is not scored.') : 'Not scored. Your honest view.';   // a class poll has no answer key: say so on the bar that holds the Lock button (council loop 5)
   if (!S.ready(c, st.resp) || (needsTouch(c) && !st.touched)) return c.format === 'forecast' ? (st.tf == null ? 'True or false?' : 'Now say how sure you are') : c.format === 'rank' ? 'Move at least one item with the arrows' : c.format === 'allocate' ? 'Split the budget your way' : c.format === 'estimate' ? 'Move the slider to answer' : c.format === 'multi' ? ((c.pick || (c.multiAnswers || []).length || 2) - (st.resp || []).length === 1 && (st.resp || []).length ? 'Choose one more' : 'Choose two') : 'Choose an answer';
   return '';
@@ -439,7 +440,7 @@ function play() {
     return `<section class="focus">${top}<article class="focus-card" aria-labelledby="q-h">${CLASS_LOCK && !st.room && !BY_ID[c.id].answerTitle ? '<p class="lock-note" role="note">A live class is running on this server, so results for decisions it has not reached open after it reveals them. You can still answer it now.</p>' : ''}
       <div class="q-col"><p class="scene">${esc(c.scene)}</p>${c.message ? `<blockquote class="claim pull">${esc(c.message)}</blockquote>` : ''}
       ${c.format === 'forecast' ? `<h1 class="q q-claim" id="q-h" tabindex="-1">“${esc(c.forecast.claim)}”</h1>${EDITION ? '' : '<p class="hint fc-ask">Is this what the study found? Choose true or false, then how sure you are.</p>'}` : `<h1 class="q" id="q-h" tabindex="-1">${esc(c.question)}</h1>`}${c.own ? '' : `<p class="study-line">${c.case ? `${esc(c.case.title)}, step ${c.case.step} of ${c.case.of}. ` : ''}${esc([(c.study || {}).design, sampleLine(c), `${SOURCE[c.sources[0]].venue} ${SOURCE[c.sources[0]].year}`].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. '))}.</p>`}${c.format === 'multi' && !EDITION ? '<p class="hint">Choose two.</p>' : c.format === 'allocate' ? `<p class="hint">Spread ${(c.allocate && c.allocate.total) || 100} points by how likely each option is to be the one that worked best.</p>` : ''}
-      ${c.own && st.room ? `<p class="own-note"><label for="own-note">Your fix in a few words (optional). You may be asked about it.</label><input id="own-note" maxlength="40" autocomplete="off" value="${esc(st.room.note || '')}"></p>` : ''}</div><div class="a-col">${instrument(c)}</div></article>
+      ${c.own && st.room ? `<p class="own-note"><label for="own-note">Your fix in a few words. You may be asked about it.</label><input id="own-note" maxlength="40" autocomplete="off" value="${esc(st.room.note || '')}"></p>` : ''}</div><div class="a-col">${instrument(c)}</div></article>
       <div class="actionbar"><div class="actionbar-in"><span class="kicker">${lockHint(c)}</span><button class="btn btn-you btn-lg" data-act="lock" id="lock-btn" ${ready ? '' : 'disabled'}>Lock my ${verb}</button></div></div></section>`;
   }
   const tabs = st.room ? [['questions', 'Questions']] : [['questions', 'Questions'], ['note', 'Your note']];   // in a live class the note tab and the tutor chips are off: the gaps between decisions are short and the instructor is speaking (loop 9)
@@ -724,12 +725,12 @@ function classSaid(r) {   // a wrong call on a claim names the claim, since the 
 }
 const ownNote = () => String((st.room || {}).note || '').replace(/\s+/g, ' ').trim();
 function classPage() {
-  const mine = [...new Map(records.filter(r => r.room === (st.room || {}).code).map(r => [r.id, r])).values()], own = BANK.challenges.find(c => c.own), pick = ((st.room || {}).answers || {})[own.id], minds = (own.stage || {}).reminders || [], keep = own.keep || {};
+  const mine = [...new Map(records.filter(r => r.room === (st.room || {}).code).map(r => [r.id, r])).values()], own = BANK.challenges.find(c => c.own), pick = ((st.room || {}).answers || {})[own.id], keep = own.keep || {};
   const use = r => { const c = BY_ID[r.id] || {}; return (c.stage || {}).takeaway || (typeof c.keep === 'string' ? c.keep : '') };
   return `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What a fix tells people shapes what they do</title>
 <style>body{margin:0 auto;padding:44px 24px;max-width:1040px;font:17px/1.45 Arial,sans-serif;color:#111}h1{font-size:32px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;line-height:1.25;margin:32px 0 10px}p{margin:0 0 10px}strong,span,small{text-wrap:balance}ol,ul{margin:0;padding:0;list-style:none}ol,.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;counter-reset:q}ol li{border-top:3px solid #111;padding-top:8px;counter-increment:q}ol li::before{content:counter(q);display:block;font-size:30px;line-height:1.2;font-weight:700}ol strong{display:block}ol li.mine{border-color:#c98a00}ol li.mine::before{color:#a06d00}.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.two strong{display:block}.two>*{border-top:1px solid #ccc;padding-top:10px;margin:0}ul{border-bottom:1px solid #ccc}ul li{border-top:1px solid #ccc;padding:10px 0;break-inside:avoid;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:2px 18px}small{display:block;font-size:14px;color:#555}a{color:inherit}@media print{body{padding:0;font-size:11.5px}h1{font-size:22px}h2{font-size:14px;margin:14px 0 5px}ol{grid-template-columns:repeat(4,1fr)}.two,ul li{grid-template-columns:1fr 1fr}ol li::before{font-size:18px}ul li{padding:5px 0}.two>*{padding-top:5px}small{font-size:9.5px}}</style>
 <h1>What a fix tells people shapes what they do</h1><p><a href="https://eugendimant.github.io/">Dr. Eugen Dimant</a>, <a href="mailto:edimant@sas.upenn.edu">edimant@sas.upenn.edu</a></p>
-<h2>${esc(own.implication)}</h2>${ownNote() ? `<p>Your fix: <strong>${esc(ownNote())}</strong></p>` : ''}<ol>${own.options.map((o, i) => `<li${i === pick ? ' class="mine"' : ''}><strong>${esc(o)}</strong><small>${minds[i] ? esc(minds[i].charAt(0).toUpperCase() + minds[i].slice(1)) + '.' : ''}${i === pick ? ' You wished you had asked this one.' : ''}</small></li>`).join('')}</ol>
+<h2>${esc(own.implication)}</h2>${ownNote() ? `<p>Your fix: <strong>${esc(ownNote())}</strong></p>` : ''}<ol>${own.options.map((o, i) => `<li${i === pick ? ' class="mine"' : ''}><strong>${esc(o)}</strong><small>${esc((keep.notes || [])[i] || '')}${i === pick ? ' You wished you had asked this one.' : ''}</small></li>`).join('')}</ol>
 ${keep.design ? `<h2>In your intervention design</h2><div class="two">${keep.design.map(([k, t]) => `<p><strong>${esc(k)}</strong><span>${esc(t)}</span></p>`).join('')}</div>` : ''}
 ${mine.length ? `<h2>The findings and your answers</h2><ul>${mine.map(r => `<li><span><strong>${esc(r.answerTitle || r.title)}</strong><small>${srcHtml(BY_ID[r.id] || { sources: [] }).replace('Source: ', '')}</small></span><span>${esc(use(r))}<small>${classSaid(r)}</small></span></li>`).join('')}</ul>` : ''}
 ${keep.read ? `<h2>Read next</h2><div class="two">${keep.read.map(([t, who, u]) => `<p><strong><a href="${esc(u)}">${esc(t)}</a></strong><small>${esc(who)}</small></p>`).join('')}</div>` : ''}</html>`;
@@ -917,19 +918,20 @@ function lockedEcho(c, r) {
   return '';
 }
 // An answer in display type: a number or a word very large, an option in a size that fits its length, a ranking as a numbered list (loop 45)
-function lapSaid(c, r, tail = true) {
+function lapSaid(c, r) {
   if (c.format === 'rank' && Array.isArray(r)) return `<ol class="lap-v lap-list">${r.map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ol>`;
-  if (c.format === 'forecast') return `<p class="lap-v lap-xl">${r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False'}${tail && r !== 50 ? `<small>${Math.max(r, 100 - r)}% sure</small>` : ''}</p>`;
-  const t = lockedEcho(c, r); return `<p class="lap-v ${t.length < 7 ? 'lap-xl' : 'lap-m'}">${esc(t)}</p>`;
+  if (c.format === 'forecast') return `<p class="lap-v lap-xl">${r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False'}</p>`;
+  const t = lockedEcho(c, r); return `<p class="lap-v ${t.length < 7 ? 'lap-xl' : t.length < 36 ? 'lap-m' : 'lap-m lap-s'}">${esc(t)}</p>`;
 }
+const lapBox = (cls, h, said) => `<div class="lap-box ${cls}"><h2>${h}</h2>${said}</div>`, lapYour = (c, r) => `Your answer${c.format === 'forecast' && r !== 50 ? `, ${Math.max(r, 100 - r)}% sure` : ''}`;
 // A class laptop's result: the person's answer and the study's side by side over the whole screen, the finding in one sentence below (loop 45)
 function lapReveal(c, rec, top, said) {
   const said0 = c.format === 'poll' ? st.room.answers && st.room.answers[c.compare] : null, truth = c.format === 'estimate' ? c.estimate.target : c.format === 'forecast' ? (c.forecast.truth ? 100 : 0) : c.format === 'rank' ? c.rankAnswer : c.format === 'multi' ? c.multiAnswers : c.answer;
-  const box = (cls, h, r) => `<div class="lap-box ${cls}"><h2>${h}</h2>${lapSaid(c, r, false)}</div>`, how = rec.missed ? (st.room.lockClosed === c.id ? CLOSED_LOCK : '') : c.format === 'rank' ? rankPairNote(c, rec) : !['poll', 'multi', 'choice'].includes(c.format) && rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? scoreHow(c) : '', note = [how, c.stage && c.stage.brief != null ? c.stage.brief : ''].filter(Boolean).join(' ');
+  const box = (cls, h, r) => lapBox(cls, h, lapSaid(c, r)), how = rec.missed ? (st.room.lockClosed === c.id ? CLOSED_LOCK : '') : c.format === 'rank' ? rankPairNote(c, rec) : !['poll', 'multi', 'choice'].includes(c.format) && rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? scoreHow(c) : '', note = [how, c.stage && c.stage.brief != null ? c.stage.brief : ''].filter(Boolean).join(' ');
   const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : rec.missed ? 'You did not answer this one.' : said;
   return `<section class="focus">${top}<article class="focus-card reveal lap-rv" aria-labelledby="r-h">
     <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${head}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
-    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('lap-ev', 'After the message', rec.response) : (rec.missed ? '' : box('', `Your answer${c.format === 'forecast' && rec.response !== 50 ? `, ${Math.max(rec.response, 100 - rec.response)}% sure` : ''}`, rec.response)) + box('lap-ev', 'The study', truth)}</div>
+    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('', 'After the message', rec.response) : (rec.missed ? '' : box('', lapYour(c, rec.response), rec.response)) + box('lap-ev', 'The study', truth)}</div>
     <div class="lap-end">${poll ? '' : `<p class="lap-find">${esc(c.answerTitle)}${/[.?!]$/.test(c.answerTitle) ? '' : '.'}</p>`}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
 }
 function roomLocked(c) {
@@ -938,7 +940,8 @@ function roomLocked(c) {
   const holds = c.format === 'poll' && BANK.challenges.some(x => x.compare === c.id);   // a later poll compares with this one: its split is never revealed, so the screen promises none (council loop 4)
   const after = EDITION && !holds ? (c.format === 'poll' ? 'The room’s answers come next.' : 'The result comes next.') : holds ? 'The room’s answers come after the next poll.' : c.format === 'poll' ? 'The room’s answers appear when your instructor reveals them.' : 'The evidence appears for everyone when your instructor reveals it.';
   if (EDITION && R.sent && !shut && !R.failed && st.pending && lockedEcho(c, st.pending.response)) return `<section class="play wrap"><div class="panel card room-wait lap-in" aria-live="polite">
-    <p class="scene">${c.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p>${lapSaid(c, st.pending.response)}
+    <p class="scene">${c.format === 'forecast' ? `“${esc(c.forecast.claim)}”` : esc(c.question)}</p>
+    <div class="lap-two${c.format === 'poll' ? ' lap-one' : ''}">${lapBox('', lapYour(c, st.pending.response), lapSaid(c, st.pending.response))}${c.format === 'poll' ? '' : lapBox('lap-ev lap-wait', 'The study', '<p class="lap-v lap-xl" aria-label="not shown yet">?</p>')}</div>
     <h1 class="q" tabindex="-1">${esc(R.sentMsg || 'Your answer is in.')} <span>${after}</span></h1></div></section>`;   // one glance says what this person committed to while the room answers (loop 45)
   return `<section class="play wrap"><div class="panel card room-wait" aria-live="polite">
     <h1 class="q" tabindex="-1">${shut ? 'Answers are closed.' : R.failed && R.phase !== 'open' ? 'Not counted.' : R.failed ? 'Not sent yet.' : R.sent ? esc(R.sentMsg || 'Your answer is in.') : 'Sending your answer…'}</h1><p class="room-id">Room ${esc(R.code)}, decision: ${esc(c.title)}${/[?!.]$/.test(c.title) ? '' : '.'}</p>${R.sent && st.pending && lockedEcho(c, st.pending.response) ? `<p class="locked-echo"><strong>${esc(lockedEcho(c, st.pending.response))}</strong></p>` : ''}
@@ -1129,7 +1132,7 @@ document.addEventListener('input', e => {
   const el = e.target, c = card();
   if (el.id === 'hero-range') { st.hero.value = +el.value; setRange(el); qs('.r-hint')?.remove();   // the prompt leaves with the first move (review 38, I-1)
     const hr = qs('#hero-read'); hr.textContent = el.value + '%'; hr.classList.remove('empty'); const hu = qs('.hero-unit'); if (hu) hu.textContent = 'less time, your call'; if (hu) hu.hidden = false; qs('[data-act="hero-lock"]').disabled = false; return }
-  if (el.id === 'own-note') { if (st.room) st.room.note = el.value; return }
+  if (el.id === 'own-note') { if (st.room) st.room.note = el.value; const k = qs('.actionbar .kicker'); if (k && c) k.textContent = lockHint(c); return }
   if (!c || st.phase !== 'predict') {
     if (el.id === 'atlas-q') { st.atlasQuery = el.value; const tmp = document.createElement('div'); tmp.innerHTML = atlas(); qs('#atlas-grid').replaceWith(tmp.querySelector('#atlas-grid')); qs('#atlas-count').textContent = tmp.querySelector('#atlas-count').textContent }
     return;

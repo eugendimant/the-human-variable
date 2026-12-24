@@ -73,7 +73,7 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
 LINKS: dict = {'all': [], 'short': '', 'public': '', 'code': '', 'v': 0}
 def set_links(d: dict) -> dict:
     ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
-    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': d['short'] if re.fullmatch(r'(is\.gd|tinyurl\.com)/[A-Za-z0-9_-]{3,40}', str(d.get('short', ''))) else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
     return {'v': LINKS['v']}
 
 class Limiter:

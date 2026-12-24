@@ -5278,7 +5278,7 @@
     "truth": false
    },
    "answerTitle": "Lateness rose with the fine and stayed high after it ended",
-   "explain": "In Gneezy and Rustichini’s six fined centres, lateness settled at almost twice the earlier rate and stayed there after the fine ended. At centre 1, late parents rose from 7.25 to 15.25 a week. Four centres without a fine did not change.",
+   "explain": "In Gneezy and Rustichini’s six fined centres, late parents rose from 8.0 a week on average to 16.4 while the fine applied, and to 18.7 after it ended. Four centres without a fine did not change.",
    "implication": "A fine can turn a duty into a price that people simply pay. Before introducing one, ask what it will tell them.",
    "boundary": "Ten day-care centres over 20 weeks, six of them fined. The four control centres, with no fine, showed no change.",
    "sources": [
@@ -5310,32 +5310,35 @@
      "After the fine ended"
     ],
     "values": [
-     7.25,
-     12.5,
-     15.25
+     8.0,
+     16.4,
+     18.7
     ],
     "unit": "",
     "highlight": 2,
-    "note": "Late parents per week at centre 1, one of the six fined centres."
+    "note": "Late parents per week, average of the six fined centres."
    },
    "stage": {
     "takeaway": "A fine can turn a duty into a price.",
     "brief": "",
     "groups": [
      {
-      "label": "Late parents per week, one centre of six",
+      "label": "Late parents per week, average of six centres",
       "rows": [
        [
         "Before the fine",
-        7.25
+        8.0,
+        "8.0"
        ],
        [
         "While the fine applied",
-        12.5
+        16.4,
+        "16.4"
        ],
        [
         "After the fine ended",
-        15.25
+        18.7,
+        "18.7"
        ]
       ]
      }
@@ -6915,7 +6918,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough cost them little. Some faced a small fine, a message about others, or both.",
+   "scene": "Players chose how much of an investor’s money to send back. Sending enough cost them little. Some faced a small fine, a message on what most others do or think is right, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Small fine plus “most others comply”",
@@ -6925,7 +6928,7 @@
    ],
    "answer": 2,
    "answerTitle": "A small fine plus “most think it’s right” helped",
-   "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. No other option clearly raised it.",
+   "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. The fine alone gave 34.4%. No other option clearly raised it.",
    "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
@@ -6978,6 +6981,10 @@
        [
         "Fine plus “most think it’s right”",
         42.7
+       ],
+       [
+        "Small fine alone",
+        34.4
        ]
       ],
       "label": "Share sent back"
@@ -6987,9 +6994,9 @@
      0,
      1
     ],
-    "brief": ""
+    "brief": "The small fine alone gave 34.4%, against 28.7% with no fine and no message. That is no clear rise."
    },
-   "keep": "Test the message before you pair it with a fine."
+   "keep": "When complying was costly, the fine plus “most others comply” cut the share sent back from 36.5% to 22.2%. Test the message before you pair it with a fine."
   },
   {
    "id": "dimant-enforcers-rank",
@@ -8888,7 +8895,7 @@
    ],
    "answerTitle": "Before and after the message",
    "explain": "The message was scripted in advance and no AI model wrote it. It was accurate, from the platform’s 40 million decisions.",
-   "implication": "An AI that reports what people prefer can shift choices. Test what such a message does before you deploy it.",
+   "implication": "An AI that reports what people prefer can shift choices. Test what such a message does before you use it.",
    "boundary": "An online platform with a self-selected sample, built around dilemmas for self-driving cars. Its results describe the people who took part. The AI message in this session was scripted for teaching.",
    "sources": [
     "awad18"
@@ -8915,7 +8922,7 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "An AI that reports what people prefer can shift choices.",
+    "takeaway": "Test what an AI message does before you use it.",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
    }
@@ -8928,7 +8935,7 @@
    "track": "Business",
    "concept": "Side effects before launch",
    "title": "Your own fix",
-   "scene": "Think of one rule, fine or message you introduced at work.",
+   "scene": "Think of one rule, fine or message you introduced at work. Name it on your laptop.",
    "question": "Which question do you wish you had asked?",
    "options": [
     "What does it say others do?",
@@ -8991,9 +8998,15 @@
      ],
      [
       "Monitoring employees makes them more likely to break rules",
-      "Bonner, Thiel, Bush, Welsh & Garud (2022), Harvard Business Review.",
+      "Thiel, Bonner, Bush, Welsh & Garud (2022), Harvard Business Review.",
       "https://hbr.org/2022/06/monitoring-employees-makes-them-more-likely-to-break-rules"
      ]
+    ],
+    "notes": [
+     "The sign that reported theft saw 7.92 of 100 pieces stolen. “Please don’t” saw 1.67.",
+     "Husbands saw that most men agreed. Wives’ job applications rose from 5.8% to 16.2%.",
+     "A low minimum cut average effort from 25.1 to 12.2.",
+     "Late parents rose from 8.0 to 16.4 a week under the fine, on average of six day-care centres."
     ]
    }
   }

@@ -373,7 +373,7 @@ def test_a_second_lock_returns_the_stored_answer_and_the_poll_names_it(base):
 def test_the_class_answers_at_both_of_its_own_addresses_and_at_no_other(base, monkeypatch):
     A, B = 'https://one-a.trycloudflare.com', 'https://two-b.trycloudflare.com'
     monkeypatch.setattr(app, 'PASSCODE', 'p' * 12); monkeypatch.setattr(app, 'LINKS', {'all': [], 'short': '', 'public': '', 'v': 0})
-    d = {'all': [A, B, 'https://evil.example', 'http://one-a.trycloudflare.com'], 'public': A, 'short': 'is.gd/abcde'}
+    d = {'all': [A, B, 'https://evil.example', 'http://one-a.trycloudflare.com'], 'public': A, 'short': 'eugendimant.github.io/go'}
     assert req(base, '/api/links', d)[0] == 404 and req(base, '/api/links', {**d, 'passcode': 'p' * 12})[0] == 200 and app.LINKS['all'] == [A, B]
     s = req(base, '/api/rooms', {'title': 'x', 'passcode': 'p' * 12})[1]; path = f"/api/rooms/{s['code']}"
     def ask(origin, method='GET', p=path):
@@ -388,4 +388,4 @@ def test_the_class_answers_at_both_of_its_own_addresses_and_at_no_other(base, mo
     req(base, '/api/links', {**d, 'code': s['code'], 'passcode': 'p' * 12})
     assert door('/', Host=A[8:]) == (302, f"/?room={s['code']}&edition=cambridge") and door('/?room=ZZZZZ', Host=A[8:]) == 200 and door('/') == 200
     mine, room = req(base, path, key=s['secret'])[1], req(base, path)[1]
-    assert mine['short'] == 'is.gd/abcde' and mine['public'] == A and room['links'] == [A, B] and 'short' not in room and 'public' not in room
+    assert mine['short'] == 'eugendimant.github.io/go' and mine['public'] == A and room['links'] == [A, B] and 'short' not in room and 'public' not in room

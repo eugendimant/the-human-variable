@@ -1230,7 +1230,7 @@ def test_loop5_room_screens(browser, tmp_path):
             c = cl.CHALLENGES[cid]; f = c['format']; S.control(code, key, 'open', cid)
             ph.wait_for_selector('#lock-btn', timeout=10000)
             if cid == 'civic-wallet-rank': assert 'from most to least often reported to the owner.' in ph.text_content('.q')
-            if f == 'poll': assert 'not scored' in ph.text_content('.actionbar .kicker')
+            if f == 'poll': assert ('Name your fix' if c.get('own') else 'not scored') in ph.text_content('.actionbar .kicker')
             if f == 'poll':
                 inst.reload(); inst.wait_for_selector('.stage-h, #joined-count'); assert 'Not scored.' in inst.text_content('.stage-meta')
             if f == 'multi': assert 'two' in ph.inner_text('#view').lower()   # loop 20: the laptop says how many to choose, the projector leaves it out
@@ -1803,7 +1803,7 @@ def test_loop16_reveal_stage_is_large_complete_and_free_of_laptop_text(browser, 
     srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     figures = {'civic-wallet-rank': ('46%', '61%', '72%'), 'civic-wallet-experts': ('49%', '29%'), 'dimant-observability-choice': ('$0.82', '$0.72', '$1.09'),
-               'bz08': ('7.25', '12.5', '15.25', 'one centre of six'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
+               'bz08': ('8.0', '16.4', '18.7', 'average of six centres'), 'dimant-deviant-choice': ('28.7%', '42.7%')}
     probe = """() => { const z = +document.body.style.zoom || 1, R = e => e.getBoundingClientRect(), px = e => { const v = e.ownerSVGElement; return parseFloat(getComputedStyle(e).fontSize) * (v ? R(v).width / v.viewBox.baseVal.width : z) };
       const min = q => { const a = [...document.querySelectorAll(q)].map(px); return a.length ? Math.min(...a) : null }, p = [...document.querySelectorAll('.stg-panel')].map(R);
       return { zoom: z, num: min('.stg-row b, .stg-ev, .stg-med, .pic-num'), lab: min('.stg-lab, .stg-cap, .stg-cite, .stg-q, .stg-strip text'), head: px(document.querySelector('.stg-head')), panels: p.length, wide: p.reduce((a, r) => a + r.width, 0) / innerWidth,
@@ -1902,7 +1902,7 @@ def test_loop16_waiting_screen_uses_the_whole_screen(browser, tmp_path):
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     try:
         s = S.create('Cambridge Judge EMBA', 'cambridge-emba-2027')
-        for short, floor in (('is.gd/abc123', 60), ('some-long-words-of-a-tunnel-address.example.com/abc', 24)):
+        for short, floor in (('eugendimant.github.io/go', 40), ('some-long-words-of-a-tunnel-address.example.com/abc', 24)):
             for w, h in ((1280, 720), (1920, 1080)):
                 pg = _projected(browser, base, {**s, 'short': short}, w, h); pg.wait_for_timeout(500); r = pg.evaluate(PROJ_JS); k = h / 720
                 size = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.join-url')).fontSize) * (+document.body.style.zoom || 1)")
@@ -1932,8 +1932,25 @@ def test_loop18_class_pages_are_dark_and_open_questions_fill_the_screen(browser,
         ph.goto(f"{base}/?room={s['code']}&edition=cambridge"); ph.wait_for_selector('#lock-btn', timeout=15000)
         assert ph.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(0, 0, 0)'
         ph.eval_on_selector('#est', "e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}"); ph.click('#lock-btn')
-        ph.wait_for_selector('text=Your answer is in'); S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.lap-box', timeout=15000); ph.wait_for_timeout(900)
+        ph.wait_for_selector('text=Your answer is in'); assert ph.locator('.lap-box').count() == 2; S.control(s['code'], s['secret'], 'reveal'); ph.wait_for_selector('.lap-end', timeout=15000); ph.wait_for_timeout(900)
         t = ph.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return [r('.lap-end').bottom/innerHeight, r('.lap-two').width/innerWidth, r('.lap-two').height/innerHeight]})()"); assert t[0] > .85 and t[1] > .85 and t[2] > .35, t   # loop 45: the result fills the laptop
         ctx.close(); pg.context.close()
     finally:
         srv.shutdown()
+
+
+def test_loop48_the_closing_question_always_shows_all_four_rows(browser, tmp_path):
+    """Whatever the room types, the four questions stay on the projector: the words get smaller, and hidden words leave dots that never run off the edge."""
+    from server import app, classroom as cl
+    app.STORE = S = cl.Store(tmp_path / 'l48.sqlite3'); app.LIMIT = app.Limiter()
+    srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start(); base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        for split, words in (((8, 8, 8, 7), lambda i: f'A weekly ranking of all the sales team {i}'), ((17, 13, 0, 0), lambda i: 'League table' if i % 5 else ''), ((31, 0, 0, 0), lambda i: '')):
+            s = S.create('x', 'cambridge-emba-2027'); S.control(s['code'], s['secret'], 'open', 'own-fix-poll')
+            for i, a in enumerate(a for a, k in enumerate(split) for _ in range(k)): S.submit(s['code'], S.join(s['code'], f'P{i}')['token'], a, None, 'own-fix-poll', words(i))
+            S.control(s['code'], s['secret'], 'reveal', 'own-fix-poll')
+            for w, h in ((1280, 720), (1920, 1080)):
+                pg = _projected(browser, base, s, w, h); pg.wait_for_selector('.own-rv'); pg.wait_for_timeout(2200)
+                r = pg.evaluate("[...document.querySelectorAll('.own-rv>*,.own-rv i,.own-rv em')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).reduce((a,r)=>[Math.max(a[0],r.right),Math.max(a[1],r.bottom)],[0,0])")
+                assert r[0] <= w - 20 and r[1] <= h - 20, (split, w, r); pg.context.close()
+    finally: srv.shutdown()

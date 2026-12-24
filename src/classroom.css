@@ -360,7 +360,7 @@ body.projector:has(.stg-spot,.stg-fin) .join-banner{display:none}body.projector 
 .stg-pic{flex:1;min-height:0;width:100%;margin-top:calc(var(--u)*.6)}.stg-pic text{fill:#fff}.pic-num{font-size:44px;font-weight:800}.pic-num.ev{fill:#e8b23a!important}.pic-lab{font-size:22px}
 .pic-line{fill:none;stroke:#c4c7ce;stroke-width:8}.pic-line.ev{stroke:#e8b23a}.pic-ref{stroke:#5b5e66;stroke-width:2;stroke-dasharray:3 6}.pic-dot{fill:#c4c7ce}.pic-dot.ev{fill:#e8b23a}.pic-area{fill:#c4c7ce;opacity:.14}.pic-area.ev{fill:#e8b23a;opacity:.26}
 .fin-rows .stg-track{height:calc(var(--u)*1.3)}.fin-rows .stg-track i{background:#e8b23a}
-.pic-mid{font-size:26px;font-weight:700}.stg-pic .dimmed{fill:#a8abb3}.pic-sq{fill:#c4c7ce}.pic-sq.no{fill:#7d808a}.pic-sq.ev{fill:#e8b23a}.pic-num.no{fill:#a8abb3}.pic-box{fill:#c4c7ce}.pic-box.ev{fill:#e8b23a}
+.pic-mid{font-size:26px;font-weight:700}.stg-pic .dimmed{fill:#a8abb3}.pic-sq{fill:#c4c7ce}.pic-sq.no{fill:#7d808a}.pic-sq.ev{fill:#e8b23a}.pic-num.no{fill:#a8abb3}.pic-box{fill:#c4c7ce}.pic-box.no{fill:#8d9099}.pic-box.ev{fill:#e8b23a}
 .stg .stg-panel.stg-wide h3{justify-content:flex-start}.stg .stg-panel h3 .fl-after{margin-left:auto;color:#fff}
 .fl-lab{font-size:26px}.fl path{fill:none;stroke:#6a6d75;stroke-width:4;stroke-dasharray:1 1}.fl circle{fill:#c4c7ce}.fl.mv path{stroke:#e8b23a}.fl.mv circle{fill:#e8b23a}.fl.aw path{stroke:#fff}.fl.aw circle{fill:#fff}.pic-face circle{fill:#c4c7ce}.pic-face path{fill:none;stroke:#1b1c1f;stroke-width:4;stroke-linecap:round}.pic-ref.old{stroke:#c4c7ce;stroke-width:3}.stg-strip .ds-fall{fill:none;stroke:#e8b23a;stroke-width:7}.stg-strip .ds-head{fill:#e8b23a}body.projector .stg-strip.dot-strip .ds-band{fill:rgba(255,255,255,.13)}
 .stg-strip.dot-strip .ds-dot.hit{fill:#e8b23a}.stg-wide .stg-pic{flex:1 1 1px}.stg-strip .ds-ref{stroke:#a8abb3;stroke-width:2;stroke-dasharray:3 7}
@@ -458,3 +458,11 @@ body.projector .stg-spot .spot-q{max-width:none!important;text-wrap:balance;marg
 body.projector .join-wait .join-url.bare{font-size:min(calc(var(--u)*7),calc(var(--u)*110/var(--n)))}.join-wait .join-url.bare span{display:block}
 /* the poll with the AI message grows to fill the screen like every other question */
 body.projector .join-slim+.play-grid>.card:has(.claim.pull):not(:has(.rv))>.scene{font-size:calc(var(--u)*1.75*var(--q,1))}body.projector .join-slim+.play-grid>.card:has(.claim.pull):not(:has(.rv))>.claim.pull{font-size:calc(var(--u)*2.05*var(--q,1));max-width:none;padding-left:calc(var(--u)*1.7)}body.projector .join-slim+.play-grid>.card:has(.claim.pull):not(:has(.rv))>.stage-h{font-size:calc(var(--u)*2.8*var(--q,1))}
+/* the short address needs the code beside it: one under the other while the room joins, both on one line above an open question */
+body.projector .with-code.join-wait .join-line:last-child{order:0}body.projector .with-code.join-wait .join-text{gap:calc(var(--u)*2)}
+body.projector .with-code.join-wait .join-line:has(.join-code){display:grid;gap:0}body.projector .with-code.join-wait .join-line:has(.join-code) .kicker{font-size:calc(var(--u)*2.6);color:#fff}
+body.projector .with-code.join-wait .join-code{font-size:calc(var(--u)*9);line-height:1.1;color:#e8b23a}body.projector .with-code.join-wait .join-url.join-short{font-size:min(calc(var(--u)*5),calc(var(--u)*112/var(--n)))}
+body.projector .with-code.join-slim .join-line:first-child{display:flex}
+/* the dots of the largest answer always fit the width that the question leaves them */
+.own-rv:not(.named) span{container-type:inline-size;align-content:center}.own-rv:not(.named) i{width:calc(min(var(--d),100cqw/var(--c)) - 6px);height:calc(min(var(--d),100cqw/var(--c)) - 6px)}
+.own-rv.named p{white-space:normal;max-width:300px;padding:9px 0;text-wrap:balance}   /* two short lines, so the room's own words get the width */

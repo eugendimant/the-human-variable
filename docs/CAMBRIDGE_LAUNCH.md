@@ -5,7 +5,7 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 113 ` and the short commit hash) and prints the join link. Open that link once on a phone.
+5. Check that the black window says READY with the build you expect (`Build 114 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Start the launcher again before the real class.
 
@@ -35,12 +35,13 @@
 A small amber dot in the bottom right corner means that the session is more than two minutes behind the timetable (`clock` in the preset). With the private screen open, the dot stays off and the private screen says it. Every key works in either window.
 
 **How the room joins**
-The address on the projector leads straight into the class. If a page asks for a code, type the five letters on the screen and press Join a class. The QR code is for phones. Someone who joins after the first question opens shows as Participant N unless they set a name there.
+Everyone opens **eugendimant.github.io/go** and types the five letters on the screen. The address is the same in every class, the code is new each time. The QR code leads a phone straight in. The private screen (M) shows address and code all session, for latecomers. Someone who joins after the first question opens shows as Participant N unless they set a name there.
 
 **If something goes wrong**
 - **Show closed:** click the black window and press **Enter** once. It opens again at the same place.
 - **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
-- **Join link:** is.gd and TinyURL often refuse Cloudflare addresses. Then the projector shows the address itself, four words and `.trycloudflare.com`.
+- **A long address on the projector** (four words and `.trycloudflare.com`): the short one did not answer. The long one leads straight into the class, and the short one comes back by itself.
+- **No internet at the start:** the slides open all the same. The way in appears on the projector as soon as there is a connection.
 - **THE PUBLIC LINK STOPPED, or the game stopped:** both start again by themselves within about half a minute. A second link stands by, laptops that have joined change over to it, and every answer is kept.
 - **Black window closed:** double-click again. There is a new link and the room joins again.
 

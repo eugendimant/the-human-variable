@@ -113,7 +113,7 @@ def test_d3_reveal_keeps_to_the_papers_own_comparison():
 def test_d7_numbers_carry_a_unit_and_the_study_does_not_say_happy():
     c = C['bz08']
     assert c['answerTitle'] == 'Lateness rose with the fine and stayed high after it ended' and c['forecast']['truth'] is False   # loop 19: a true claim on a familiar study needed no judgement
-    assert c['chart']['values'] == [7.25, 12.5, 15.25]   # centre 1 of the six fined centres (Table 2, late-coming parents)
+    assert c['chart']['values'] == [8.0, 16.4, 18.7]   # the average of the six fined centres (Table 2, late-coming parents)
     assert 'late parents a week' not in c['answerTitle'] and c['chart']['note'].startswith('Late parents per week')
     assert 'happy' not in c['implication'] and 'happy' not in c['explain']
 
@@ -241,7 +241,7 @@ def test_loop14_d8_message_alone_sentence_rests_on_the_abstract_and_d6_keeps_eve
 
 def test_loop14_launch_notes_give_only_the_pinned_archive_address():
     t = (ROOT / 'docs/CAMBRIDGE_LAUNCH.md').read_text(encoding='utf-8')
-    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 113 ' in t and (ROOT / 'VERSION').read_text().strip() == "113"
+    assert 'archive/<hash>.zip' in t and 'Download ZIP' not in t and 'green' not in t and 'Build 114 ' in t and (ROOT / 'VERSION').read_text().strip() == "114"
 
 
 def test_loop15_server_name_cap_strips_a_dangling_hyphen_and_the_instructions_name_late_joiners():
