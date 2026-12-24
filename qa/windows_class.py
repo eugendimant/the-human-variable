@@ -76,7 +76,14 @@ def play(w, link, join, code):
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()))):
             q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
-            t = time.time(); q.goto(join, timeout=60000); code and q.keyboard.type(code.lower()); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
+            t = time.time()
+            for go in (1, 2):   # a second try is what a student would do. The log keeps the screen of the first
+                q.goto(join, timeout=60000); code and q.keyboard.type(code.lower())
+                try: q.wait_for_selector('.room-wait', timeout=40000); break
+                except Exception:
+                    say(name, 'try', go, 'is still at', q.url.split('/?')[0], '|', q.inner_text('body')[:300].replace('\n', ' / ')); picture(q, f'{name}_join_{go}')
+                    if go == 2: raise
+            say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
         seen, shown = [], []
