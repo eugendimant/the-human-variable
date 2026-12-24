@@ -921,7 +921,7 @@ function lockedEcho(c, r) {
 function lapSaid(c, r) {
   if (c.format === 'rank' && Array.isArray(r)) return `<ol class="lap-v lap-list">${r.map(i => `<li>${esc(c.options[i])}</li>`).join('')}</ol>`;
   if (c.format === 'forecast') return `<p class="lap-v lap-xl">${r === 50 ? 'Unsure' : r > 50 ? 'True' : 'False'}</p>`;
-  const t = lockedEcho(c, r); return `<p class="lap-v ${t.length < 7 ? 'lap-xl' : t.length < 45 ? 'lap-m' : 'lap-m lap-s'}">${esc(t)}</p>`;
+  const t = lockedEcho(c, r); return `<p class="lap-v ${t.length < 7 ? 'lap-xl' : t.length < 36 ? 'lap-m' : 'lap-m lap-s'}">${esc(t)}</p>`;
 }
 const lapBox = (cls, h, said) => `<div class="lap-box ${cls}"><h2>${h}</h2>${said}</div>`, lapYour = (c, r) => `Your answer${c.format === 'forecast' && r !== 50 ? `, ${Math.max(r, 100 - r)}% sure` : ''}`;
 // A class laptop's result: the person's answer and the study's side by side over the whole screen, the finding in one sentence below (loop 45)

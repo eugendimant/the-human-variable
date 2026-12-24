@@ -4,7 +4,7 @@ The page there (launcher/go.html is its source) is the same every time. Only tod
 with keys made from the class code, on ntfy.sh, a free message board that needs no account and forgets a message after twelve hours. A laptop with the
 code finds the message, opens it and goes to the class. Without the code nobody can read it or put another one in its place."""
 from __future__ import annotations
-import base64, hashlib, hmac, json, re, secrets, urllib.request
+import base64, hashlib, hmac, json, re, secrets, time, urllib.request
 
 SHORT = 'eugendimant.github.io/go'
 BOARD = 'https://ntfy.sh/'
@@ -48,13 +48,16 @@ def look(code: str, opener=urllib.request.urlopen) -> list:
     return []
 
 
-def publish(code: str, links: list, opener=urllib.request.urlopen) -> str:
+def publish(code: str, links: list, opener=urllib.request.urlopen, pause: float = 1.0) -> str:
     """Leave the addresses under the code, then check the whole way as a student's laptop would go it. Returns the short address, or '' when a step fails,
     so an address that does not work never reaches the projector."""
     hosts = [u.removeprefix('https://') for u in links if HOST_RE.fullmatch(u.removeprefix('https://'))]
     if not hosts: return ''
     try:
         with opener(urllib.request.Request(BOARD + keys(code)[0], data=seal(code, hosts).encode(), method='POST', headers={'Firebase': 'no'}), timeout=8) as r: r.read()
-        if look(code, opener) != hosts: return ''
+        for _ in range(8):   # the board needs a moment before it hands a new message out
+            if look(code, opener) == hosts: break
+            time.sleep(pause)
+        else: return ''
         with opener(f'https://{SHORT}/', timeout=8) as r: return SHORT if r.status == 200 and MARK in r.read().decode('utf-8', 'replace') else ''
     except (OSError, ValueError): return ''

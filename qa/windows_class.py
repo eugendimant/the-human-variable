@@ -109,8 +109,8 @@ def play(w, link, join, code):
 def main():
     double_click()
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
-    m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)|Join link:\s+(\S+)', 40); check(bool(m), 'way in ' + (m.group(0).strip() if m else ''))
-    join, code = ('https://' + m.group(1), m.group(2)) if m.group(1) else ('https://' + m.group(3), '')
+    m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 75); check(bool(m), 'the short address ' + (m.group(0).strip() if m else ''))
+    m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     ps("Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue")
     try: play(w, link, join, code)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])

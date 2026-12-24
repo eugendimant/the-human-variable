@@ -128,19 +128,24 @@ GO = (ROOT / 'launcher' / 'go.html').read_text(encoding='utf-8')
 
 class Board:
     """A stand-in for the message board and the page: it keeps what is posted and hands it back."""
-    def __init__(self, page=GO, lose=False): self.kept, self.page, self.lose = {}, page, lose
+    def __init__(self, page=GO, lose=False, slow=0): self.kept, self.page, self.lose, self.slow = {}, page, lose, slow
     def __call__(self, q, timeout=0):
         u = q if isinstance(q, str) else q.full_url
         if 'github.io' in u: return _Resp(self.page)
         topic = u.split('ntfy.sh/')[1].split('/')[0]
         if not isinstance(q, str): self.lose or self.kept.setdefault(topic, []).append(json.dumps({'message': q.data.decode()})); return _Resp('{}')
-        return _Resp('\n'.join(self.kept.get(topic, [])))
+        self.slow -= 1; return _Resp('' if self.slow >= 0 else '\n'.join(self.kept.get(topic, [])))
 
 
 def test_the_short_address_is_the_same_in_every_class_and_the_code_finds_the_way():
     b = Board(); assert K.publish('AB2CD', [PUBLIC], b) == 'eugendimant.github.io/go' and K.look('AB2CD', b) == [PUBLIC[8:]] and K.look('ab2cd', b) == [PUBLIC[8:]]
     two = 'https://second-way-in.trycloudflare.com'; K.publish('AB2CD', [two, PUBLIC], b); assert K.look('AB2CD', b) == [two[8:], PUBLIC[8:]]   # the newest message counts
     assert K.look('ZZZZZ', b) == [] and PUBLIC[8:] not in str(b.kept) and 'AB2CD' not in str(b.kept)   # nobody reads the address or the code on the board
+
+
+def test_the_board_may_need_a_moment():
+    """On the real board a new message can be read after a second or so, seen on the Windows run of 24 December."""
+    assert K.publish('AB2CD', [PUBLIC], Board(slow=3), 0) == K.SHORT
 
 
 def test_a_forged_or_broken_message_is_ignored():
@@ -151,7 +156,7 @@ def test_a_forged_or_broken_message_is_ignored():
 
 def test_a_short_address_that_does_not_work_is_never_shown():
     def refuses(q, timeout=0): raise OSError('refused')
-    assert K.publish('AB2CD', [PUBLIC], refuses) == '' and K.publish('AB2CD', [PUBLIC], Board(lose=True)) == ''
+    assert K.publish('AB2CD', [PUBLIC], refuses) == '' and K.publish('AB2CD', [PUBLIC], Board(lose=True), 0) == ''
     assert K.publish('AB2CD', [PUBLIC], Board(page='404')) == '' and K.publish('AB2CD', ['https://example.com'], Board()) == '' and K.publish('AB2CD', [], Board()) == ''
 
 

@@ -352,6 +352,7 @@ class Links:
         if self.up() and now >= self.next_left:
             old = self.short; self.shorten(now)
             if self.short != old: self.tell()
+            if self.short and not old and not first: said.append(join_lines(self.public, self.code, self.short)[0])
         if first and self.public: said += ['The public link is there.', *join_lines(self.public, self.code, self.short)]
         if self.public not in self.up() and self.up():
             self.public = self.up()[0]; self.tell()
