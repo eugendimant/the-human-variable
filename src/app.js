@@ -1056,7 +1056,7 @@ function fitClass(root) {   // a live class: question, answer sent and result sh
   box.style.zoom = ''; root.style.removeProperty('--class-top'); const lap = innerWidth >= 1000 && innerHeight >= 500; document.body.classList.toggle('lap', lap); if (!lap && (innerWidth < 1000 || innerHeight < 560)) return;
   if (lap) {   // question, waiting and result fill the whole laptop: one unit for every size, tried from large to small until nothing is cut off (loop 45)
     const bar0 = qs('.actionbar'), h = innerHeight - (bar0 ? bar0.offsetHeight : 0); root.style.setProperty('--lap-h', h + 'px'); root.style.setProperty('--fitw', innerWidth + 'px');
-    const u = Math.min(innerWidth / 100, innerHeight / 50); let k = 1.2; const over = () => box.scrollHeight > box.clientHeight + 1 || [...box.querySelectorAll('.q-col,.a-col,.lap-box,.lap-v,.lap-top,.lap-end,.own-four,h1')].some(e => e.scrollWidth > e.clientWidth + 1 || (!e.matches('h1,.lap-v') && e.scrollHeight > e.clientHeight + (e.matches('.q-col') ? u * .5 : 2)) || (e.matches('.q-col') && e.offsetHeight > h - u * k * 5));
+    const u = Math.min(innerWidth / 100, innerHeight / 50); let k = 1.2; const over = () => box.scrollHeight > box.clientHeight + 1 || [...box.querySelectorAll('.q-col,.a-col,.lap-box,.lap-v,.lap-top,.lap-end,.own-four,h1')].some(e => e.scrollWidth > e.clientWidth + 1 || (!e.matches('h1,.lap-v,.lap-top') && e.scrollHeight > e.clientHeight + (e.matches('.q-col') ? u * .5 : 2)) || (e.matches('.q-col') && e.offsetHeight > h - u * k * 5));
     for (; k > .5; k -= .05) { root.style.setProperty('--u', u * k + 'px'); if (!over()) return }
     return;
   }

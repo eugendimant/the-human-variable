@@ -67,6 +67,12 @@ def picture(q, name):
     say(f'PICTURE {name} ' + base64.b64encode(q.screenshot(type='jpeg', quality=45)).decode())
 
 
+def size(name, what, q):
+    """How large the text of a laptop screen came out, against the window. The screen tries sizes from 1.2 down until everything fits."""
+    k = q.evaluate("() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) / Math.min(innerWidth / 100, innerHeight / 50)")
+    if not k or k < 1: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
+
+
 def play(w, link, join, code):
     with sync_playwright() as p:
         chrome = p.chromium.launch(channel='chrome'); g = chrome.new_page(viewport={'width': 1280, 'height': 720}); errors = []; g.on('pageerror', lambda e: errors.append('show ' + str(e)))
@@ -94,13 +100,13 @@ def play(w, link, join, code):
                 c = cl.CHALLENGES[st['id']]
                 for k, (name, q) in enumerate(room):
                     try:
-                        q.wait_for_selector('#lock-btn', timeout=15000); q.wait_for_timeout(250); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_a.png')); answer(q, c, k); q.click('#lock-btn', timeout=5000); q.wait_for_selector('text=Your answer is in', timeout=15000)
+                        q.wait_for_selector('#lock-btn', timeout=15000); q.wait_for_timeout(250); size(name, st['id'] + ' question', q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_a.png')); answer(q, c, k); q.click('#lock-btn', timeout=5000); q.wait_for_selector('text=Your answer is in', timeout=15000)
                         q.wait_for_timeout(200); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_b.png'))
-                        wide = q.evaluate('document.documentElement.scrollWidth > innerWidth + 1'); wide and fails.append(f'{name} {st["id"]}: wider than the window')
+                        size(name, st['id'], q); wide = q.evaluate('document.documentElement.scrollWidth > innerWidth + 1'); wide and fails.append(f'{name} {st["id"]}: wider than the window')
                     except Exception as e: check(False, f'{name} {st["id"]}: {str(e)[:300]}'); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_fail.png'))
             elif st['kind'] in ('reveal', 'results', 'spot', 'all'):
                 g.wait_for_timeout(2600)
-                for name, q in room: q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
+                for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
             at = g.evaluate('show.at'); t = time.time()
