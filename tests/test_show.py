@@ -55,7 +55,7 @@ def test_the_launcher_opens_the_show_when_the_slides_are_there_and_the_console_o
     assert L.find_deck(game) == new
     monkeypatch.setattr(L, 'find_deck', lambda *a: new); link = L.class_link(pub, 8123, s); assert link.startswith('http://127.0.0.1:8123/show#launch=')
     blob = link.split('#launch=')[1]; assert json.loads(base64.urlsafe_b64decode(blob + '=' * (-len(blob) % 4))) == {**s, 'public': pub}
-    assert L.server_env('p', 1, tmp_path)['THV_SHOW_DECK'] == str(new) and 'press F' not in ' '.join(L.ready_lines('1', False)) and 'full screen' in L.ready_lines('1', True)[0]
+    assert L.server_env('p', 1, tmp_path)['THV_SHOW_DECK'] == str(new) and 'press F' not in ' '.join(L.ready_lines('1', False)) and 'fills the projector' in L.ready_lines('1', True)[0]
     monkeypatch.setattr(L, 'find_deck', lambda *a: None); assert L.class_link(pub, 8123, s) == L.console_link(pub, s)
 
 

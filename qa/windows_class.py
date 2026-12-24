@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Four students join over that link in Edge, Firefox, WebKit (Safari's engine) and on an iPhone-sized WebKit
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, os, pathlib, re, subprocess, sys, threading, time
+import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -11,6 +11,7 @@ DECK = """<!doctype html><meta charset=utf-8><title>deck</title><body style="bac
 const P = Array.from({ length: 22 }, (_, i) => i), starts = [1,2,4,5,7,8,9,10,11,12,13,15,16,17,18,19,20,21,22]; let i = 0;
 const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
 window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, get i() { return i } };</script>"""
+CHROME = '--headless=new --remote-debugging-port=9333 "--screen-info={0,0 1440x900 label=laptop isInternal=1}{1440,0 1280x720 label=projector}"'   # two simulated screens, a laptop with a projector
 T0 = time.time(); fails = []
 def say(*a): print(f'[{time.time() - T0:6.1f}]', *a, flush=True)
 def check(ok, what): say('ok  ' if ok else 'FAIL', what); ok or fails.append(what)
@@ -21,6 +22,21 @@ def chrome_link():
         if m: return m.group(0)
 def close_all():
     ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+
+
+def pages(p, sec=40):
+    """The show and the private screen in the Chrome that the launcher opened, once each has found its screen."""
+    t = time.time(); got = []
+    while time.time() - t < sec:
+        try:
+            c = p.chromium.connect_over_cdp('http://127.0.0.1:9333', timeout=5000).contexts[0]; got = [q.evaluate('[location.pathname, screenX, screenY, outerWidth, !!document.fullscreenElement, !!window.show]') for q in c.pages]
+            if sorted(x[0] for x in got) == ['/show', '/show/desk'] and all(x[4] and x[5] and x[1] >= 1440 if x[0] == '/show' else x[1] < 1440 for x in got): break
+        except Exception as e: got = str(e)[:200]
+        time.sleep(1)
+    else: check(False, f'the show fills the projector and the private screen stands on the laptop: {got}'); return None, None
+    say(got); return next(q for q in c.pages if q.url.endswith('/show')), next(q for q in c.pages if q.url.endswith('/show/desk'))
+def pull_the_plug():
+    ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app' -or $_.Name -eq 'cloudflared.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
 
 
 def double_click():
@@ -38,7 +54,7 @@ def double_click():
 class Window:
     """The black window, with its keyboard."""
     def __init__(self):
-        self.lines = []; self.p = subprocess.Popen(['cmd', '/c', 'start_cambridge.bat'], cwd=GAME, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+        self.lines = []; self.p = subprocess.Popen(['cmd', '/c', 'start_cambridge.bat'], cwd=GAME, env=dict(os.environ, THV_CHROME=CHROME), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
         threading.Thread(target=self.read, daemon=True).start()
     def read(self):
         for l in self.p.stdout: self.lines.append(l.rstrip()); say('  |', re.sub(r'#launch=\S+', '#launch=...', l.rstrip()))
@@ -74,12 +90,9 @@ def size(name, what, q):
     if not k or k < .75: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
 
 
-def play(w, link, join, code):
+def play(w, port, join, code):
     with sync_playwright() as p:
-        chrome = p.chromium.launch(channel='chrome'); g = chrome.new_page(viewport={'width': 1280, 'height': 720}); errors = []; g.on('pageerror', lambda e: errors.append('show ' + str(e)))
-        g.goto(link); g.wait_for_function('() => window.show', timeout=30000)
-        with g.expect_popup() as pop: g.keyboard.press('m')
-        d = pop.value; d.on('pageerror', lambda e: errors.append('private ' + str(e))); g.bring_to_front()
+        g, d = pages(p); errors = []; check(bool(g), 'the show fills the projector and the private screen stands on the laptop, by themselves'); g.on('pageerror', lambda e: errors.append('show ' + str(e))); d.on('pageerror', lambda e: errors.append('private ' + str(e)))
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()), ('iphone', p.webkit.launch()))):
             q = b.new_context(**p.devices['iPhone 13'], accept_downloads=True).new_page() if name == 'iphone' else b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
@@ -94,7 +107,8 @@ def play(w, link, join, code):
             say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
-        seen, shown = [], []
+        urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{code}/join', data=b'{}', headers={'Content-Type': 'application/json'})).read()   # a fifth person: from five on, a class that was cut off is carried on
+        seen, shown, cut = [], [], 0
         for n in range(80):
             st = g.evaluate('({...show.steps[show.at]})'); seen.append(st['name'])
             if st['kind'] == 'open':
@@ -110,6 +124,12 @@ def play(w, link, join, code):
                 for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
+            if st['kind'] == 'deck' and len(shown) == 2 and not cut:   # in the middle of the class the black window is closed and the launcher is double-clicked again
+                cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p)
+                check(g and g.evaluate('show.at') == at, 'the show stands where it stood'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
+                for name, q in room:
+                    try: q.wait_for_function("() => { const c = document.querySelector('#room-conn') || document.querySelector('#room-live'); return !/Reconnecting/.test(document.body.innerText) }", timeout=150000); say(name, f'is back after {time.time() - cut:.0f} s')
+                    except Exception as e: check(False, f'{name} did not come back: {q.inner_text("body")[:200]}'); picture(q, f'{name}_lost')
             at = g.evaluate('show.at'); t = time.time()
             while g.evaluate('show.at') == at and time.time() - t < 14: g.keyboard.press('PageDown'); g.wait_for_timeout(250)
             if g.evaluate('show.at') == at: break
@@ -122,23 +142,25 @@ def play(w, link, join, code):
             except Exception as e: check(False, f'{name}: the page to keep, {str(e)[:200]}')
             with q.expect_download(timeout=15000) as dl: q.click('[data-act=remind-class]')
             check(dl.value.suggested_filename.endswith('.ics'), f'{name}: the reminder')
-        d.screenshot(path=str(OUT / 'private.png')); check(not errors, 'no page errors ' + ' / '.join(errors[:5]))
+        d.screenshot(path=str(OUT / 'private.png')); check(not errors, 'no page errors ' + ' / '.join(errors[:5])); check(bool(cut), 'the class was cut off once')
+    return w
 
 
 def main():
     double_click()
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
     m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 75); check(bool(m), 'the short address ' + (m.group(0).strip() if m else ''))
+    port = re.search(r':(\d+)/show', link or ':8502/show').group(1)
+    q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
-    ps("Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue")
-    try: play(w, link, join, code)
+    try: w = play(w, port, join, code)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
-    w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(8)
+    w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(12)
     kept = list((GAME.parent / 'class records').glob('Class *.html')); check(bool(kept) and 'The fixes they named' in kept[-1].read_text(encoding='utf-8'), 'the page about the class is kept')
     check(not (set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')) - before), 'the answers folder is gone')
-    left = ps("Get-Process cloudflared -ErrorAction SilentlyContinue").strip(); check(not left, 'nothing keeps running ' + left[:200])
+    left = ps("Get-Process cloudflared, chrome -ErrorAction SilentlyContinue").strip(); check(not left, 'nothing keeps running ' + left[:200])
 
 
 try: main()

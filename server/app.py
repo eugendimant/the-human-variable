@@ -67,13 +67,13 @@ def blocked(cid: str) -> bool:
     # siblings on the same paper stay held too: a sibling's text can state the open decision's answer
     return (locked and cid not in allowed) or cid in held or any(set(CHALLENGES[cid]['sources']) & set(CHALLENGES[h]['sources']) for h in held if h in CHALLENGES and cid in CHALLENGES)
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-       f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
+       f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com https://ntfy.sh' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
 
 # The public addresses of this class, kept by the launcher on the same laptop: a page that loses one address asks the next, and the projector shows the short link that works.
-LINKS: dict = {'all': [], 'short': '', 'public': '', 'code': '', 'v': 0}
+LINKS: dict = {'all': [], 'past': [], 'short': '', 'public': '', 'code': '', 'v': 0}
 def set_links(d: dict) -> dict:
     ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
-    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'past': [u for u in d.get('past') or [] if ok(u)][:20], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
     return {'v': LINKS['v']}
 
 class Limiter:
@@ -120,9 +120,9 @@ class Handler(BaseHTTPRequestHandler):
         self.cross(); self.end_headers(); self.wfile.write(body)
 
     def cross(self):
-        """A page opened at one public address of this class may ask the class at the other one. No cookies are used, so nothing is shared beyond what the page sends itself."""
+        """A page opened at one public address of this class, also one that has stopped since, may ask the class at the other one. No cookies are used, so nothing is shared beyond what the page sends itself."""
         o = self.headers.get('Origin', '')
-        if o in LINKS['all'] and CODE_RE.match(urllib.parse.urlsplit(self.path).path): self.send_header('Access-Control-Allow-Origin', o); self.send_header('Vary', 'Origin')
+        if (o in LINKS['all'] or o in LINKS['past']) and CODE_RE.match(urllib.parse.urlsplit(self.path).path): self.send_header('Access-Control-Allow-Origin', o); self.send_header('Vary', 'Origin')
 
     def do_OPTIONS(self):
         self.send_response(204); self.send_header('Content-Length', '0'); self.headers_common(); self.cross()

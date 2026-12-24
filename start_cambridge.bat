@@ -16,4 +16,5 @@ if not defined PY (
   exit /b 1
 )
 %PY% start_cambridge.py
+if errorlevel 9 exit /b 0
 pause

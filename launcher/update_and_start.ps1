@@ -11,7 +11,7 @@ try {
     if (-not (Test-Path -LiteralPath $Target)) { New-Item -ItemType Directory -Path $Target | Out-Null }
     $stamp = Join-Path $live 'VERSION_READY.txt'
     if ((Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $Version)) { Write-Host 'The game is up to date.' }
-    else {
+    else { try {
         Write-Host 'Downloading the game ...'
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
         New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -29,12 +29,15 @@ try {
         Set-Content -LiteralPath (Join-Path $new 'VERSION_READY.txt') -Value $Version
         if (Test-Path -LiteralPath $live) {
             $keep = Join-Path $Target ('game before ' + (Get-Date -Format 'yyyy-MM-dd HHmmss'))
-            try { Move-Item -LiteralPath $live -Destination $keep } catch { throw 'The game is still open. Close the black window and double-click again.' }
+            try { Move-Item -LiteralPath $live -Destination $keep } catch { throw 'The game is open, so it was not replaced.' }
         }
         Move-Item -LiteralPath $new -Destination $live
         Remove-Item -LiteralPath $tmp -Recurse -Force
         Write-Host 'The new version is in place.'
-    }
+    } catch {   # no internet, or the game is open: the version that is already here starts
+        if (-not (Test-Path -LiteralPath (Join-Path $live 'start_cambridge.py'))) { throw }
+        Write-Host ('The version from before starts. ' + $_.Exception.Message)
+    } }
     $dir = Join-Path $live 'slides'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
     $copy = Copy-Item -LiteralPath $slides.FullName -Destination $dir -Force -PassThru
