@@ -8,6 +8,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import start_cambridge as L
+import shortlink as K
+
+L_SHORT = K.SHORT
 
 PUBLIC = 'https://brave-lemon-quiet-river.trycloudflare.com'
 BANNER = ['2026-12-19T14:34:37Z INF Requesting new quick Tunnel on trycloudflare.com...',
@@ -75,7 +78,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
         p = real_popen(cmd, *a, **k); procs.append(p); return p
     monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8600)))
     monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB')
-    monkeypatch.setattr(L, 'shorten', lambda *a, **k: '')   # no real shortener in the test run
+    monkeypatch.setattr(L, 'publish', lambda *a, **k: '')   # no real message board in the test run
     monkeypatch.setattr(L.subprocess, 'Popen', popen)
     monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
     monkeypatch.setattr(L, 'find_chrome', lambda: None)   # the test run opens nothing on this computer
@@ -120,49 +123,58 @@ class _Resp:
     def __exit__(self, *a): return False
 
 
-def test_shorten_gives_a_short_address_that_redirects_to_the_room():
-    seen = []
-    def opener(u, timeout=0):
-        seen.append(u)
-        if u.startswith('https://is.gd/create.php'): return _Resp('https://is.gd/thvabc12')
-        return _Resp('', 200, 'https://x.trycloudflare.com/?room=ABC12&edition=cambridge')
-    assert L.shorten('https://x.trycloudflare.com/?room=ABC12&edition=cambridge', 'ABC12', opener) == 'is.gd/thvabc12'
-    assert 'shorturl=thvabc12' in seen[0]
+GO = (ROOT / 'launcher' / 'go.html').read_text(encoding='utf-8')
 
 
-def test_shorten_falls_back_and_never_returns_a_broken_link():
-    def refuses(u, timeout=0): raise OSError('refused')
-    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', refuses) == ''
-    def wrong_target(u, timeout=0):
-        if 'create' in u or 'api-create' in u: return _Resp('https://is.gd/abcdef')
-        return _Resp('', 200, 'https://example.com/')   # does not lead to the room
-    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', wrong_target) == ''
-    def tiny_only(u, timeout=0):
-        if u.startswith('https://is.gd/create'): raise OSError('blocked')
-        if 'tinyurl.com/api-create' in u: return _Resp('https://tinyurl.com/y3abcd')
-        return _Resp('', 200, 'https://x.trycloudflare.com/?room=ABC12')
-    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', tiny_only) == 'tinyurl.com/y3abcd'
-    def junk(u, timeout=0): return _Resp('Error: please enter a valid URL')
-    assert L.shorten('https://x.trycloudflare.com/?room=ABC12', 'ABC12', junk) == ''
+class Board:
+    """A stand-in for the message board and the page: it keeps what is posted and hands it back."""
+    def __init__(self, page=GO, lose=False): self.kept, self.page, self.lose = {}, page, lose
+    def __call__(self, q, timeout=0):
+        u = q if isinstance(q, str) else q.full_url
+        if 'github.io' in u: return _Resp(self.page)
+        topic = u.split('ntfy.sh/')[1].split('/')[0]
+        if not isinstance(q, str): self.lose or self.kept.setdefault(topic, []).append(json.dumps({'message': q.data.decode()})); return _Resp('{}')
+        return _Resp('\n'.join(self.kept.get(topic, [])))
 
 
-def test_a_shortener_preview_page_is_never_used():
-    """Loop 2: TinyURL (or is.gd) may show a human a preview or warning page that a redirect check does not see."""
-    long_url = 'https://x.trycloudflare.com/?room=ABC12&edition=cambridge'
-    assert not L.interstitial(long_url, '<html><title>The Human Variable</title>', long_url)
-    assert L.interstitial('https://tinyurl.com/preview?x', '<html>', long_url)   # still on the shortener
-    assert L.interstitial(long_url, '<html><h1>TinyURL preview: this link goes to</h1>', long_url)
-    assert L.interstitial('https://is.gd/stats.php?url=abc', '', long_url)
-    def preview_only(u, timeout=0):
-        if 'create' in u: return _Resp('https://tinyurl.com/y3abcd')
-        return _Resp('<h1>Preview of tinyurl.com/y3abcd</h1>', 200, long_url)   # the address looks right, the page is a warning
-    assert L.shorten(long_url, 'ABC12', preview_only) == ''
-    def is_gd_preview_then_tiny(u, timeout=0):
-        if u.startswith('https://is.gd/create'): return _Resp('https://is.gd/abcdef')
-        if 'is.gd/abcdef' in u: return _Resp('Preview: is.gd link check', 200, long_url)
-        if 'tinyurl.com/api-create' in u: return _Resp('https://tinyurl.com/y3abcd')
-        return _Resp('<html>game</html>', 200, long_url)
-    assert L.shorten(long_url, 'ABC12', is_gd_preview_then_tiny) == 'tinyurl.com/y3abcd'
+def test_the_short_address_is_the_same_in_every_class_and_the_code_finds_the_way():
+    b = Board(); assert K.publish('AB2CD', [PUBLIC], b) == 'eugendimant.github.io/go' and K.look('AB2CD', b) == [PUBLIC[8:]] and K.look('ab2cd', b) == [PUBLIC[8:]]
+    two = 'https://second-way-in.trycloudflare.com'; K.publish('AB2CD', [two, PUBLIC], b); assert K.look('AB2CD', b) == [two[8:], PUBLIC[8:]]   # the newest message counts
+    assert K.look('ZZZZZ', b) == [] and PUBLIC[8:] not in str(b.kept) and 'AB2CD' not in str(b.kept)   # nobody reads the address or the code on the board
+
+
+def test_a_forged_or_broken_message_is_ignored():
+    b = Board(); K.publish('AB2CD', [PUBLIC], b); t = K.keys('AB2CD')[0]
+    b.kept[t] += [json.dumps({'message': m}) for m in ('junk', '', K.seal('ZZZZZ', ['x-y.trycloudflare.com']), K.seal('AB2CD', ['evil.example.com']))] + ['not json', '[]']
+    assert K.look('AB2CD', b) == [PUBLIC[8:]]
+
+
+def test_a_short_address_that_does_not_work_is_never_shown():
+    def refuses(q, timeout=0): raise OSError('refused')
+    assert K.publish('AB2CD', [PUBLIC], refuses) == '' and K.publish('AB2CD', [PUBLIC], Board(lose=True)) == ''
+    assert K.publish('AB2CD', [PUBLIC], Board(page='404')) == '' and K.publish('AB2CD', ['https://example.com'], Board()) == '' and K.publish('AB2CD', [], Board()) == ''
+
+
+def test_the_page_opens_the_class_with_the_code(tmp_path):
+    """launcher/go.html and shortlink.py meet: a wrong code says so, a dead address is passed over, five letters lead into the class, on a laptop and on a phone."""
+    pw = pytest.importorskip('playwright.sync_api'); b = Board(); K.publish('YW4B9', ['https://dead-one.trycloudflare.com', PUBLIC], b); K.publish('YW4B9', ['https://dead-one.trycloudflare.com', PUBLIC], b)
+    b.kept[K.keys('YW4B9')[0]].append(json.dumps({'message': K.seal('YW4B9', ['evil.example.com'])}))
+    with pw.sync_playwright() as p:
+        br = p.chromium.launch()
+        for w, h in ((1440, 760), (390, 780)):
+            pg = br.new_page(viewport={'width': w, 'height': h}); errors = []; pg.on('pageerror', lambda e: errors.append(str(e)))
+            def route(r):
+                u = r.request.url; head = {'access-control-allow-origin': '*'}
+                if 'github.io' in u: return r.fulfill(body=GO, content_type='text/html')
+                if 'ntfy.sh' in u: return r.fulfill(body=b(u).body, headers=head)
+                if 'dead-one' in u: return r.abort()
+                return r.fulfill(body='<h1>class</h1>', content_type='text/html', headers=head)
+            pg.route('**/*', route); pg.goto('https://eugendimant.github.io/go/')
+            assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight')
+            pg.keyboard.type('zzzzz'); pg.wait_for_function("document.querySelector('p').textContent.startsWith('No class')", timeout=9000)
+            pg.keyboard.type('yw4b9'); pg.wait_for_url(PUBLIC + '/?room=YW4B9*', timeout=15000); assert not errors; pg.close()
+        br.close()
+    assert K.MARK in GO and 'eugendimant.github.io' in GO and '\u2014' not in GO
 
 
 def test_quick_edit_is_cleared_only_on_windows_and_never_raises(monkeypatch):
@@ -177,10 +189,10 @@ def test_console_shows_the_short_address_when_the_launcher_supplies_one():
 
 
 def test_without_a_short_link_the_bare_address_is_the_way_in():
-    """When both shorteners fail, the room types the address of the public link and nothing behind it."""
+    """When the short address does not answer, the room types the address of the public link and nothing behind it."""
     bare = PUBLIC[len('https://'):]
-    assert L.join_lines(PUBLIC, {'code': 'AB2CD'})[0] == f'  Join link:   {bare}'
-    assert L.join_lines(PUBLIC, {'code': 'AB2CD', 'short': 'is.gd/thvab2cd'}) == ['  Join link:   is.gd/thvab2cd', f'  Spare link:  {bare}']
+    assert L.join_lines(PUBLIC, 'AB2CD', '')[0] == f'  Join link:   {bare}'
+    assert L.join_lines(PUBLIC, 'AB2CD', K.SHORT) == ['  Join at:     eugendimant.github.io/go   Code: AB2CD', f'  Spare link:  {bare}'] and 'No public link yet' in L.join_lines('', 'AB2CD', '')[0]
 
 
 def test_only_enter_or_console_reopens_the_console():
@@ -194,7 +206,7 @@ def test_a_stalled_download_ends_in_a_plain_message(monkeypatch, tmp_path):
     def stalled(*a, **k): raise TimeoutError('timed out')
     monkeypatch.setattr(L.urllib.request, 'urlretrieve', stalled)
     with pytest.raises(SystemExit) as e: L.cloudflared()
-    assert 'did not finish' in str(e.value) and 'double-click again' in str(e.value)
+    assert 'did not finish' in str(e.value) and 'internet connection' in str(e.value)
 
 
 def test_a_second_enter_within_five_seconds_is_ignored():
@@ -267,7 +279,7 @@ def test_a_stalled_download_ends_in_a_plain_message(monkeypatch, tmp_path):
     def stalled(*a, **k): raise TimeoutError('timed out')
     monkeypatch.setattr(L.urllib.request, 'urlretrieve', stalled)
     with pytest.raises(SystemExit) as e: L.cloudflared()
-    assert 'did not finish' in str(e.value) and 'double-click again' in str(e.value)
+    assert 'did not finish' in str(e.value) and 'internet connection' in str(e.value)
 
 
 def test_a_second_enter_within_five_seconds_is_ignored():
@@ -304,7 +316,7 @@ def test_build_id_falls_back_to_the_version_file_outside_a_git_checkout(monkeypa
 def test_quick_edit_is_cleared_before_anything_slow_starts():
     """Loop 9: a click in the black window during the 30 to 90 seconds before READY paused the launcher, so QuickEdit goes off first."""
     body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
-    assert body.index('disable_quick_edit()') < body.index('free_port()') < body.index('cloudflared()')
+    assert body.index('disable_quick_edit()') < body.index('free_port()') < body.index('links.open()')
 
 
 def test_without_chrome_the_black_window_says_what_to_do(monkeypatch, capsys):
@@ -349,7 +361,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 113 ' in t and 'Build 96' not in t and 'Join a class' in t and 'Join the live class' not in t
+    assert 'Build 114 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
@@ -415,7 +427,7 @@ def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_p
         elif 'server.app' in cmd: servers.append(p)
         return p
     monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8650)))
-    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); monkeypatch.setattr(L, 'shorten', lambda url, code, again=False: 'is.gd/second' if again else 'is.gd/first')
+    monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); posted = []; monkeypatch.setattr(L, 'publish', lambda code, links: posted.append((code, links)) or L_SHORT)
     monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'find_chrome', lambda: None)
     monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port["p"]}', url), t))
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
@@ -433,9 +445,9 @@ def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_p
         except OSError: return {}
     try:
         until(lambda: opened and len(state().get('links', [])) == 2, 'no second link')
-        assert state()['short'] == 'is.gd/first' and state()['public'].startswith('https://tunnel-number-1.')
+        assert state()['short'] == L_SHORT and state()['public'].startswith('https://tunnel-number-1.')
         tunnels[0].terminate()
-        until(lambda: state().get('short') == 'is.gd/second' and len(state().get('links', [])) == 2, 'the dead tunnel was not replaced')
+        until(lambda: any('number-2.' in u for u in posted[-1][1]) and not any('number-1.' in u for u in posted[-1][1]) and len(state().get('links', [])) == 2, 'the dead tunnel was not replaced')
         assert state()['public'].startswith('https://tunnel-number-2.') and not any('number-1.' in u for u in state()['links'])
         servers[0].terminate()
         until(lambda: len(servers) == 2 and len(state().get('links', [])) == 2, 'the server was not started again')
@@ -444,6 +456,31 @@ def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_p
     finally:
         L.STOP.set()
     until(lambda: not list(tmp_path.glob('thv_data_*')) and all(p.poll() is not None for p in servers + tunnels), 'something was left running')
+
+
+def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monkeypatch, capsys):
+    """No internet at 14:40: the slides open all the same, the projector says that the way in opens shortly, and the link appears once Cloudflare answers."""
+    pw = pytest.importorskip('playwright.sync_api')
+    monkeypatch.setattr(L.tempfile, 'gettempdir', lambda: str(tmp_path)); port, opened, net = L.free_port(8700), [], []
+    def cloudflared():
+        if not net: raise SystemExit('The download did not finish (no internet).')
+        return 'STUB'
+    stub = tmp_path / 'stub.py'; stub.write_text("import time\nprint('https://late-but-there-now.trycloudflare.com', flush=True)\ntime.sleep(600)\n"); real_ok, real_popen = L.get_ok, subprocess.Popen
+    monkeypatch.setattr(L, 'cloudflared', cloudflared); monkeypatch.setattr(L, 'free_port', lambda: port); monkeypatch.setattr(L, 'publish', lambda code, links: K.SHORT)
+    monkeypatch.setattr(L.subprocess, 'Popen', lambda cmd, *a, **k: real_popen([sys.executable, str(stub)] if cmd[0] == 'STUB' else cmd, *a, **k)); monkeypatch.setattr(L, 'find_chrome', lambda: None)
+    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port}', url), t)); monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    run = threading.Thread(target=L.main, daemon=True); run.start()
+    try:
+        for _ in range(80):
+            if opened: break
+            time.sleep(.25)
+        assert opened and opened[0].startswith(f'http://127.0.0.1:{port}/'), 'the class did not open'
+        with pw.sync_playwright() as p:
+            b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1280, 'height': 720}); pg.goto(opened[0]); pg.wait_for_selector('.join-url')
+            assert 'opens shortly' in pg.inner_text('.join-url') and '127.0.0.1' not in pg.inner_text('.join-banner')
+            net.append(1); pg.wait_for_selector('.join-url:has-text("eugendimant.github.io/go")', timeout=30000); assert pg.locator('.join-banner svg.qr').count(); b.close()
+        out = capsys.readouterr().out; assert 'slides open all the same' in out and 'Join at:     eugendimant.github.io/go' in out
+    finally: L.STOP.set(); run.join(20)
 
 
 def test_thirty_simulated_students_fill_a_rehearsal(tmp_path):

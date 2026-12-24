@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Three students join over that link in Edge, Firefox and WebKit (Safari's engine)
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.parse
+import base64, os, pathlib, re, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -61,21 +61,12 @@ def answer(q, c, k):
     if c.get('own') and q.locator('#own-note, .own-note input').count(): q.locator('.own-note input').first.fill(['Late fee', 'League table', 'Badge check'][k])
 
 
-def shorteners(link):
-    """What each shortener says to this computer, for the log."""
-    import urllib.request
-    for api in ('https://is.gd/create.php?format=simple&url=', 'https://v.gd/create.php?format=simple&url=', 'https://tinyurl.com/api-create.php?url=', 'https://da.gd/s?url='):
-        try:
-            with urllib.request.urlopen(api + urllib.parse.quote(link, safe=''), timeout=12) as r: say('     ', api.split('/')[2], r.status, r.read(160))
-        except Exception as e: say('     ', api.split('/')[2], str(e)[:120], getattr(e, 'read', lambda *a: b'')(160))
-
-
 def picture(q, name):
     """A small picture of a screen, written into the log."""
     say(f'PICTURE {name} ' + base64.b64encode(q.screenshot(type='jpeg', quality=45)).decode())
 
 
-def play(w, link, join):
+def play(w, link, join, code):
     with sync_playwright() as p:
         chrome = p.chromium.launch(channel='chrome'); g = chrome.new_page(viewport={'width': 1280, 'height': 720}); errors = []; g.on('pageerror', lambda e: errors.append('show ' + str(e)))
         g.goto(link); g.wait_for_function('() => window.show', timeout=30000)
@@ -84,7 +75,7 @@ def play(w, link, join):
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()))):
             q = b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
-            t = time.time(); q.goto(join, timeout=60000); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
+            t = time.time(); q.goto(join, timeout=60000); code and q.keyboard.type(code.lower()); q.wait_for_selector('.room-wait', timeout=60000); say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
         seen, shown = [], []
@@ -118,10 +109,10 @@ def play(w, link, join):
 def main():
     double_click()
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
-    m = w.wait(r'Join link:\s+(\S+)', 20); check(bool(m), 'join link ' + (m.group(1) if m else '')); join = 'https://' + m.group(1)
-    if 'trycloudflare' in join: shorteners(join)
+    m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)|Join link:\s+(\S+)', 40); check(bool(m), 'way in ' + (m.group(0).strip() if m else ''))
+    join, code = ('https://' + m.group(1), m.group(2)) if m.group(1) else ('https://' + m.group(3), '')
     ps("Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue")
-    try: play(w, link, join)
+    try: play(w, link, join, code)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
