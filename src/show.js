@@ -6,9 +6,10 @@ const $ = s => document.querySelector(s), deckF = $('#deck'), gameF = $('#game')
 try { const m = /^#launch=([A-Za-z0-9_-]+)$/.exec(location.hash); if (m) { const d = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (d && d.code && d.secret) { sessionStorage.setItem('thv:session', JSON.stringify(d)); sessionStorage.setItem('thv:projector', d.code) } history.replaceState(null, '', location.pathname) } } catch { }
 const S = JSON.parse(sessionStorage.getItem('thv:session') || 'null');
 let deck = null, game = null, steps = [], at = -1, side = null, num = '', busy = false, since = 0, hold = 0, away = null;
-const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = JSON.parse(localStorage.getItem(KEY) || '{}'), log = saved.log || [], out = new Set(saved.out || []);   // out: pages that the presenter has taken out because the class runs late
+const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = [JSON.parse(localStorage.getItem(KEY) || '{}'), /*@KEPT@*/{}].filter(x => S && x.code === S.code).sort((a, b) => b.t - a.t)[0] || {}, log = saved.log || [], out = new Set(saved.out || []);   // out: pages that the presenter has taken out because the class runs late
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at, log, out: [...out] })) } catch { } };
+// Where the show stands goes to the game server too: Chrome writes its own storage to disk up to a minute later, too late for a laptop that stops in between
+const keep = () => { if (!S) return; const x = l => JSON.stringify({ code: S.code, t: Date.now(), at, log: l, out: [...out] }), all = x(log); try { localStorage.setItem(KEY, all) } catch { } fetch('/show/at', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: all.length < 7500 ? all : x([...log.slice(0, 2), ...log.slice(-40)]), keepalive: true }).catch(() => { }) };
 const say = t => { const n = $('#note'); n.textContent = t; n.hidden = !t; clearTimeout(n._t); if (t) n._t = setTimeout(() => { n.hidden = true }, 4000) };
 
 // "p4" becomes one step for each click of page 4, a decision becomes open and reveal, a poll that the next poll compares with is only stopped

@@ -853,8 +853,8 @@ function roomMine() {   // the participant's own record in this room: the averag
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  const s = EDITION && m && m.sure, times = k => k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times';   // the insight that the screen at the front shows for the room, for this person alone
-  const felt = s && s[0] ? `<p class="scene felt">You felt at least 80% sure <b>${times(s[0])}</b> and were right <b>${s[1] ? times(s[1]) : 'not once'}</b>.</p>` : '';
+  const s = EDITION && m && m.sure, times = k => k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times', [n0, k0, from] = s || [];   // the insight that the screen at the front shows for the room, for this person alone
+  const felt = n0 ? `<p class="scene felt">You felt at least ${from}% sure <b>${times(n0)}</b> and were <b>${n0 === 1 ? k0 ? 'right' : 'wrong' : k0 === n0 ? 'right every time' : k0 ? 'right ' + times(k0) : 'wrong every time'}</b>.</p>` : '';
   return `${felt}<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial || felt ? '' : biggestMiss(mine)}
     ${partial ? '' : EDITION ? `<ul class="hist room-mine rm-found">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><strong>${esc(r.answerTitle || r.title)}</strong><span>${classSaid(r)}</span></li>`).join('')}</ul>` : `<ul class="hist room-mine">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }

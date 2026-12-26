@@ -291,3 +291,16 @@ def test_a_laptop_leads_with_the_finding_and_says_where_the_room_stands(show, br
     S.control(code, key, 'results'); ph.wait_for_selector('.rm-found', timeout=9000)
     assert ph.inner_text('.felt').replace('\n', ' ') == 'You felt at least 80% sure twice and were right once.' and not errs, errs
     ph.close()
+
+
+def test_the_place_of_the_show_survives_a_browser_that_lost_its_memory(show, browser):
+    st = Stage(browser, *show); S, base = show; st.keys('6', 'Enter'); st.pg.wait_for_function("() => show.steps[show.at].name === 'Page 6'"); st.pg.wait_for_timeout(400); at = st.pg.evaluate('show.at'); url = st.pg.url
+    kept = json.loads(app.show_file().read_text(encoding='utf-8')); assert kept['at'] == at and kept['code'] == st.s['code'] and st.s['secret'] not in json.dumps(kept)
+    blob = base64.urlsafe_b64encode(json.dumps(st.s).encode()).decode().rstrip('='); pg = browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); pg.goto(base + '/show#launch=' + blob); pg.wait_for_function('() => window.show', timeout=20000)
+    assert pg.evaluate('show.at') == at
+    other = S.create('x', PRE); blob = base64.urlsafe_b64encode(json.dumps(other).encode()).decode().rstrip('='); q = browser.new_context().new_page(); q.goto(base + '/show#launch=' + blob); q.wait_for_function('() => window.show', timeout=20000); assert q.evaluate('show.at') == 0   # another class starts at its own beginning
+    body = json.dumps({'at': 3}).encode()
+    for h in ({'Host': 'brave-lemon.trycloudflare.com'}, {'CF-Connecting-IP': '1.2.3.4'}):
+        with pytest.raises(urllib.error.HTTPError) as e: urllib.request.urlopen(urllib.request.Request(base + '/show/at', data=body, headers={'Content-Type': 'application/json', **h}))
+        assert e.value.code == 404
+    pg.close(); q.close()

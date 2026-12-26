@@ -1195,7 +1195,7 @@ def test_loop4_phone_and_projector_say_the_same_things(browser, tmp_path):
         mine = int(ph.text_content('.room-wait strong.num')); num = int(re.search(r'participant (\d+)', ph.text_content('.room-id')).group(1))
         sb = S.state(code, admin=True)['scoreboard']; board = {p['number']: p['average'] for p in sb['top']}
         every = {p['number']: p for p in S._tally(code)[4].values()}; assert mine == S._average(every[num]), (mine, every[num])
-        assert 'Your biggest miss:' in ph.text_content('.room-wait') and re.search('You said|You put', ph.text_content('.room-wait')) and re.search('(The study found|In the study)', ph.text_content('.room-wait'))
+        n0, k0, _ = S.mine(code, ph.evaluate(f"sessionStorage.getItem('thv:room:{code}')"))['sure']; felt = ph.text_content('.felt'); assert n0 == 3 and 'You felt at least 80% sure 3 times and were' in felt and (['wrong every time', 'right once', 'right twice', 'right every time'][k0] in felt), (n0, k0, felt)
         if num in board: assert board[num] == mine
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
@@ -1265,8 +1265,8 @@ def test_loop5_room_screens(browser, tmp_path):
                 inst.screenshot(path=str(tmp_path / 'd4.png'))
         S.control(code, key, 'results'); ph.wait_for_selector('.room-mine', timeout=10000); ph.wait_for_timeout(500)
         mine = ph.text_content('.room-wait')
-        assert 'Your biggest miss: Private views in Riyadh. You said 0%. The study found 87%.' in re.sub(r'\s+', ' ', mine), mine
-        assert ph.evaluate("document.querySelector('.miss-line').compareDocumentPosition(document.querySelector('.room-mine')) & Node.DOCUMENT_POSITION_FOLLOWING")   # the line sits above the list
+        assert 'You felt at least 80% sure 3 times and were right every time.' in re.sub(r'\s+', ' ', mine) and 'biggest miss' not in mine, mine   # Build 118: the list beside it already shows every miss
+        assert ph.evaluate("document.querySelector('.felt').compareDocumentPosition(document.querySelector('.room-mine')) & Node.DOCUMENT_POSITION_FOLLOWING")   # the line sits above the list
         assert not inst.errors, inst.errors
     finally: srv.shutdown()
 

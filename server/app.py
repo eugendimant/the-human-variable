@@ -96,6 +96,17 @@ class Limiter:
 LIMIT = Limiter()
 CODE_RE = re.compile(r'^/api/rooms/([A-Z2-9]{4,8})(/[a-z.]+)?$')
 
+SHOW_LOCK = threading.RLock()
+
+def show_file() -> Path: return Path(STORE.path).with_name('show.json')
+
+def kept_show() -> str:
+    """Where the presenter's show stood, as text for its page. Lives beside the answers, so it goes when they go."""
+    try:
+        with SHOW_LOCK: d = json.loads(show_file().read_text(encoding='utf-8'))
+        return json.dumps(d).replace('<', '\\u003c')
+    except (OSError, ValueError): return '{}'
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'THV'; sys_version = ''
     timeout = 15  # drop idle or slow connections (slowloris)
@@ -187,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.on_this_laptop() or not SHOW_DECK or not Path(SHOW_DECK).is_file(): return self.json(404, {'error': 'Not found'})
                 if p == '/show/deck': return self.html(Path(SHOW_DECK).read_bytes())
                 if p == '/show/desk': return self.html((ROOT / 'src' / 'desk.html').read_bytes())
-                return self.html((ROOT / 'src' / 'show.html').read_text(encoding='utf-8').replace('/*@SHOW_JS@*/', (ROOT / 'src' / 'show.js').read_text(encoding='utf-8')).encode('utf-8'))
+                return self.html((ROOT / 'src' / 'show.html').read_text(encoding='utf-8').replace('/*@SHOW_JS@*/', (ROOT / 'src' / 'show.js').read_text(encoding='utf-8').replace('/*@KEPT@*/{}', kept_show())).encode('utf-8'))
             if not self.allowed('read'): return self.json(429, {'error': 'Too many requests. Wait a moment.'}, {'Retry-After': '2'})
             if p == '/api/health': return self.json(200, {'ok': True, 'decisions': len(CHALLENGES), 'tutor': TUTOR.enabled, 'class_lock': STORE.class_lock()[0]})
             if p == '/api/tutor/status': return self.json(200, TUTOR.status((qs.get('client') or [''])[0][:40]))
@@ -256,6 +267,13 @@ class Handler(BaseHTTPRequestHandler):
                 cid = d.get('challenge')
                 if cid and blocked(cid): return self.json(200, {'answer': 'The tutor opens for this decision after your instructor reveals it.', 'citations': [], 'mode': 'locked'})
                 return self.json(200, TUTOR.ask(q, cid, str(d.get('client', ''))[:40] or self.ip(), ip=self.ip(), exclude=blocked if (STORE.class_lock()[0] or STORE.open_challenges()) else None))
+            if p == '/show/at':
+                if not self.on_this_laptop() or not SHOW_DECK: return self.json(404, {'error': 'Not found'})
+                f = show_file(); new = f.with_suffix('.tmp')
+                with SHOW_LOCK:
+                    old = json.loads(kept_show())
+                    if old.get('code') != d.get('code') or (old.get('t') or 0) <= (d.get('t') or 0): new.write_text(json.dumps(d), encoding='utf-8'); os.replace(new, f)   # whole or not at all, and never an older place over a newer one
+                return self.json(200, {'ok': True})
             if p == '/api/links':
                 if not self.on_this_laptop() or not PASSCODE or not hmac.compare_digest(str(d.get('passcode', '')).encode(), PASSCODE.encode()): return self.json(404, {'error': 'Not found'})
                 return self.json(200, set_links(d))

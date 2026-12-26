@@ -126,7 +126,7 @@ def play(w, port, join, code):
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
             if st['kind'] == 'deck' and len(shown) == 2 and not cut:   # in the middle of the class the black window is closed and the launcher is double-clicked again
                 cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p)
-                check(g and g.evaluate('show.at') == at, 'the show stands where it stood'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
+                now = g and g.evaluate('show.at'); check(now == at, f'the show stands where it stood ({now} of {at})'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
                 for name, q in room:
                     try: q.wait_for_function("() => { const c = document.querySelector('#room-conn') || document.querySelector('#room-live'); return !/Reconnecting/.test(document.body.innerText) }", timeout=150000); say(name, f'is back after {time.time() - cut:.0f} s')
                     except Exception as e: check(False, f'{name} did not come back: {q.inner_text("body")[:200]}'); picture(q, f'{name}_lost')
