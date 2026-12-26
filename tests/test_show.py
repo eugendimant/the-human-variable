@@ -11,7 +11,7 @@ from server import app, classroom as cl
 
 PRE = 'cambridge-emba-2027'
 DECK = """<!doctype html><title>deck</title><h1 id=t></h1><script>
-const P = Array.from({ length: 21 }, (_, i) => i), starts = [1,2,3,4,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21]; let i = 0;
+const P = Array.from({ length: 27 }, (_, i) => i), starts = [1,2,4,5,7,8,9,10,11,12,13,15,16,17,20,21,22,23,24,25,26]; let i = 0;
 const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
 window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, asked: [{ q: 'Is <b>two</b> right?', a: 'Two is right.', at: ['p2'] }, { q: 'And sixteen?', a: 'Sixteen too.', at: ['p16'] }], get i() { return i } };</script>"""
 
@@ -114,15 +114,44 @@ def test_jumps_back_a_backup_page_a_second_window_and_the_spare_decision(show, b
     st.until(d3 + ', result'); st.pg.wait_for_timeout(2300); st.keys('PageUp'); assert st.name() == 'Page 6'   # back never reopens a decision
     st.keys('PageDown'); assert st.name() == d3 + ', result' and st.S.state(st.s['code'], admin=True)['phase'] == 'revealed'
     other = browser.new_context(viewport={'width': 1280, 'height': 720}); pg = st.open(other); assert st.name(pg) == d3 + ', result'; other.close()   # another browser opens where the class is
-    st.pg.wait_for_timeout(1800); st.keys('1', '3', 'Enter'); assert st.name() == 'Page 13'; st.keys('s'); assert 'Four honesty messages' in st.pg.text_content('#note')
+    st.pg.wait_for_timeout(1800); st.keys('1', '2', 'Enter'); assert st.name() == d3; st.keys('1', '2', 'Enter'); assert st.name() == 'Page 12'; st.keys('s'); assert 'Four honesty messages' in st.pg.text_content('#note')
     st.forward(); assert st.step()['id'] == 'dimant-requiem-forecast' and st.S.state(st.s['code'], admin=True)['challenge'] == 'dimant-requiem-forecast'
     assert 'Decision 7 of 8' in st.pg.frame_locator('#game').locator('.stage-kick').text_content()
     st.keys('s'); assert 'already seen' in st.pg.text_content('#note') and st.step()['id'] == 'dimant-requiem-forecast'
-    st.keys('t'); assert 'Page 13' in st.pg.text_content('#times') and not st.errors, st.errors
+    st.keys('t'); assert 'Page 12' in st.pg.text_content('#times') and not st.errors, st.errors
+
+
+def test_s_on_the_first_two_pages_changes_the_opening_story_and_a_reload_keeps_it(show, browser):
+    st = Stage(browser, *show); page = lambda: st.pg.evaluate('show.steps[show.at].page'); up = lambda: st.pg.evaluate("document.querySelector('#deck').contentWindow.live.i")
+    st.keys('s'); assert st.name() == 'Page 1' and 'letter about saving' in st.pg.text_content('#note')
+    st.forward(); assert page() == 21 and up() == st.pg.evaluate("document.querySelector('#deck').contentWindow.live.starts[20]") - 1
+    st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); assert page() == 21
+    st.keys('s'); assert page() == 2 and 'sign in the park' in st.pg.text_content('#note'); st.keys('s'); assert page() == 21
+    st.until('Page 3'); st.keys('s'); assert page() == 3 and 'Four honesty messages' in st.pg.text_content('#note') and not st.errors, st.errors   # from page 3 on the same key belongs to decision 7
+
+
+def test_a_backup_page_plays_its_own_clicks_and_s_works_from_it(show, browser):
+    st = Stage(browser, *show); up = lambda: st.pg.evaluate("document.querySelector('#deck').contentWindow.live.i + 1"); step = lambda: (st.keys('PageDown'), up())[1]
+    st.until('Page 3'); st.keys('2', '1', 'Enter'); assert up() == 26 and step() == 27 and step() == 4 and st.name() == 'Page 3'   # both clicks of page 21, then back
+    st.keys('1', 'Enter'); st.keys('2', '1', 'Enter'); st.keys('s'); assert up() == 1 and st.name() == 'Page 1' and st.pg.evaluate('show.steps[1].page') == 21 and not st.errors, st.errors
+
+
+def test_messages_for_the_presenter_go_to_the_private_screen_and_the_first_press_turns_the_dots(show, browser):
+    st = Stage(browser, *show); st.until('Page 3')
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.wait_for_function('() => document.querySelector("#keys").textContent.includes("swap decision 7")'); st.keys('s')
+    assert 'Four honesty messages' in d.text_content('#skip') and st.pg.is_hidden('#note') and 'day-care question back' in d.text_content('#keys'); st.keys('s')
+    for name, vals in (('What the experts expected', (90, 90, 95, 10, 10)), ('Fines for late parents', (90, 85, 80, 100, 10))):
+        st.until(name)
+        for t, v in zip(st.toks, vals): st.S.submit(st.s['code'], t, v, None, st.step()['id'])
+        st.forward()
+    st.until('Results'); G = st.pg.frame_locator('#game'); shade = lambda: G.locator('.sure-w').first.evaluate('e => getComputedStyle(e).fill')
+    assert shade() == 'rgb(255, 255, 255)'; st.pg.wait_for_timeout(2300); st.pg.keyboard.press('PageDown'); st.pg.wait_for_timeout(1100)
+    assert st.name() == 'Results' and shade() == 'rgb(240, 104, 92)'; st.pg.wait_for_timeout(1000); assert st.forward() == 1 and st.name() == 'Results, top three' and not st.errors, st.errors
 
 
 def test_a_dot_in_the_corner_says_that_the_session_runs_late(show, browser):
-    for i in (PRE, PRE + '-b'): x = cl.PRESETS[i]; assert x['spare'] == ['p10', 'p12', 'p15'] and len(x['clock']) == len(x['show']) and x['clock'] == sorted(x['clock']) and x['clock'][-1] < 90
+    for i in (PRE, PRE + '-b'): x = cl.PRESETS[i]; assert x['spare'] == ['p9', 'p10', 'p15'] and len(x['clock']) == len(x['show']) and x['clock'] == sorted(x['clock']) and x['clock'][-1] < 90
     st = Stage(browser, *show); st.until('Page 3'); assert st.pg.locator('#late').is_hidden()
     st.pg.evaluate('show.log[1].t -= 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_visible()   # page 4 belongs to minute 5 and minute 7 has begun
     st.pg.evaluate('show.log[1].t += 6 * 60000'); st.forward(); assert st.pg.locator('#late').is_hidden() and not st.errors, st.errors
@@ -139,7 +168,7 @@ def test_the_private_screen_mirrors_the_room_moves_the_show_and_skips_a_page_whe
             st.answer(); d.keyboard.press('PageDown'); d.wait_for_timeout(250)   # the clicker lands in whichever window is in front
         raise AssertionError(name)
     d3 = 'Seeing peers’ choices'; go(d3); st.answer(); d.wait_for_function("() => document.querySelector('#ans b').textContent === '5 of 5'", timeout=9000)
-    assert 'If donations were 100' in d.frame_locator('#g1').locator('body').inner_text() and d.text_content('#card') == 'Seeing peers’ choices cut donations by about 20%'
+    assert 'Say people who saw nothing gave' in d.frame_locator('#g1').locator('body').inner_text() and d.text_content('#card') == 'Seeing peers’ choices cut donations by about 20%'
     go('Page 9'); st.pg.evaluate('show.log[1].t -= 45 * 60000'); d.wait_for_timeout(600); assert d.text_content('#skip') == 'Press K to skip page 10' and st.pg.locator('#late').is_hidden()
     d.keyboard.press('k'); d.wait_for_timeout(400); go('The brakes fail, with a message, result'); d.wait_for_timeout(500); assert d.text_content('#n2') == 'Page 11'
     st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); d.wait_for_timeout(600); go('Page 11')   # a reload keeps the page out, and the private screen finds the show again
@@ -164,7 +193,7 @@ def test_a_laptop_keeps_the_findings_beside_its_own_answers(show, browser):
 
 def test_the_closing_question_shows_the_rooms_own_fixes_and_h_hides_them(show, browser):
     st = Stage(browser, *show); S, code = st.S, st.s['code']; words = ['Late fee for expenses', 'Badge check at every door', '', 'League table', '<b>Parking fine</b>']
-    st.keys('1', '6', 'Enter'); st.forward(); assert st.name() == 'Your own fix'
+    st.keys('1', '6', 'Enter'); st.keys('1', '6', 'Enter'); st.forward(); assert st.name() == 'Your own fix'
     with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
     d = pop.value; d.set_viewport_size({'width': 1536, 'height': 730})
     for t, a, w in zip(st.toks, (3, 2, 1, 0, 3), words): S.submit(code, t, a, None, 'own-fix-poll', w)
@@ -194,7 +223,7 @@ def test_a_laptop_changes_over_to_the_second_address_in_the_middle_of_a_question
 
 def test_the_room_guesses_itself_and_sees_the_gap(show, browser):
     st = Stage(browser, *show); S, code, key = st.S, st.s['code'], st.s['secret']; ph = browser.new_page(viewport={'width': 1366, 'height': 641}); ph.on('pageerror', lambda e: st.errors.append(str(e)))
-    ph.goto(show[1] + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); st.keys('8', 'Enter'); st.forward(); assert st.step()['id'] == 'room-mirror-poll'
+    ph.goto(show[1] + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); st.keys('8', 'Enter'); st.keys('8', 'Enter'); st.forward(); assert st.step()['id'] == 'room-mirror-poll'
     G = st.pg.frame_locator('#game'); G.locator('.mir-ask').wait_for(timeout=9000); assert 'What share of this room says yes?' in G.locator('.mir-ask').inner_text()
     ph.wait_for_selector('#guess', timeout=9000); ph.keyboard.press('1'); ph.wait_for_timeout(150); assert ph.locator('#lock-btn').is_disabled()   # half an answer is not an answer
     ph.evaluate("const e=document.querySelector('#guess');e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))"); ph.click('#lock-btn'); ph.wait_for_timeout(700)
@@ -206,7 +235,7 @@ def test_the_room_guesses_itself_and_sees_the_gap(show, browser):
     h = S.report(code, key); assert '83% said yes. The middle guess was 38%.' in h and code not in h; ph.close()
 
 
-def test_results_say_how_often_the_room_was_right_when_it_felt_sure_and_j_brings_the_address_back(show, browser):
+def test_results_say_how_often_the_room_was_wrong_when_it_felt_sure_and_j_brings_the_address_back(show, browser):
     st = Stage(browser, *show); S, code = st.S, st.s['code']
     st.until('Lost wallets, different contents'); G = st.pg.frame_locator('#game'); assert G.locator('.join-slim').is_visible()
     for name, vals in (('What the experts expected', (90, 90, 95, 10, 10)), ('Fines for late parents', (90, 85, 80, 100, 10))):   # true, then false: three of five and one of five are sure and right
@@ -215,7 +244,7 @@ def test_results_say_how_often_the_room_was_right_when_it_felt_sure_and_j_brings
         st.forward()
     st.until('Small fine, which message?'); assert G.locator('.join-slim').is_hidden(); st.keys('j'); assert G.locator('.join-slim').is_visible(); st.keys('j'); assert G.locator('.join-slim').is_hidden()
     sb = S.scoreboard(code)['sure']; assert sb['from'] == 80 and sb['n'] >= 10 and 0 < sb['right'] < sb['n'], sb
-    st.until('Results'); t = G.locator('.stg').inner_text(); assert f"you were right {int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
+    st.until('Results'); t = G.locator('.stg').inner_text(); assert f"you were wrong {100 - int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
     st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); st.pg.wait_for_timeout(600); assert st.name() == 'Results'   # a reload stays on the picture
     st.forward(); assert st.name() == 'Results, top three' and not st.errors, st.errors
 
@@ -262,7 +291,7 @@ def test_q_answers_the_questions_of_the_page_that_is_up_on_the_private_screen_on
 
 def test_a_click_on_a_fix_shows_it_alone_and_forward_returns_to_all_of_them(show, browser):
     st = Stage(browser, *show); S, code = st.S, st.s['code']; long = 'W' * 6 + ' weekly report on expenses abroad'; words = ['Late fee', long, '', '<b>Parking fine</b>', 'League table']
-    st.keys('1', '6', 'Enter'); st.forward()
+    st.keys('1', '6', 'Enter'); st.keys('1', '6', 'Enter'); st.forward()
     with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
     d = pop.value; d.set_viewport_size({'width': 1440, 'height': 760})
     for t, a, w in zip(st.toks, (3, 2, 1, 0, 3), words): S.submit(code, t, a, None, 'own-fix-poll', w)
@@ -294,7 +323,7 @@ def test_a_laptop_leads_with_the_finding_and_says_where_the_room_stands(show, br
 
 
 def test_the_place_of_the_show_survives_a_browser_that_lost_its_memory(show, browser):
-    st = Stage(browser, *show); S, base = show; st.keys('6', 'Enter'); st.pg.wait_for_function("() => show.steps[show.at].name === 'Page 6'"); st.pg.wait_for_timeout(400); at = st.pg.evaluate('show.at'); url = st.pg.url
+    st = Stage(browser, *show); S, base = show; st.keys('6', 'Enter'); st.keys('6', 'Enter'); st.pg.wait_for_function("() => show.steps[show.at].name === 'Page 6'"); st.pg.wait_for_timeout(400); at = st.pg.evaluate('show.at'); url = st.pg.url
     kept = json.loads(app.show_file().read_text(encoding='utf-8')); assert kept['at'] == at and kept['code'] == st.s['code'] and st.s['secret'] not in json.dumps(kept)
     blob = base64.urlsafe_b64encode(json.dumps(st.s).encode()).decode().rstrip('='); pg = browser.new_context(viewport={'width': 1280, 'height': 720}).new_page(); pg.goto(base + '/show#launch=' + blob); pg.wait_for_function('() => window.show', timeout=20000)
     assert pg.evaluate('show.at') == at
@@ -304,3 +333,27 @@ def test_the_place_of_the_show_survives_a_browser_that_lost_its_memory(show, bro
         with pytest.raises(urllib.error.HTTPError) as e: urllib.request.urlopen(urllib.request.Request(base + '/show/at', data=body, headers={'Content-Type': 'application/json', **h}))
         assert e.value.code == 404
     pg.close(); q.close()
+
+
+def test_an_earlier_page_comes_back_to_the_fixes_and_a_black_screen_opens_nothing(show, browser):
+    st = Stage(browser, *show); page = lambda: st.pg.evaluate("(d => d.starts.filter(x => x <= d.i + 1).length)(document.querySelector('#deck').contentWindow.live)")
+    st.until('Page 16'); st.keys('b'); assert st.pg.evaluate("document.body.classList.contains('off')")
+    st.keys('PageDown'); assert st.name() == 'Page 16' and not st.pg.evaluate("document.body.classList.contains('off')")   # the first press only brings the picture back
+    for _ in range(12):
+        if (st.step()['kind'], st.step().get('id')) == ('reveal', 'own-fix-poll'): break
+        st.answer(); st.forward()
+    own = st.name(); assert st.step()['id'] == 'own-fix-poll'; st.keys('1', '4', 'Enter'); assert page() == 14 and st.name() == own
+    for _ in range(3): st.keys('PageDown')
+    assert st.name() == own and st.pg.evaluate('show.side') == 'game'   # its two other clicks, then the fixes again
+    for _ in range(3): st.keys('PageUp')
+    seen = [st.name()]
+    for _ in range(12):
+        if st.name() == own and st.step()['kind'] == 'reveal': break
+        st.keys('PageDown'); seen.append(st.name())
+    assert st.name() == own and not any('Results' in x for x in seen) and not st.errors, (seen, st.errors)
+
+
+def test_a_later_page_shown_early_comes_back_and_no_decision_is_lost(show, browser):
+    st = Stage(browser, *show); st.until('Page 7'); st.keys('1', '4', 'Enter'); assert st.name() == 'Page 7'
+    for _ in range(3): st.keys('PageDown')
+    assert st.name() == 'Page 7'; st.forward(); assert st.step()['kind'] == 'open' and st.step()['id'] == 'misperceived-norms-support' and not st.errors, st.errors

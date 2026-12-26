@@ -470,13 +470,13 @@ body.projector .with-code.join-slim .join-line:first-child{display:flex}
 .mir-ask{margin:0;color:#e8b23a;font-weight:700;font-size:28px;line-height:1.2}body.projector .join-banner+.play-grid>.card>.mir-ask{font-size:calc(var(--u)*2.5*var(--q,1));margin:calc(var(--u)*1.5) 0 0}
 /* the way in leaves the questions once everyone is in, and the question takes its line */
 body.projector .join-known{display:none!important}body.projector .join-known+.play-grid.play-grid>.card:not(:has(.rv)){min-height:calc(100vh - var(--u)*4)}
-/* how often the room was right when it felt sure: all dots light up, then the wrong answers go out */
-.sure-r{fill:#e8b23a}.sure-w{fill:#4a4d56}
-.spot-play .sure-r{animation:sure-r .7s linear calc(1.6s + var(--el)) backwards}.spot-play .sure-w{animation:sure-r 1.1s linear calc(1.6s + var(--el)) backwards}@keyframes sure-r{from{fill:#fff}}
-.stg-sure.spot-play .late{animation-delay:calc(2.6s + var(--el))}
+/* how often the room was wrong when it felt sure: all dots are white for five seconds, then the wrong answers turn red */
+.sure-r{fill:#8e939e}.sure-w{fill:#f0685c}.stg-pic .pic-num.sure-n{fill:#f0685c}
+.spot-play :is(.sure-r,.sure-w){animation:sure-r .8s linear calc(5s + var(--el)) backwards}@keyframes sure-r{from{fill:#fff}}
+.stg-sure.spot-play .late{animation-delay:calc(5.6s + var(--el))}.spot-wait :is(.sure-r,.sure-w){fill:#fff}.spot-wait .late{opacity:0}
 /* the top three arrive as a ceremony: third, second, first */
 .fin-play .fin-top li{animation:fin-in .5s ease-out calc(.7s + var(--p)*1.1s + var(--el)) backwards}@keyframes fin-in{from{opacity:0;transform:translateX(-24px)}}
-.fin-top li:first-child strong{color:#e8b23a}
+.fin-top li:first-child strong{color:#e8b23a}.stg-fin .fin-rows .stg-row:has(.stg-ppl.two){min-height:calc(var(--u)*3.75)}
 @media (prefers-reduced-motion:reduce){.spot-play :is(.sure-r,.sure-w),.fin-play .fin-top li{animation:none!important}}
 /* --w: Windows draws Arial above 700 as Arial Black, wider and taller than the slides and too tall for its line, so a class never asks for more than bold */
 /* the number opens its row, the dots after it are the people: nobody who chose otherwise is drawn */
@@ -487,4 +487,4 @@ body.projector .join-known{display:none!important}body.projector .join-known+.pl
 .own-big li{border-top:2px solid #50545f;padding-top:calc(var(--u)*1.2);color:#c4c7ce}.own-big b{display:block;font-size:calc(var(--u)*4.4);line-height:1;margin-bottom:calc(var(--u)*.7)}.own-big span{font-size:calc(var(--u)*1.94);line-height:1.2;font-weight:700;text-wrap:balance;display:block}
 .own-big li.on{border-color:#e8b23a;color:#e8b23a}
 .stg-rows.stacked .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*2.7)));gap:calc(var(--u)*.45)}.stg-rows.stacked .stg-ppl.four{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.65)));gap:calc(var(--u)*.35)}
-.stg-fin .fin-rows .stg-row:has(.stg-ppl){grid-template-columns:minmax(0,1.25fr) 2.1ch minmax(0,1.5fr);column-gap:calc(var(--u)*.9)}.stg-fin .fin-rows .stg-row:has(.stg-ppl) b{text-align:right}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.7)));gap:calc(var(--u)*.35)}
+.stg-fin .fin-rows .stg-row:has(.stg-ppl){grid-template-columns:minmax(0,1.25fr) 2.1ch minmax(0,1.5fr);column-gap:calc(var(--u)*.9)}.stg-fin .fin-rows .stg-row:has(.stg-ppl) b{text-align:right}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.45)));gap:calc(var(--u)*.22) calc(var(--u)*.35)}

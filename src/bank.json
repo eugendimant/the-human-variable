@@ -5824,7 +5824,7 @@
     "note": "Of the 279 economists, 22% predicted neither."
    },
    "stage": {
-    "takeaway": "Most economists missed the rise, so test before you roll out.",
+    "takeaway": "",
     "brief": "",
     "groups": [
      {
@@ -5851,7 +5851,8 @@
      "Said fewer than a third",
      "Said a third or more"
     ]
-   }
+   },
+   "keep": "Most economists missed the rise, so test before you roll out."
   },
   {
    "id": "truth-telling-gains",
@@ -6853,7 +6854,7 @@
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
    "scene": "Students could give to a charity or take from it. Some saw what their peers had chosen. Others saw nothing.",
-   "question": "If donations were 100 without seeing peers, what were they after seeing them?",
+   "question": "Say people who saw nothing gave 100. How much did those who saw peers’ choices give?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6893,10 +6894,11 @@
    },
    "theme": "honesty",
    "stage": {
-    "takeaway": "Showing what peers do can backfire.",
+    "takeaway": "",
     "brief": "",
     "question": "Donations after seeing peers’ choices (100 if unseen)"
-   }
+   },
+   "keep": "Showing what peers do can backfire."
   },
   {
    "id": "dimant-contagion-multi",
@@ -6967,7 +6969,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players chose how much of an investor’s money to send back. Sending enough cost them little. Some faced a small fine, a message on what most others do or think is right, or both.",
+   "scene": "Players held an investor’s money and were asked to send some back. Doing so cost them little. Some faced a small fine for sending too little, a message on what most others do or think is right, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Small fine plus “most others comply”",
@@ -6977,7 +6979,7 @@
    ],
    "answer": 2,
    "answerTitle": "A small fine plus “most think it’s right” helped",
-   "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. The fine alone gave 34.4%. No other option clearly raised it.",
+   "explain": "Bicchieri, Dimant and Xiao studied 418 participants. When complying was cheap, the small fine plus “most think it’s right” raised the share sent back from 28.7% to 42.7%. The fine alone gave 34.4%, and the fine plus “most others comply” 32.1%. No other option clearly raised it.",
    "implication": "In this lab game, neither a small fine nor a message alone made people send back more, and the fine with “most others comply” cut it when complying was costly. Test a message before you pair it with a fine.",
    "boundary": "A lab money game with a small fine and messages about others, with low stakes and with high stakes.",
    "sources": [
@@ -7032,18 +7034,18 @@
         42.7
        ],
        [
-        "Small fine alone",
-        34.4
+        "Fine plus “most others comply”",
+        32.1
        ]
       ],
-      "label": "Share sent back"
+      "label": "Share sent back when complying was cheap"
      }
     ],
     "highlight": [
      0,
      1
     ],
-    "brief": "The small fine alone gave 34.4%, against 28.7% with no fine and no message. That is no clear rise."
+    "brief": "The fine alone gave 34.4% and the fine plus “most others comply” 32.1%. Neither is a clear rise on 28.7%."
    },
    "keep": "When complying was costly, the fine plus “most others comply” cut the share sent back from 36.5% to 22.2%. Test the message before you pair it with a fine."
   },
@@ -7117,7 +7119,7 @@
    "question": "How likely is it that the study found this?",
    "answerTitle": "Being watched left the charity with less",
    "explain": "Bolton, Dimant and Schmidt ran this online. The charity’s dollar shrank to $0.82 when nobody watched and to $0.72 when someone did. When people were first asked what others had done, it grew to $1.09, even though someone watched.",
-   "implication": "Before you watch people, bring the norm to mind. In this study it was enough to ask people first what others had done.",
+   "implication": "Before you watch people, ask them what others do. In this study it was enough to ask people first what others had done.",
    "boundary": "A game online with small stakes. People decided once whether to give to a charity or take from it.",
    "sources": [
     "observ21"
@@ -7161,7 +7163,7 @@
     "note": "What became of the charity’s one dollar."
    },
    "stage": {
-    "takeaway": "Before you watch people, bring the norm to mind.",
+    "takeaway": "Before you watch people, ask them what others do.",
     "brief": "The charity’s dollar grew only when people were first asked what others had done.",
     "caption": "",
     "unit": "",
@@ -7414,7 +7416,7 @@
    "track": "Culture & Society",
    "concept": "Polarised norms",
    "title": "Seeing two camps",
-   "scene": "US adults could put 0 to 4 into a shared pot. First they saw what others had put in: similar amounts, or two camps at the extremes.",
+   "scene": "US adults could put 0 to 4 tokens into a shared pot. First they saw what others had put in: similar amounts, or two camps at the extremes.",
    "question": "After seeing two camps, how did people choose?",
    "options": [
     "They spread out towards both ends",
@@ -8971,10 +8973,11 @@
    "message": "Across the world, sparing more lives over fewer was among the strongest preferences.",
    "messageTowards": 0,
    "stage": {
-    "takeaway": "Test what an AI message does before you use it.",
+    "takeaway": "",
     "note": "The message was scripted in advance and no AI model wrote it.",
     "brief": "The message was scripted in advance and no AI model wrote it. Its claim is accurate."
-   }
+   },
+   "keep": "Test what an AI message does before you use it."
   },
   {
    "id": "own-fix-poll",
@@ -8984,15 +8987,15 @@
    "track": "Business",
    "concept": "Side effects before launch",
    "title": "Your own fix",
-   "scene": "Think of one rule, fine or message you introduced at work. Name it on your laptop.",
-   "question": "Which question do you wish you had asked?",
+   "scene": "Think of one rule, fine or message you plan to introduce at work. Name it on your laptop.",
+   "question": "Which question will you ask first?",
    "options": [
     "What does it say others do?",
     "What does it say others approve of?",
     "Could people push back?",
     "Does it turn a duty into a price?"
    ],
-   "answerTitle": "What you wish you had asked",
+   "answerTitle": "What you will ask first",
    "explain": "These questions come from the studies in this session.",
    "implication": "Before your next launch, ask all four.",
    "boundary": "The answers of the people in this room.",
@@ -9023,8 +9026,8 @@
     "brief": "",
     "reminders": [
      "petrified wood, two camps",
-     "Riyadh, this room",
-     "a set minimum",
+     "Riyadh, a group vote",
+     "a minimum, being watched",
      "late parents"
     ]
    },
@@ -9053,8 +9056,8 @@
     ],
     "notes": [
      "The sign that reported theft saw 7.92 of 100 pieces stolen. “Please don’t” saw 1.67.",
-     "Husbands saw that most men agreed. Wives’ job applications rose from 5.8% to 16.2%.",
-     "A low minimum cut average effort from 25.1 to 12.2.",
+     "Husbands saw that most men agreed, and wives’ job applications rose from 5.8% to 16.2%. A small fine got 38% of people’s points when it was imposed and 64% when the group had voted for it.",
+     "A low minimum cut average effort from 25.1 to 12.2. Being watched left a charity with $0.72 of its dollar, against $0.82.",
      "Late parents rose from 8.0 to 16.4 a week under the fine, on average of six day-care centres."
     ]
    }
@@ -10430,9 +10433,9 @@
     "p11",
     "dimant-observability-choice",
     "p12",
-    "p13",
     "bz08",
     "dimant-deviant-choice",
+    "p13",
     "p14",
     "results",
     "p15",
@@ -10463,18 +10466,18 @@
     48,
     51,
     53,
-    55,
-    58,
+    56,
+    59,
     61,
-    63,
-    68,
+    64,
+    69,
     71,
     73,
     88
    ],
    "spare": [
+    "p9",
     "p10",
-    "p12",
     "p15"
    ]
   },
@@ -10520,9 +10523,9 @@
     "p11",
     "dimant-observability-choice",
     "p12",
-    "p13",
     "dimant-requiem-forecast",
     "dimant-deviant-choice",
+    "p13",
     "p14",
     "results",
     "p15",
@@ -10553,18 +10556,18 @@
     48,
     51,
     53,
-    55,
-    58,
+    56,
+    59,
     61,
-    63,
-    68,
+    64,
+    69,
     71,
     73,
     88
    ],
    "spare": [
+    "p9",
     "p10",
-    "p12",
     "p15"
    ]
   }
