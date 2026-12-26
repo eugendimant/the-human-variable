@@ -10,8 +10,8 @@
 7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Type `new` to go back to an empty class.
 
 **On the day**
-1. Connect the projector.
-2. Double-click **start_cambridge.bat** 15 minutes before the start. After about half a minute page 1 fills the projector and the private screen opens on the laptop. A projector that is connected later is filled as soon as Windows shows it as a second screen.
+1. Double-click **start_cambridge.bat** half an hour before the start and wait for READY. The projector may still be in use by the speaker before.
+2. Connect the projector. Page 1 fills it as soon as Windows shows it as a second screen, and the private screen fills the laptop.
 3. The forward button of the clicker runs the whole session: slides, join screen, questions, results, closing page.
 4. Keep the black window open and the lid up. The laptop stays awake.
 

@@ -152,7 +152,7 @@ def play(w, port, join, code, since):
                 for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
-            if st['kind'] == 'deck' and len(shown) == 2 and not cut:   # in the middle of the class the black window is closed and the launcher is double-clicked again
+            if st['name'] == 'Page 15' and not cut:   # after the results, with a page and a question to come, the black window is closed and the launcher is double-clicked again
                 cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p, cut)
                 now = g and g.evaluate('show.at'); check(now == at, f'the show stands where it stood ({now} of {at})'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
                 for name, q in room:

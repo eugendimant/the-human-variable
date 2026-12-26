@@ -5703,7 +5703,7 @@
    ],
    "answerTitle": "The more cash in a wallet, the more often it was reported",
    "explain": "In the US, UK and Poland pooled, the share of wallets reported rose from 46% with no money to 61% with US$13.45 and 72% with US$94.15. Across all 40 countries together, money raised it from 40% to 51%.",
-   "implication": "Before you tighten controls, ask how honest people already are. Here, wallets that held more money were reported to the owner more often.",
+   "implication": "Your staff may be more honest than your controls assume. Here, wallets that held more money were reported to the owner more often.",
    "boundary": "Wallets handed to counter staff at banks, hotels, post offices, cultural venues and public offices in 355 cities across 40 countries.",
    "sources": [
     "cohn19"
@@ -5744,7 +5744,7 @@
     "note": "Share of lost wallets reported, three countries pooled."
    },
    "stage": {
-    "takeaway": "Before you tighten controls, ask how honest people already are.",
+    "takeaway": "Your staff may be more honest than your controls assume.",
     "brief": "",
     "groups": [
      {
@@ -6854,7 +6854,7 @@
    "concept": "Peer transparency",
    "title": "Seeing peers’ choices",
    "scene": "Students could give to a charity or take from it. Some saw what their peers had chosen. Others saw nothing.",
-   "question": "Say people who saw nothing gave 100. How much did those who saw peers’ choices give?",
+   "question": "If people who saw nothing gave 100, how much did those who saw peers’ choices give?",
    "estimate": {
     "target": 80,
     "min": 0,
@@ -6969,7 +6969,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players held an investor’s money and were asked to send some back. Doing so cost them little. Some faced a small fine for sending too little, a message on what most others do or think is right, or both.",
+   "scene": "Players were asked to send back part of an investor’s money, a small sum. Some faced a small fine for sending too little, a message on what most others do or think is right, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Small fine plus “most others comply”",
@@ -9058,7 +9058,7 @@
      "The sign that reported theft saw 7.92 of 100 pieces stolen. “Please don’t” saw 1.67.",
      "Husbands saw that most men agreed, and wives’ job applications rose from 5.8% to 16.2%. A small fine got 38% of people’s points when it was imposed and 64% when the group had voted for it.",
      "A low minimum cut average effort from 25.1 to 12.2. Being watched left a charity with $0.72 of its dollar, against $0.82.",
-     "Late parents rose from 8.0 to 16.4 a week under the fine, on average of six day-care centres."
+     "Late parents rose from 8.0 to 16.4 a week under the fine, averaged over six day-care centres."
     ]
    }
   }

@@ -310,7 +310,7 @@ def test_a_laptop_leads_with_the_finding_and_says_where_the_room_stands(show, br
     ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); toks = [S.join(code)['token'] for _ in range(4)]
     est = "const e=document.querySelector('#est');e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))"; sure = "const e=document.querySelector('#fc');e.value=90;e.dispatchEvent(new Event('input',{bubbles:true}))"
     for cid, act, others, want, tick in (('civic-wallet-rank', lambda: ph.click('[data-rank="0"][data-dir="1"]'), [[0, 1, 2]] * 4, 'Nobody in this room had it right.', 0), ('civic-wallet-experts', lambda: (ph.keyboard.press('1'), ph.evaluate(sure)), [90, 20, 80, 30], 'You and 2 others in this room had it right.', 1),
-                                         ('misperceived-norms-support', lambda: ph.evaluate(est), [40, 40, 50, 60], 'The room’s median was 40%.', 0), ('bz08', lambda: (ph.keyboard.press('1'), ph.evaluate(sure)), [90, 20, 80, 30], '2 of 5 in this room had it right.', 0)):
+                                         ('misperceived-norms-support', lambda: ph.evaluate(est), [40, 40, 50, 60], 'The room’s middle guess was 40%.', 0), ('bz08', lambda: (ph.keyboard.press('1'), ph.evaluate(sure)), [90, 20, 80, 30], '2 of 5 in this room had it right.', 0)):
         S.control(code, key, 'open', cid); ph.wait_for_selector('#lock-btn', timeout=9000); act(); ph.wait_for_timeout(150)
         for t, a in zip(toks, others): S.submit(code, t, a, None, cid)
         ph.click('#lock-btn'); ph.wait_for_timeout(900); S.control(code, key, 'reveal'); ph.wait_for_selector('.lap-rv .reveal-title', timeout=9000)

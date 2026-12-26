@@ -225,14 +225,20 @@ class Seat:
         return sorted(out, key=lambda x: x[0])
 
 
-def carry_on(port: int, old: dict) -> bool:
-    """Is the interrupted class worth carrying on? Five people or more have joined and the results are not out yet. A test with one phone and a rehearsal always start afresh."""
+def finished(folder: Path) -> bool:
+    """The closing page is up (show.js says so): a show that is closed now stays closed. The results come earlier, and pages and a question follow them."""
+    try: return json.loads((folder / 'show.json').read_text(encoding='utf-8')).get('end') is True
+    except (OSError, ValueError, AttributeError): return False
+
+
+def carry_on(port: int, old: dict, folder: Path) -> bool:
+    """Is the interrupted class worth carrying on? Five people or more have joined and the closing page is not up yet. A test with one phone and a rehearsal always start afresh."""
     if old.get('kind') != 'Class' or not old.get('session'): return False
     try:
         q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{old['session']['code']}", headers={'X-Instructor-Key': old['session']['secret']})
         with urllib.request.urlopen(q, timeout=5) as r: d = json.load(r)
     except (OSError, ValueError, KeyError): return False
-    return d.get('participants', 0) >= 5 and d.get('phase') != 'results'
+    return d.get('participants', 0) >= 5 and not finished(folder)
 
 
 def find_deck(root: Path = ROOT) -> Path | None:
@@ -623,14 +629,6 @@ def console_link(public: str, session: dict, page: str = '/classroom') -> str:
     return f'{public}{page}#launch={blob}'
 
 
-def finished(port: int, session: dict) -> bool:
-    """The results are out: a show that is closed now stays closed."""
-    try:
-        q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{session['code']}", headers={'X-Instructor-Key': session['secret']})
-        with urllib.request.urlopen(q, timeout=5) as r: return json.load(r).get('phase') == 'results'
-    except (OSError, ValueError): return False
-
-
 RUNNING = 9   # how a second double-click ends: start_cambridge.bat then closes its window without a question
 STOP = threading.Event()   # set by `quit`: the class ends, everything started here stops and the answers folder goes
 
@@ -656,7 +654,7 @@ def main() -> None:
         say('Starting the game server on this laptop ...')
         server = serve()
         if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
-        links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before)
+        links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before, data_dir)
         if same: say(f"The class {before['session']['code']} was interrupted. It carries on with the same code and every answer. To start afresh instead, type new.")
         else: say('Opening the public link (Cloudflare, free, no account) ...')
         try: same or links.open(30) or say('The public link takes longer than usual. The slides open all the same.')   # an interrupted class shows its slides first, and tend() brings the link
@@ -720,7 +718,7 @@ def main() -> None:
                 server = serve()
                 if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
             two_screens(); asked, gone = seat.asked(), show.gone(time.time())
-            again = gone and not finished(port, session)
+            again = gone and not finished(data_dir)
             if again: say('The show was closed, so it opens again. To end the class, type quit.')
             if asked or again: show.open(class_link(links.public, port, dict(session, short=links.short) if links.short else session)); opened = time.time()
             STOP.wait(1)
