@@ -406,6 +406,9 @@ def tunnel_down_lines() -> list:
     return ['', 'THE PUBLIC LINK STOPPED. A new one opens by itself and its address appears on the projector. No answer has been lost.']
 
 
+DIAL_GAP, DIAL_LIFE = 15, 60   # seconds until a silent try for a public link gets a second one beside it, and until it is given up
+
+
 class Links:
     """The public addresses of one class. Two tunnels lead to the same server. The laptops know both and change over by themselves when one stops,
     and a new tunnel then takes its place. The projector shows the short address, which is the same in every class, and the code (shortlink.py)."""
@@ -413,21 +416,44 @@ class Links:
         self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.code, self.next_try, self.checked = exe, port, passcode, [], '', '', '', 0.0, 0.0
         self.past = []   # every address this class has had: a page that was opened at one of them may still ask
         self.left, self.next_left = [], 0.0   # the addresses that the short one leads to, and when they are due again
+        self.dials, self.heard, self.turn, self.dialed = [], queue.Queue(), 0, 0.0   # tries that have not answered yet, what they report, how many there have been, when the last one started
 
-    def open(self) -> str:
-        """Start one tunnel and wait until it answers. Returns its address, or raises SystemExit with a plain message."""
-        self.exe = self.exe or cloudflared()
-        p = subprocess.Popen([self.exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
+    def dial(self) -> None:
+        """Start one try for a public link. It reports to `heard` once it answers or gives up. Every second try goes over TCP, for a network that lets no QUIC through."""
+        way = ['--protocol', 'http2'] if self.turn % 2 else []; self.turn += 1; self.dialed = time.time()
+        p = subprocess.Popen([self.exe, 'tunnel', *way, '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
-        t = {'p': p, 'url': '', 'bad': 0}; self.tunnels.append(t)
-        try:
-            url = tunnel_url(iter(p.stdout.readline, ''))
-            if not get_ok(url + '/api/health', 90): raise SystemExit('The public link did not answer.')
-            if url in self.up(): raise SystemExit('The same address came back.')
-        except BaseException:
-            self.close(t); raise
-        t['url'] = url; self.public = self.public or url; self.past = ([url] + self.past)[:20]
-        return url
+        t, there = {'p': p, 'url': '', 'bad': 0}, threading.Event(); self.dials.append(t)
+        def lines():
+            for line in iter(p.stdout.readline, ''):
+                if 'Registered tunnel connection' in line: there.set()
+                yield line
+        def run():
+            try:
+                url = tunnel_url(lines(), DIAL_LIFE); there.wait(8)   # a computer that asks for a new address too early remembers for minutes that it does not exist
+                self.heard.put((t, url, '') if get_ok(url + '/api/health', DIAL_LIFE) else (t, '', 'The public link did not answer.'))
+            except (SystemExit, OSError, ValueError) as e: self.heard.put((t, '', str(e)))
+        threading.Thread(target=run, daemon=True).start()
+
+    def open(self, wait: float = 0) -> str:
+        """The address of a new tunnel, or '' when none has answered within `wait` seconds. The tries go on, and the next call asks after them.
+        A try that is still silent after DIAL_GAP seconds gets a second one beside it, and the first that answers wins. Raises SystemExit with a plain message once every try has failed."""
+        self.exe, end = self.exe or cloudflared(), time.time() + wait
+        while True:
+            if not self.dials or (len(self.dials) < 3 and time.time() - self.dialed >= DIAL_GAP): self.dial()
+            due = min(end, self.dialed + DIAL_GAP) if len(self.dials) < 3 else end
+            try: t, url, why = self.heard.get(timeout=max(.01, due - time.time()))
+            except queue.Empty:
+                if time.time() >= end: return ''
+                continue
+            if t not in self.dials: continue   # a try that was given up when another one won
+            self.dials.remove(t)
+            if url and url not in self.up():
+                t['url'] = url; self.tunnels.append(t); self.public = self.public or url; self.past = ([url] + self.past)[:20]
+                for d in self.dials: self.close(d)
+                self.dials = []; return url
+            self.close(t)
+            if not self.dials: raise SystemExit(why or 'The same address came back.')
 
     def close(self, t: dict) -> None:
         if t in self.tunnels: self.tunnels.remove(t)
@@ -462,7 +488,8 @@ class Links:
         for t in [t for t in self.tunnels if t['p'].poll() is not None]: self.close(t)
         if had and not self.tunnels: said += tunnel_down_lines(); self.next_try = 0
         if len(self.tunnels) < 2 and now >= self.next_try:
-            try: self.open(); self.tell()
+            try:
+                if self.open(): self.tell()
             except (SystemExit, OSError): self.next_try = time.time() + (5 if not self.tunnels else 60)
         if self.public not in self.up() and self.up():
             self.public = self.up()[0]; self.next_left = 0; moved = True
@@ -592,7 +619,7 @@ def main() -> None:
         links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before)
         if same: say(f"The class {before['session']['code']} was interrupted. It carries on with the same code and every answer. To start afresh instead, type new.")
         else: say('Opening the public link (Cloudflare, free, no account) ...')
-        try: same or links.open()   # an interrupted class shows its slides first, and tend() brings the link
+        try: same or links.open(30) or say('The public link takes longer than usual. The slides open all the same.')   # an interrupted class shows its slides first, and tend() brings the link
         except (SystemExit, OSError) as e: say(f'{e}\nThe slides open all the same.')   # the talk never waits for the internet: tend() keeps trying
         def begin(kind: str = 'Class', s: dict | None = None) -> dict:
             s = s or create_session(port, passcode); seat.save(kind=kind, session=s, past=links.past); links.code, links.left, links.short = s['code'], [], ''; links.shorten(time.time()); links.tell()
@@ -664,7 +691,7 @@ def main() -> None:
     except KeyboardInterrupt: ended = True
     finally:
         STOP.set(); show.close()
-        procs = [server] + ([t['p'] for t in links.tunnels] if links else [])
+        procs = [server] + ([t['p'] for t in links.tunnels + links.dials] if links else [])
         for p in procs:
             if p.poll() is None: p.terminate()
         for p in procs:
