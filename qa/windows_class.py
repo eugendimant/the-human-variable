@@ -24,13 +24,13 @@ def close_all():
     ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
 
 
-def pages(p, sec=40):
-    """The show and the private screen in the Chrome that the launcher opened, once each has found its screen."""
+def pages(p, since, sec=40):
+    """The show and the private screen in the Chrome that the launcher opened after `since`, once each has found its screen. The windows of before still stand for some seconds."""
     t = time.time(); got = []
     while time.time() - t < sec:
         try:
-            c = p.chromium.connect_over_cdp('http://127.0.0.1:9333', timeout=5000).contexts[0]; got = [q.evaluate('[location.pathname, screenX, screenY, outerWidth, !!document.fullscreenElement, !!window.show]') for q in c.pages]
-            if sorted(x[0] for x in got) == ['/show', '/show/desk'] and all(x[4] and x[5] and x[1] >= 1440 if x[0] == '/show' else x[1] < 1440 for x in got): break
+            c = p.chromium.connect_over_cdp('http://127.0.0.1:9333', timeout=5000).contexts[0]; got = [q.evaluate('[location.pathname, screenX, screenY, outerWidth, !!document.fullscreenElement, !!window.show, performance.timeOrigin / 1000]') for q in c.pages]
+            if sorted(x[0] for x in got) == ['/show', '/show/desk'] and all(x[6] > since for x in got) and all(x[4] and x[5] and x[1] >= 1440 if x[0] == '/show' else x[1] < 1440 for x in got): break
         except Exception as e: got = str(e)[:200]
         time.sleep(1)
     else: check(False, f'the show fills the projector and the private screen stands on the laptop: {got}'); return None, None
@@ -90,9 +90,9 @@ def size(name, what, q):
     if not k or k < .75: fails.append(f'{name} {what}: text at {k or 0:.2f}'); say('FAIL', name, what, f'text at {k or 0:.2f} of its size')
 
 
-def play(w, port, join, code):
+def play(w, port, join, code, since):
     with sync_playwright() as p:
-        g, d = pages(p); errors = []; check(bool(g), 'the show fills the projector and the private screen stands on the laptop, by themselves'); g.on('pageerror', lambda e: errors.append('show ' + str(e))); d.on('pageerror', lambda e: errors.append('private ' + str(e)))
+        g, d = pages(p, since); errors = []; check(bool(g), 'the show fills the projector and the private screen stands on the laptop, by themselves'); g.on('pageerror', lambda e: errors.append('show ' + str(e))); d.on('pageerror', lambda e: errors.append('private ' + str(e)))
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()), ('iphone', p.webkit.launch()))):
             q = b.new_context(**p.devices['iPhone 13'], accept_downloads=True).new_page() if name == 'iphone' else b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
@@ -125,8 +125,8 @@ def play(w, port, join, code):
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
             if st['kind'] == 'deck' and len(shown) == 2 and not cut:   # in the middle of the class the black window is closed and the launcher is double-clicked again
-                cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p)
-                check(g and g.evaluate('show.at') == at, 'the show stands where it stood'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
+                cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p, cut)
+                now = g and g.evaluate('show.at'); check(now == at, f'the show stands where it stood ({now} of {at})'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
                 for name, q in room:
                     try: q.wait_for_function("() => { const c = document.querySelector('#room-conn') || document.querySelector('#room-live'); return !/Reconnecting/.test(document.body.innerText) }", timeout=150000); say(name, f'is back after {time.time() - cut:.0f} s')
                     except Exception as e: check(False, f'{name} did not come back: {q.inner_text("body")[:200]}'); picture(q, f'{name}_lost')
@@ -153,7 +153,7 @@ def main():
     port = re.search(r':(\d+)/show', link or ':8502/show').group(1)
     q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
-    try: w = play(w, port, join, code)
+    try: w = play(w, port, join, code, t)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)

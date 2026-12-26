@@ -850,9 +850,11 @@ body.edition:not(.lap) .own-four li.mine::before{background:var(--ev);color:#000
 body.edition:not(.lap) .own-four small{grid-column:2;margin:2px 0 0;font-size:16px;font-weight:400}
 body.edition:not(.lap) .own-save{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 0}
 body.edition .rm-found li>strong{text-wrap:balance}
+body.lap .lap-rv .lap-top h1{white-space:normal;text-wrap:balance}.lap-hit h2::after{content:"";display:inline-block;width:.85em;height:.45em;margin-left:.6em;border:solid var(--ev);border-width:0 0 .16em .16em;transform:rotate(-45deg) translate(.12em,-.18em)}
+body.lap .room-wait .scene.felt{color:var(--ink);font-weight:700;font-size:calc(var(--u)*2.1);line-height:1.3;text-wrap:balance}body.lap .room-wait .felt b{white-space:nowrap;color:var(--ev-ink)}
 </style></head>
 <body>
-<header class="bar"><span class="ver" title="Version of this page">v117</span><div class="bar-in"><a class="brand" href="#" data-home="1" aria-label="The Human Variable, home"><span id="brand-glyph"></span>The Human Variable</a>
+<header class="bar"><span class="ver" title="Version of this page">v118</span><div class="bar-in"><a class="brand" href="#" data-home="1" aria-label="The Human Variable, home"><span id="brand-glyph"></span>The Human Variable</a>
 <p class="bar-credit"><span>Original concept by <a class="by-name" href="mailto:edimant@sas.upenn.edu" title="Email Eugen Dimant"><strong>Dr. Eugen Dimant</strong></a>, University of Pennsylvania</span><a href="https://eugendimant.github.io" target="_blank" rel="noopener">eugendimant.github.io</a></p>
 <nav class="nav" id="nav" aria-label="Main"><button data-nav="home">Play</button><button data-nav="almanac">Library</button><button data-nav="record">Your record</button><button data-act="join" class="nav-join">Join a class</button></nav>
 <button class="menu-btn" data-act="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" stroke="#14203a" stroke-width="2"/></svg></button></div></header>
@@ -1534,7 +1536,7 @@ function play() {
   const said = rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.';
   if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal lap-own" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1>${ownNote() ? `<p class="own-said">Your fix: <b>${esc(ownNote())}</b></p>` : ''}<ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}><span>${esc(o)}</span>${c.stage && c.stage.reminders ? `<small>${esc(c.stage.reminders[i])}</small>` : ''}</li>`).join('')}</ol>${records.some(r => r.room === st.room.code) || !rec.missed ? '<p class="own-save"><button class="btn btn-solid" data-act="save-class">Save my answers and the findings</button> <button class="btn btn-quiet" data-act="remind-class">Remind me in four weeks</button></p>' : ''}</article></section>`;
   if (EDITION && st.room && st.room.phase === 'revealed' && c.mirror && st.room.agg && st.room.agg.mirror) return mirrorReveal(c, rec, top);
-  if (EDITION && st.room && st.room.phase === 'revealed' && (c.format !== 'poll' || (!rec.missed && c.compare && st.room.answers && st.room.answers[c.compare] != null))) return lapReveal(c, rec, top, said);
+  if (EDITION && st.room && st.room.phase === 'revealed' && (c.format !== 'poll' || (!rec.missed && c.compare && st.room.answers && st.room.answers[c.compare] != null))) return lapReveal(c, rec, top);
   const mine = EDITION && st.room && !own;
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? 'You kept your answer.' : 'You changed your answer.' : mine ? (rec.missed ? 'You did not answer this one.' : said) : esc(c.answerTitle)}</h1>
@@ -1832,23 +1834,44 @@ function exportCSV() { const head = ['decision_id', 'title', 'area', 'format', '
 function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) h['Content-Type'] = 'application/json'; if (st.room && st.room.token && !json) h['X-Room-Token'] = st.room.token; return h }
 
 const roomURL = path => ((st.room && st.room.base) || '') + '/api/rooms/' + path;
-function roomNext(R) { const L = R.links || []; if (L.length) R.base = L[(L.indexOf(R.base || location.origin) + 1) % L.length]; if (R.base === location.origin) R.base = '' }
-
-async function roomFind(R) {
-  const enc = new TextEncoder(), k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('thv-go-1'), iterations: 100000 }, await crypto.subtle.importKey('raw', enc.encode(R.code), 'PBKDF2', false, ['deriveBits']), 768));
-  const key = b => crypto.subtle.importKey('raw', b, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sign = async (q, d) => new Uint8Array(await crypto.subtle.sign('HMAC', q, d)), seal = await key(k.slice(32, 64)), mac = await key(k.slice(64));
-  const r = await fetch('https://ntfy.sh/thv' + [...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('') + '/json?poll=1&since=12h', { cache: 'no-store', signal: AbortSignal.timeout(8000) }); if (!r.ok) return [];
-  for (const l of (await r.text()).trim().split('\n').reverse()) {
-    let raw; try { raw = Uint8Array.from(atob(JSON.parse(l).message.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) } catch { continue }
-    const want = await sign(mac, raw.slice(16)); if (raw.length < 33 || raw.slice(0, 16).some((b, i) => b !== want[i])) continue;
-    const body = raw.slice(32); for (let i = 0; i * 32 < body.length; i++) { const pad = await sign(seal, new Uint8Array([...raw.slice(16, 32), i])); for (let j = 0; j < 32 && i * 32 + j < body.length; j++) body[i * 32 + j] ^= pad[j] }
-    return new TextDecoder().decode(body).split(' ').filter(h => /^[a-z0-9-]+\.trycloudflare\.com$/.test(h)).map(h => 'https://' + h);
-  }
-  return [];
+function roomNext(R) {
+  const L = R.links || [], at = R.base || location.origin; if (!L.length) return;
+  if (R.best && at !== R.best) { R.turn = at; R.base = R.best } else R.base = L[(L.indexOf(R.best ? R.turn || at : at) + 1) % L.length];
+  if (R.base === location.origin) R.base = '';
 }
-async function roomLost(R) {
-  if (!R.links || Date.now() < (R.ask || 0)) return; const first = !R.ask; R.ask = Date.now() + (first ? 4000 + 8000 * Math.random() : 20000 + 15000 * Math.random()); if (first) return;
-  try { const L = await roomFind(R); if (L.length && L[0] !== (R.base || location.origin)) { R.links = [...new Set([...L, ...R.links])].slice(0, 6); R.base = L[0] } } catch { }
+
+
+async function roomWatch(R) {
+  const stop = R.watch = new AbortController(), enc = new TextEncoder(); let quiet, buf = '';
+  try {
+    const k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('thv-go-1'), iterations: 100000 }, await crypto.subtle.importKey('raw', enc.encode(R.code), 'PBKDF2', false, ['deriveBits']), 768));
+    const key = b => crypto.subtle.importKey('raw', b, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sign = async (q, d) => new Uint8Array(await crypto.subtle.sign('HMAC', q, d)), seal = await key(k.slice(32, 64)), mac = await key(k.slice(64));
+    const open = async line => {
+      let raw; try { raw = Uint8Array.from(atob(JSON.parse(line).message.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) } catch { return [] }
+      const want = await sign(mac, raw.slice(16)); if (raw.length < 33 || raw.slice(0, 16).some((b, i) => b !== want[i])) return [];
+      const body = raw.slice(32); for (let i = 0; i * 32 < body.length; i++) { const pad = await sign(seal, new Uint8Array([...raw.slice(16, 32), i])); for (let j = 0; j < 32 && i * 32 + j < body.length; j++) body[i * 32 + j] ^= pad[j] }
+      return new TextDecoder().decode(body).split(' ').filter(h => /^[a-z0-9-]+\.trycloudflare\.com$/.test(h)).map(h => 'https://' + h);
+    };
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 100000) }; alive();
+    const r = await fetch('https://ntfy.sh/thv' + [...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('') + '/json?since=12h' + (R.full ? '&poll=1' : ''), { cache: 'no-store', signal: stop.signal });
+    R.full = r.status === 429; if (!r.ok) throw Error('board ' + r.status);
+    for (const rd = r.body.getReader(), dec = new TextDecoder(); ;) {
+      const { value, done } = await rd.read(); alive(); if (st.room !== R) { stop.abort(); break } buf += done ? '\n' : dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines.reverse()) {
+        const L = await open(l); if (!L.length) continue;
+        if (st.room === R && R.misses && L[0] !== R.best) { R.links = [...new Set([...L, ...(R.links || [])])].slice(0, 6); R.base = R.best = L[0]; if (!R.busy) { clearTimeout(R.timer); R.timer = setTimeout(roomPoll, 1500 * Math.random()) } }
+        break;
+      }
+      if (done) break;
+    }
+  } catch { }
+  clearTimeout(quiet); if (R.watch === stop) R.watch = null; R.ask = Date.now() + 20000 + 15000 * Math.random();
+}
+function roomLost(R) {
+  if (!R.links || R.watch || Date.now() < (R.ask || 0)) return;
+  if (!R.ask) { R.ask = Date.now() + 4000 + 8000 * Math.random(); return }
+  roomWatch(R);
 }
 async function roomName(name) {
   const R = st.room; if (!R) return;
@@ -1895,12 +1918,12 @@ async function roomJoin(code, name = '') {
   } catch (e) { modal(`<h2>You are not in the room yet</h2><p>${esc(e.message)}</p><p>Ask your instructor to reopen joining or check the code, then open the room link again.</p><button class="btn btn-solid" data-close="1">Close</button>`, 'Could not join the room') }
 }
 async function roomPoll() {
-  if (!st.room) return; const R = st.room;
+  if (!st.room) return; const R = st.room, asked = R.base || ''; let moved = false; R.busy = true;
   try {
     const r = await fetch(roomURL(`${R.code}?v=${encodeURIComponent(R.etag)}`), { headers: roomHeaders(), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
     if (r.status === 404 && /json/.test(r.headers.get('content-type') || '')) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the session. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Session ended'); return }
     if (!r.ok) throw Error('poll ' + r.status);
-    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code; R.misses = 0; const live = qs('#room-live'); if (live) live.textContent = roomLine() } R.misses = 0; R.ask = 0;
+    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code; R.misses = 0; const live = qs('#room-live'); if (live) live.textContent = roomLine() } R.misses = 0; R.ask = 0; R.best = ''; if (R.watch) R.watch.abort();
     if (d.links) R.links = d.links;
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
@@ -1922,8 +1945,8 @@ async function roomPoll() {
     const f = R.failed;
     if (f && (R.challenge !== f.cid || R.phase === 'revealed')) { R.failed = null; if (st.view === 'play') render() }
     else if (f && !R.resending && R.phase === 'open' && Date.now() >= f.next && f.tries < 10) { R.resending = true; roomSubmit(f.c, f.rec, true).finally(() => { if (st.room) st.room.resending = false }) }
-  } catch { R.misses++; if (R.misses > 1) { roomNext(R); await roomLost(R) } if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }
-  clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
+  } catch { R.misses++; if (R.misses > 1) { moved = (R.base || '') !== asked; if (!moved) roomNext(R); roomLost(R) } if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }
+  R.busy = false; clearTimeout(R.timer); R.timer = setTimeout(roomPoll, moved ? 300 : document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
 function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw"><b>${m.matched}</b> of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {
@@ -1931,7 +1954,9 @@ function roomMine() {
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
+  const s = EDITION && m && m.sure, times = k => k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times', [n0, k0, from] = s || [];
+  const felt = n0 ? `<p class="scene felt">You felt at least ${from}% sure <b>${times(n0)}</b> and were <b>${n0 === 1 ? k0 ? 'right' : 'wrong' : k0 === n0 ? 'right every time' : k0 ? 'right ' + times(k0) : 'wrong every time'}</b>.</p>` : '';
+  return `${felt}<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial || felt ? '' : biggestMiss(mine)}
     ${partial ? '' : EDITION ? `<ul class="hist room-mine rm-found">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><strong>${esc(r.answerTitle || r.title)}</strong><span>${classSaid(r)}</span></li>`).join('')}</ul>` : `<ul class="hist room-mine">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }
 
@@ -2038,14 +2063,23 @@ function mirrorReveal(c, rec, top) {
     <div class="lap-two${g == null ? ' lap-one' : ''}">${g == null ? '' : lapBox('', 'Your guess', `<p class="lap-v lap-xl">${g}%</p>`)}${lapBox('lap-ev', 'This room said yes', `<p class="lap-v lap-xl">${m.yes}%</p>`)}</div>
     <div class="lap-end"><p class="lap-find">${esc(c.question)}</p></div></article></section>`;
 }
-function lapReveal(c, rec, top, said) {
+
+function lapRoom(c, rec) {
+  const a = st.room.agg; if (!a || !a.n) return '';
+  if (c.format === 'estimate') return a.n < 2 || a.median == null ? '' : `The room’s median was ${mn(Math.round(a.median))}${c.estimate.unit ?? '%'}.`;
+  const k = c.format === 'forecast' ? (a.points || []).reduce((x, [v, n]) => x + (v !== 50 && (v > 50) === !!c.forecast.truth ? n : 0), 0) : c.format === 'rank' ? (a.pairs || []).slice(-1)[0] : c.format === 'choice' ? (a.counts || [])[c.answer] : null;
+  if (k == null || a.n < 2) return '';
+  const others = k - 1;
+  return rec.missed || !rec.correct ? (k ? `${k} of ${a.n} in this room had it right.` : 'Nobody in this room had it right.') : others > 0 ? `You and ${others} ${others === 1 ? 'other' : 'others'} in this room had it right.` : 'You were the only one in this room who had it right.';
+}
+function lapReveal(c, rec, top) {
   const said0 = c.format === 'poll' ? st.room.answers && st.room.answers[c.compare] : null, truth = c.format === 'estimate' ? c.estimate.target : c.format === 'forecast' ? (c.forecast.truth ? 100 : 0) : c.format === 'rank' ? c.rankAnswer : c.format === 'multi' ? c.multiAnswers : c.answer;
   const box = (cls, h, r) => lapBox(cls, h, lapSaid(c, r)), how = rec.missed ? (st.room.lockClosed === c.id ? CLOSED_LOCK : '') : c.format === 'rank' ? rankPairNote(c, rec) : !['poll', 'multi', 'choice'].includes(c.format) && rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? scoreHow(c) : '', note = [how, c.stage && c.stage.brief != null ? c.stage.brief : ''].filter(Boolean).join(' ');
-  const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : rec.missed ? 'You did not answer this one.' : said;
+  const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : c.answerTitle, room = poll ? '' : lapRoom(c, rec), first = poll ? '' : rec.missed ? 'You did not answer this one.' : '';
   return `<section class="focus">${top}<article class="focus-card reveal lap-rv" aria-labelledby="r-h">
-    <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${head}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
-    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('', 'After the message', rec.response) : (rec.missed ? '' : box('', lapYour(c, rec.response), rec.response)) + box('lap-ev', 'The study', truth)}</div>
-    <div class="lap-end">${poll ? '' : `<p class="lap-find">${esc(c.answerTitle)}${/[.?!]$/.test(c.answerTitle) ? '' : '.'}</p>`}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
+    <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(head)}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
+    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('', 'After the message', rec.response) : (rec.missed ? '' : box(rec.correct ? 'lap-hit' : '', lapYour(c, rec.response), rec.response)) + box('lap-ev', 'The study', truth)}</div>
+    <div class="lap-end">${first || room ? `<p class="lap-find">${esc([first, room].filter(Boolean).join(' '))}</p>` : ''}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
 }
 function roomLocked(c) {
   const R = st.room;

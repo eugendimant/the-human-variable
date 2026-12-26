@@ -153,3 +153,42 @@ def test_a_laptop_finds_the_restarted_class_by_itself(tmp_path):
             g.keyboard.press('1'); g.eval_on_selector('#fc', "e => { e.value = 80; e.dispatchEvent(new Event('input', { bubbles: true })) }"); g.click('#lock-btn'); g.wait_for_selector('text=Your answer is in'); assert app.STORE.state(s['code'], True)['responses'] == 1
             app.STORE.control(s['code'], s['secret'], 'reveal'); g.wait_for_selector('.gap-caption'); assert not g.locator('.gap-caption a').count(); b.close()   # the source is plain text during the class
     finally: app.CSP = csp; app.set_links({}); srv.shutdown()
+
+
+def test_a_full_room_does_not_lock_itself_out_of_the_board(tmp_path):
+    """The board allows a campus 60 requests, then one every five seconds, and 30 open lines. Each laptop asks once, keeps the line open and hears the new address
+    the moment it exists. A laptop that finds the lines taken asks again later, with an ordinary request."""
+    pw = pytest.importorskip('playwright.sync_api')
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from server import app, classroom as cl
+    app.STORE = cl.Store(tmp_path / 'c.sqlite3'); app.LIMIT = app.Limiter(); srv = app.Server(('127.0.0.1', 0), app.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    s = app.STORE.create('x', 'cambridge-emba-2027'); old, new = 'https://old-one.trycloudflare.com', 'https://new-one.trycloudflare.com'; base = f'http://127.0.0.1:{srv.server_address[1]}'; down, asked, there = [], [], threading.Event(); csp = app.CSP
+    line = lambda h: (json.dumps({'event': 'message', 'message': K.seal(s['code'], [h])}) + '\n').encode()
+    class Board(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            who = self.path.split('/')[1]; asked.append((who, 'poll=1' in self.path)); full = who == 'b' and 'poll=1' not in self.path
+            self.send_response(429 if full else 200); self.send_header('Access-Control-Allow-Origin', '*'); self.send_header('Connection', 'close'); self.end_headers()
+            if full: return
+            try:
+                self.wfile.write(b'{"event":"open"}\n' + line('old-one.trycloudflare.com')); self.wfile.flush()
+                if there.wait(0 if 'poll=1' in self.path else 60): self.wfile.write(line('new-one.trycloudflare.com')); self.wfile.flush()
+                if 'poll=1' not in self.path: time.sleep(20)   # the line stays open
+            except OSError: pass
+    board = ThreadingHTTPServer(('127.0.0.1', 0), Board); board.daemon_threads = True; threading.Thread(target=board.serve_forever, daemon=True).start(); at = f'http://127.0.0.1:{board.server_address[1]}'
+    app.CSP = csp.replace("connect-src 'self'", "connect-src 'self' https://*.trycloudflare.com " + at); app.set_links({'all': [old], 'past': [old], 'public': old, 'code': s['code']})
+    try:
+        with pw.sync_playwright() as w:
+            try: b = w.chromium.launch(args=['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests'])
+            except Exception as e: pytest.skip(f'Chromium unavailable: {e}')
+            room = []
+            for who in 'ab':
+                c = b.new_context(viewport={'width': 1280, 'height': 700}); c.add_init_script(f"Math.random = () => 0; const f = window.fetch; window.fetch = (u, o) => f(String(u).replace('https://ntfy.sh/', '{at}/{who}/'), o)")
+                c.route(old + '/**', lambda r: r.abort() if down else r.fulfill(response=r.fetch(url=r.request.url.replace(old, base)))); c.route(new + '/**', lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace(new, base))) if there.is_set() else r.abort())
+                g = c.new_page(); g.goto(f"{old}/?room={s['code']}&edition=cambridge"); g.wait_for_selector('.room-wait'); room.append(g)
+            room[0].wait_for_timeout(2500); down.append(1); app.set_links({'all': [new], 'past': [new, old], 'public': new, 'code': s['code']}); app.STORE.control(s['code'], s['secret'], 'open', 'bz08')
+            room[0].wait_for_timeout(15000); assert sorted(x[0] for x in asked) == ['a', 'b'], asked
+            there.set(); t = time.time(); room[0].wait_for_selector('#lock-btn', timeout=9000); took = time.time() - t; assert took < 4, took
+            room[1].wait_for_selector('#lock-btn', timeout=45000); assert sorted(asked) == [('a', False), ('b', False), ('b', True)], asked
+            assert app.STORE.state(s['code'], True)['participants'] == 2; b.close()
+    finally: app.CSP = csp; app.set_links({}); srv.shutdown(); board.shutdown()

@@ -11,11 +11,12 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 #bar{flex:1;display:flex;justify-content:space-between;align-items:center;gap:2vw}
 .fig b{display:block;font-size:min(17vh,8vw);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.fig span{font-size:2.6vh;color:#c4c7ce}
 #left{margin:auto 0}#left b{font-size:min(25vh,11.4vw)}.late b,#skip{color:#e8b23a}
-#who{flex:1;order:1;font-size:3.6vh;line-height:1.25;color:#c4c7ce;min-width:0}#ans{order:2}#who b{color:#fff}#who:empty{display:none}[hidden]{display:none!important}body.own #next-h span{display:none}body.own #left,body.own #skip{display:none}body.own #next{flex:1;aspect-ratio:auto!important;min-height:0}#fixes{position:absolute;inset:0;padding:1.4vh 1vw;overflow:hidden;background:#000;line-height:1.28}#fixes[hidden]{display:none}#fixes h3{margin:.55em 0 .1em;font-size:1em;color:#e8b23a}#fixes h3:first-child{margin-top:0}#fixes p{margin:0}#fixes b{font-weight:700}#fixes span{color:#c4c7ce}
+#who{flex:1;order:1;font-size:3.6vh;line-height:1.25;color:#c4c7ce;min-width:0}#ans{order:2}#who b{color:#fff}#who:empty{display:none}[hidden]{display:none!important}body.own #next-h span{display:none}body.own #left,body.own #skip{display:none}body.own #next{flex:1;aspect-ratio:auto!important;min-height:0}#fixes{position:absolute;inset:0;padding:1.4vh 1vw;overflow:hidden;background:#000;line-height:1.28}#fixes[hidden]{display:none}#fixes h3{margin:.55em 0 .1em;font-size:1em;color:#e8b23a}#fixes h3:first-child{margin-top:0}#fixes p{margin:0;cursor:pointer}#fixes p:hover,#fixes p.up{background:#2a2c33}#fixes p.up b,#fixes p.up{color:#e8b23a}#fixes b{font-weight:700}#fixes span{color:#c4c7ce}
 #skip{font-size:3.4vh;line-height:1.25;font-weight:700;margin:0 0 auto}#skip:empty{display:none}
 #keys{font-size:2.1vh;color:#c4c7ce;margin:0;white-space:nowrap}#keys b{color:#fff}#way{margin:0;font-size:2.5vh;color:#c4c7ce;overflow-wrap:anywhere}#way b{color:#fff}#way:empty{display:none}
 #times{position:absolute;inset:0;z-index:5;background:#000;padding:3vh 3vw;font-size:3.5vh;columns:2;column-gap:5vw;overflow:auto}#times[hidden]{display:none}
 #times table{border-collapse:collapse;line-height:1.16;width:100%}#times td,#times th{text-align:right;padding:.5vh 0 .5vh 2vw;font-variant-numeric:tabular-nums}#times td:first-child,#times th:first-child{text-align:left;padding-left:0}#times .over td{color:#e8b23a;font-weight:700}
+#asked{position:absolute;inset:0;z-index:5;background:#000;padding:3vh 3vw;line-height:1.36}#asked[hidden]{display:none}#asked.all{columns:2;column-gap:3vw}#asked div{break-inside:avoid;margin:0 0 1.1em;max-width:62em;text-wrap:pretty}#asked b{display:block;text-wrap:balance;color:#e8b23a}
 #gone{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-content:center;font-size:4vh}#gone[hidden]{display:none}
 </style>
 <main>
@@ -25,7 +26,7 @@ h2{margin:0;font-size:2.6vh;line-height:1.2;white-space:nowrap;overflow:hidden;t
 <div><h2 id="next-h"><span>Next</span><i id="n2" style="font-style:normal"></i></h2>
 <div class="box" id="next"><iframe id="d2" src="/show/deck" title="Slide next" tabindex="-1"></iframe><div id="card" hidden></div><div id="fixes" hidden></div></div>
 <div class="fig" id="left"><b></b><span></span></div><p id="skip"></p><p id="way"></p><p id="keys"></p></div>
-</main><div id="times" hidden></div><p id="gone" hidden>Press M in the show to open this screen again.</p>
+</main><div id="times" hidden></div><div id="asked" hidden></div><p id="gone" hidden>Press M in the show to open this screen again.</p>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), show = () => { try { return opener && !opener.closed && opener.show } catch { return null } };
@@ -40,6 +41,14 @@ function mirror(f, src) {   // the game's page as it stands on the projector, co
   if (!f._css) { f._css = 1; D.head.innerHTML = '<base href="' + location.origin + '/">'; S.querySelectorAll('style').forEach(x => D.head.append(D.importNode(x, true))); const s = D.createElement('style'); s.textContent = '*{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}'; D.head.append(s) }
   for (const [a, b] of [[S.documentElement, D.documentElement], [S.body, D.body]]) for (const k of ['class', 'style']) if (a.getAttribute(k) !== b.getAttribute(k)) b.setAttribute(k, a.getAttribute(k) || '');
   const h = [...S.body.children].filter(x => x.tagName !== 'SCRIPT').map(x => x.outerHTML).join(''); if (h !== f._h) { f._h = h; D.body.innerHTML = h }
+}
+// Q: short answers to the questions this screen tends to raise, on a screen without any the whole list. The answers travel with the slides, never with the game
+let askedAt = null, every = false;
+function asks(s, now, where) {
+  const A = $('#asked'), list = s.deck.asked || []; if (askedAt && (askedAt !== now || !list.length)) askedAt = null;
+  A.hidden = !askedAt; if (!askedAt || A._w === where) return; A._w = where;
+  const mine = every ? [] : list.filter(q => q.at.includes(where)), use = mine.length ? mine : list; A.className = mine.length ? '' : 'all';
+  A.innerHTML = use.map(q => `<div><b>${esc(q.q)}</b>${esc(q.a)}</div>`).join(''); let z = mine.length ? 5.6 : 3; do A.style.fontSize = z + 'vh'; while ((A.scrollHeight > A.clientHeight || A.scrollWidth > A.clientWidth) && (z -= .1) > 1.2);
 }
 function tick() {
   const s = show(); $('#gone').hidden = !!s; if (!s) return;
@@ -57,22 +66,26 @@ function tick() {
   const L = $('#left'), sec = f ? (f.due - m) * 60 : (90 - m) * 60, a = Math.floor(Math.abs(sec)); put(L.querySelector('b'), (sec < 0 ? '+' : '') + Math.floor(a / 60) + ':' + two(a % 60)); L.classList.toggle('late', sec < 0);
   put(L.querySelector('span'), f ? (sec < 0 ? 'over, ' : 'left, ') + f.name + ' at ' + at(f.due) : 'left, end at 16:15');
   const counts = !deckUp && (st.phase === 'open' || st.phase === 'closed'); $('#ans').hidden = !counts; $('#who').hidden = counts; put($('#ans b'), `${st.responses ?? 0} of ${st.participants ?? 0}`);
+  asks(s, now, deckUp ? 'p' + page : now.id || now.kind);
   const V = st.voices || [], named = !deckUp && st.phase === 'revealed' && V.length && V[0].answer == null ? V.map(v => v.name) : [], W = named.length ? `Right: <b>${named.slice(0, 6).map(esc).join(', ')}</b>${named.length > 6 ? ` and ${named.length - 6} more` : ''}` : '';   // people to call on
   if ($('#who')._h !== W) $('#who').innerHTML = $('#who')._h = W;
-  const own = !deckUp && V.length && V[0].answer != null ? s.game.options(st.challenge).map((q, i) => { const p = V.filter(v => v.answer === i); return p.length ? `<h3>${esc(q)} ${p.length}</h3>${p.sort((a, b) => !a.note - !b.note).map(v => v.note ? `<p><b>${esc(v.name || 'Participant ' + v.number)}</b> ${esc(v.note)}</p>` : `<span>${esc(v.name || 'Participant ' + v.number)}, </span>`).join('').replace(/, <\/span>$/, '</span>')}` : '' }).join('') : '';
+  const own = !deckUp && V.length && V[0].answer != null ? s.game.options(st.challenge).map((q, i) => { const p = V.filter(v => v.answer === i); return p.length ? `<h3>${esc(q)} ${p.length}</h3>${p.sort((a, b) => !a.note - !b.note).map(v => v.note ? `<p data-fix="${+v.number}"${v.number === s.game.big() ? ' class="up"' : ''}><b>${esc(v.name || 'Participant ' + v.number)}</b> ${esc(v.note)}</p>` : `<span>${esc(v.name || 'Participant ' + v.number)}, </span>`).join('').replace(/, <\/span>$/, '</span>')}` : '' }).join('') : '';
   document.body.classList.toggle('own', !!own); if (own && f) { const z = Math.max(0, Math.floor((f.due - m) * 60)), W2 = `<b>${Math.floor(z / 60)}:${two(z % 60)}</b><br>until page 17`; if ($('#who')._h !== W2) $('#who').innerHTML = $('#who')._h = W2 }
-  const F = $('#fixes'); if (F._h !== own) { F._h = own; F.innerHTML = own; F.hidden = !own; let z = 3.4; do F.style.fontSize = z + 'vh'; while (F.scrollHeight > F.clientHeight && (z -= .1) > 1.2); if (own) put($('#n2'), 'Their fixes') }
-  if (own) put($('#n2'), 'Their fixes');
+  const F = $('#fixes'); if (F._h !== own) { F._h = own; F.innerHTML = own; F.hidden = !own; let z = 3.4; do F.style.fontSize = z + 'vh'; while (F.scrollHeight > F.clientHeight && (z -= .1) > 1.2); }
+  if (own) put($('#n2'), V.some(v => v.note) ? 'Click a fix to show it large' : 'Their fixes');
   const way = s.game.way(), W3 = way ? `Late? <b>${esc(way[0])}</b> Code <b>${esc(way[1])}</b>` : ''; if ($('#way')._h !== W3) $('#way').innerHTML = $('#way')._h = W3;
   const o = s.offer(); put($('#skip'), o ? `Press K to skip page ${o}` : '');
-  const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, own && V.some(v => v.note) ? ['H', 'hide the fixes'] : ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times']].filter(Boolean);
+  const sw = s.steps.findIndex(x => x.id === 'bz08'), keys = [sw > s.at ? ['S', 'swap decision 7'] : null, own && V.some(v => v.note) ? ['H', 'hide the fixes'] : ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times'], (s.deck.asked || []).length ? ['Q', 'questions'] : null].filter(Boolean);
   const H = keys.map(([k, t]) => `<b>${k}</b> ${t}`).join('&ensp; '); if ($('#keys')._h !== H) $('#keys').innerHTML = $('#keys')._h = H;
 }
+// A click on somebody's fix puts it on the projector at full size, a second click takes it down
+$('#fixes').addEventListener('click', e => { const p = e.target.closest('[data-fix]'), s = show(); if (p && s) { s.game.fix(+p.dataset.fix); tick() } });
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || ['F5', 'F11', 'F12', 'Tab'].includes(e.key)) return; e.preventDefault(); if (e.repeat) return;
   const s = show(), k = e.key.toLowerCase(), T = $('#times');
   if (k === 'f') return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
   if (!s || k === 'm') return;
+  if (k === 'q') { const A = $('#asked'); every = !!askedAt && A.className !== 'all'; askedAt = askedAt && !every ? null : s.steps[s.at]; T.hidden = true; A._w = ''; return tick() }   // once: this screen's questions, twice: all of them, a third time: closed
   if (k === 't') { if (T.hidden) { copied = s.table(T); T.hidden = false } else T.hidden = true; return }
   if (k === 'c' && !T.hidden) { navigator.clipboard.writeText(copied).catch(() => { }); return }
   s.key({ key: e.key, preventDefault() { }, stopImmediatePropagation() { } }); setTimeout(tick, 60);

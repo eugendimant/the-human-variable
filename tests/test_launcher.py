@@ -372,7 +372,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 117 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
+    assert 'Build 118 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
