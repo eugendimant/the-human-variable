@@ -401,6 +401,14 @@ def reopen_ok(now: float, last: float, gap: float = REOPEN_GAP) -> bool:
     return now - last >= gap
 
 
+NO_WAY = 90   # seconds without any public link until the presenter hears what to do about it
+
+
+def no_way_lines() -> list:
+    """What the black window says when this building lets no public link out. The laptops in the room stay on its network, only this one changes."""
+    return ['', 'NO WAY IN YET. This network holds the public link back. Put this laptop on your phone\'s hotspot. The way in then opens by itself, and no answer is lost.']
+
+
 def tunnel_down_lines() -> list:
     """What the black window says when every public link has stopped. A new one is already being opened, and the server keeps the class and every answer."""
     return ['', 'THE PUBLIC LINK STOPPED. A new one opens by itself and its address appears on the projector. No answer has been lost.']
@@ -442,6 +450,7 @@ class Links:
         self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.code, self.next_try, self.checked = exe, port, passcode, [], '', '', '', 0.0, 0.0
         self.past = []   # every address this class has had: a page that was opened at one of them may still ask
         self.left, self.next_left = [], 0.0   # the addresses that the short one leads to, and when they are due again
+        self.lit, self.stuck = time.time(), False   # when a public link was last seen, and whether the presenter has been told that none gets out
         self.dials, self.heard, self.turn, self.dialed = [], queue.Queue(), 0, 0.0   # tries that have not answered yet, what they report, how many there have been, when the last one started
 
     def dial(self) -> None:
@@ -490,7 +499,7 @@ class Links:
 
     def tell(self) -> None:
         """Hand the addresses to the game server on this laptop, which passes them to the laptops in the room and to the projector."""
-        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'past': self.past, 'public': self.public, 'short': self.short, 'code': self.code}).encode()
+        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'past': self.past, 'public': self.public, 'short': self.short, 'code': self.code, 'stuck': self.stuck}).encode()
         try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{self.port}/api/links', method='POST', headers={'Content-Type': 'application/json'}, data=body), timeout=5).read()
         except OSError: pass
 
@@ -525,6 +534,10 @@ class Links:
             if self.short != old: self.tell()
             if self.short and not old and not first: said.append(join_lines(self.public, self.code, self.short)[0])
         if first and self.public: said += ['The public link is there.', *join_lines(self.public, self.code, self.short)]
+        if any(t['bad'] < 3 for t in self.tunnels): self.lit = now
+        if (now - self.lit > NO_WAY) != self.stuck:
+            self.stuck = not self.stuck; self.tell()
+            if self.stuck: said += no_way_lines()
         if moved:
             self.tell(); said += ['The class now runs over its second link. Laptops in the room changed over by themselves.'] + ([] if self.short else [f'  Join link for newcomers: {self.public[len("https://"):]}'])
         return said

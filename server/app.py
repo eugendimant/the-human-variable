@@ -70,10 +70,10 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
        f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com https://ntfy.sh' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
 
 # The public addresses of this class, kept by the launcher on the same laptop: a page that loses one address asks the next, and the projector shows the short link that works.
-LINKS: dict = {'all': [], 'past': [], 'short': '', 'public': '', 'code': '', 'v': 0}
+LINKS: dict = {'all': [], 'past': [], 'short': '', 'public': '', 'code': '', 'stuck': False, 'v': 0}
 def set_links(d: dict) -> dict:
     ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
-    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'past': [u for u in d.get('past') or [] if ok(u)][:20], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'past': [u for u in d.get('past') or [] if ok(u)][:20], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'stuck': d.get('stuck') is True, 'v': LINKS['v'] + 1})
     return {'v': LINKS['v']}
 
 class Limiter:
@@ -227,6 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                     s['etag'] = tag
                     if LINKS['all']: s['links'] = LINKS['all']
                     if admin and LINKS['public']: s['public'], s['short'] = LINKS['public'], LINKS['short']
+                    if admin and LINKS.get('stuck'): s['stuck'] = True
                     if s.get('challenge'):
                         s['decision'] = public_challenge(CHALLENGES[s['challenge']])
                         if s['phase'] == 'revealed': s['evidence'] = CHALLENGES[s['challenge']]

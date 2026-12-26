@@ -535,6 +535,18 @@ def test_every_try_for_the_link_failing_says_why(monkeypatch):
     assert 'Check the internet connection' in str(e.value) and not links.dials and not links.tunnels
 
 
+def test_a_network_that_lets_no_link_out_tells_the_presenter_what_to_do_once(monkeypatch):
+    """After a minute and a half without any way in, the black window and the private screen name the way round it. Both stop saying so once a link is there."""
+    links, told = L.Links('STUB', 1, 'x'), []; monkeypatch.setattr(links, 'tell', lambda: told.append(links.stuck)); monkeypatch.setattr(links, 'shorten', lambda now: None)
+    def silent(wait=0): raise SystemExit('none')
+    monkeypatch.setattr(links, 'open', silent); t = links.lit
+    assert not any('NO WAY IN' in x for x in links.tend(t + 80)) and not links.stuck
+    assert any('hotspot' in x for x in links.tend(t + 95)) and told == [True] and not any('NO WAY IN' in x for x in links.tend(t + 100)) and told == [True]
+    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); there = {'p': p, 'url': PUBLIC, 'bad': 0, 'tcp': False}; links.tunnels, links.checked = [there], t + 110
+    try: links.tend(t + 110); assert told[-1] is False and not links.stuck and not any('NO WAY IN' in x for x in links.tend(t + 112))
+    finally: p.terminate(); p.wait(5)
+
+
 def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monkeypatch, capsys):
     """No internet at 14:40: the slides open all the same, the projector says that the way in opens shortly, and the link appears once Cloudflare answers."""
     pw = pytest.importorskip('playwright.sync_api')

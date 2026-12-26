@@ -40,6 +40,7 @@ A small amber dot in the bottom right corner means that the session is more than
 Everyone opens **eugendimant.github.io/go** and types the five letters on the screen. The address is the same in every class, the code is new each time. The QR code leads a phone straight in. The private screen (M) shows address and code all session, for latecomers. Someone who joins after the first question opens shows as Participant N unless they set a name there.
 
 **If something goes wrong**
+- **No way in after a minute and a half:** the network of the building holds the public link back. The black window and the private screen say so. Put this laptop on a phone's hotspot. The way in opens by itself, and the students stay on their own network.
 - **Show closed:** it opens again by itself at the same place.
 - **Show or private screen on the wrong screen:** click the black window and press **Enter** once. Both open again where they belong.
 - **Two separate windows wanted:** type `console` and press Enter. The instructor console opens, with **Projector view** on the right.
