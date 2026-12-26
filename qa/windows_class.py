@@ -184,7 +184,7 @@ def main():
         time.sleep(2); d = json.loads(base64.urlsafe_b64decode((link or '#launch=e30').split('#launch=')[1] + '=='))
         try: both = json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{d["code"]}', headers={'X-Instructor-Key': d['secret']}), timeout=5)).get('links', [])
         except (OSError, KeyError) as e: say('links', e)
-    LINKS[:] = both; names('start'); ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2 and ways.count('http2') == 1, f'a second link stands by over the other protocol ({len(both)} links)')
+    LINKS[:] = both; names('start'); ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2, f'a second link stands by ({len(both)} links, {ways.count("http2")} over TCP)')   # the other protocol is asked first. When it stays silent, a second link over the same one is better than none
     q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     try: w = play(w, port, join, code, t)

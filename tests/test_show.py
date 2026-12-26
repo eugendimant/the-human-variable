@@ -168,7 +168,7 @@ def test_the_private_screen_mirrors_the_room_moves_the_show_and_skips_a_page_whe
             st.answer(); d.keyboard.press('PageDown'); d.wait_for_timeout(250)   # the clicker lands in whichever window is in front
         raise AssertionError(name)
     d3 = 'Seeing peers’ choices'; go(d3); st.answer(); d.wait_for_function("() => document.querySelector('#ans b').textContent === '5 of 5'", timeout=9000)
-    assert 'Say people who saw nothing gave' in d.frame_locator('#g1').locator('body').inner_text() and d.text_content('#card') == 'Seeing peers’ choices cut donations by about 20%'
+    assert 'If people who saw nothing gave' in d.frame_locator('#g1').locator('body').inner_text() and d.text_content('#card') == 'Seeing peers’ choices cut donations by about 20%'
     go('Page 9'); st.pg.evaluate('show.log[1].t -= 45 * 60000'); d.wait_for_timeout(600); assert d.text_content('#skip') == 'Press K to skip page 10' and st.pg.locator('#late').is_hidden()
     d.keyboard.press('k'); d.wait_for_timeout(400); go('The brakes fail, with a message, result'); d.wait_for_timeout(500); assert d.text_content('#n2') == 'Page 11'
     st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); d.wait_for_timeout(600); go('Page 11')   # a reload keeps the page out, and the private screen finds the show again
@@ -244,7 +244,8 @@ def test_results_say_how_often_the_room_was_wrong_when_it_felt_sure_and_j_brings
         st.forward()
     st.until('Small fine, which message?'); assert G.locator('.join-slim').is_hidden(); st.keys('j'); assert G.locator('.join-slim').is_visible(); st.keys('j'); assert G.locator('.join-slim').is_hidden()
     sb = S.scoreboard(code)['sure']; assert sb['from'] == 80 and sb['n'] >= 10 and 0 < sb['right'] < sb['n'], sb
-    st.until('Results'); t = G.locator('.stg').inner_text(); assert f"you were wrong {100 - int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
+    st.until('Results'); t = G.locator('.stg').inner_text(); assert 'You were at least 80% sure of these. How many are wrong?' in t and 'you were wrong' not in t, t   # first the question, his press brings the answer
+    st.pg.wait_for_timeout(2400); st.pg.keyboard.press('PageDown'); st.pg.wait_for_timeout(1500); assert st.name() == 'Results'; t = G.locator('.stg').inner_text(); assert f"you were wrong {100 - int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
     st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); st.pg.wait_for_timeout(600); assert st.name() == 'Results'   # a reload stays on the picture
     st.forward(); assert st.name() == 'Results, top three' and not st.errors, st.errors
 

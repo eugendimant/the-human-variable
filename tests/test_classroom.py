@@ -221,7 +221,7 @@ def test_consensus_miss_for_each_format_in_the_sequence():
     assert cl.popular(fc, [bad, bad, 50])['miss']['pct'] == 67 and cl.popular(fc, [bad, 100 - bad])['miss'] is None   # half is not most
     e = cl.CHALLENGES['dimant-proximity-estimate']['estimate']
     r = cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['max']] * 3)
-    assert r['miss'] and ''.join(t for _, t in r['miss']['parts']).endswith(f"estimated more than {e['tolerance']:g} above the study’s {e['target']:g}.") and r['popular']['label'] == 'Room median'
+    assert r['miss'] and ''.join(t for _, t in r['miss']['parts']).endswith(f"estimated more than {e['tolerance']:g} above the study’s {e['target']:g}.") and r['popular']['label'] == 'Middle guess'
     assert cl.popular(cl.CHALLENGES['dimant-proximity-estimate'], [e['target']] * 3)['miss'] is None
     multi = cl.CHALLENGES['biz05']; wrong = [i for i in range(len(multi['options'])) if i not in multi['multiAnswers']][:1] + multi['multiAnswers'][:1]
     r = cl.popular(multi, [wrong, wrong[::-1], multi['multiAnswers']])
