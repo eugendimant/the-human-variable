@@ -247,7 +247,7 @@ def find_deck(root: Path = ROOT) -> Path | None:
 
 def server_env(passcode: str, port: int, data_dir: Path) -> dict:
     """The environment of the game server: loopback only, this launch's passcode and port, and the data folder outside the game folder."""
-    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''), THV_SPARE_LINKS='1')
+    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''), THV_SPARE_LINKS='1', THV_QUIET='1')
 
 
 def free_port(start: int = 8502) -> int:
@@ -406,6 +406,32 @@ def tunnel_down_lines() -> list:
     return ['', 'THE PUBLIC LINK STOPPED. A new one opens by itself and its address appears on the projector. No answer has been lost.']
 
 
+DIRECTORIES = ('https://cloudflare-dns.com/dns-query?type=A&name=', 'https://dns.google/resolve?type=A&name=')   # the public phone books of the internet, asked over an ordinary web address
+
+
+def listed(host: str, opener=urllib.request.urlopen):
+    """Whether the public directories know a new name: True, False, or None when none of them can be asked from here."""
+    said = []
+    for u in DIRECTORIES:
+        try:
+            with opener(urllib.request.Request(u + host, headers={'Accept': 'application/dns-json'}), timeout=5) as r: said.append(bool(json.load(r).get('Answer')))
+        except (OSError, ValueError, AttributeError): pass
+    return all(said) if said else None
+
+
+def findable(url: str, patience: float = 45, pause: float = 3) -> bool:
+    """Whether every computer in this building will find a new address. A network that is asked for a name before it exists remembers for minutes that it does not,
+    and then some laptops in the room cannot join (seen on Windows on 26 December 2026, for Safari's engine). So the public directories are asked first, and this network only once they know the name.
+    A name that this network misses all the same is given up, and another one takes its place."""
+    host, end = url.split('://')[1].split('/')[0], time.time() + patience
+    while (known := listed(host)) is False:
+        if time.time() > end: return False
+        time.sleep(pause)
+    if known is None: time.sleep(pause)
+    try: return bool(socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM))
+    except OSError: return False
+
+
 DIAL_GAP, DIAL_LIFE = 15, 60   # seconds until a silent try for a public link gets a second one beside it, and until it is given up
 
 
@@ -420,18 +446,19 @@ class Links:
 
     def dial(self) -> None:
         """Start one try for a public link. It reports to `heard` once it answers or gives up. Every second try goes over TCP, for a network that lets no QUIC through."""
-        way = ['--protocol', 'http2'] if self.turn % 2 else []; self.turn += 1; self.dialed = time.time()
+        tcp = bool(self.tunnels and not self.tunnels[0]['tcp']) != bool(self.turn % 2)   # the standby link takes the way that the first one does not
+        way = ['--protocol', 'http2'] if tcp else []; self.turn += 1; self.dialed = time.time()
         p = subprocess.Popen([self.exe, 'tunnel', *way, '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
-        t, there = {'p': p, 'url': '', 'bad': 0}, threading.Event(); self.dials.append(t)
+        t, there = {'p': p, 'url': '', 'bad': 0, 'tcp': tcp}, threading.Event(); self.dials.append(t)
         def lines():
             for line in iter(p.stdout.readline, ''):
                 if 'Registered tunnel connection' in line: there.set()
                 yield line
         def run():
             try:
-                url = tunnel_url(lines(), DIAL_LIFE); there.wait(8)   # a computer that asks for a new address too early remembers for minutes that it does not exist
-                self.heard.put((t, url, '') if get_ok(url + '/api/health', DIAL_LIFE) else (t, '', 'The public link did not answer.'))
+                url = tunnel_url(lines(), DIAL_LIFE); there.wait(8)
+                self.heard.put((t, url, '') if findable(url) and get_ok(url + '/api/health', DIAL_LIFE) else (t, '', 'The public link did not answer.'))
             except (SystemExit, OSError, ValueError) as e: self.heard.put((t, '', str(e)))
         threading.Thread(target=run, daemon=True).start()
 
@@ -449,7 +476,7 @@ class Links:
             if t not in self.dials: continue   # a try that was given up when another one won
             self.dials.remove(t)
             if url and url not in self.up():
-                t['url'] = url; self.tunnels.append(t); self.public = self.public or url; self.past = ([url] + self.past)[:20]
+                t['url'] = url; self.turn = 0; self.tunnels.append(t); self.public = self.public or url; self.past = ([url] + self.past)[:20]
                 for d in self.dials: self.close(d)
                 self.dials = []; return url
             self.close(t)
@@ -468,11 +495,11 @@ class Links:
         except OSError: pass
 
     def shorten(self, now: float) -> None:
-        """Leave today's address behind the short one: at the start, when it changes and every hour. Until a try succeeds the projector shows an address that works.
-        Everybody is sent to the same address, so that a closed tab, opened again, is the same person."""
+        """Leave today's addresses behind the short one: at the start, when they change and every hour. Until a try succeeds the projector shows an address that works.
+        Everybody is sent to the first address, so that a closed tab, opened again, is the same person. Only a laptop that cannot find it takes the second."""
         if self.public not in self.up(): return
-        short = publish(self.code, [self.public])
-        if short: self.left, self.next_left = [self.public], now + 3600
+        both = [self.public] + [u for u in self.up() if u != self.public]; short = publish(self.code, both)
+        if short: self.left, self.next_left = both, now + 3600
         else: self.next_left = now + 30
         self.short = short or (self.short if set(self.left) & set(self.up()) else '')
 

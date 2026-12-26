@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="thv" content="thv-go-1">
+<meta name="thv-way" content="in-order">
 <title>Join the class</title>
 <style>
 *{box-sizing:border-box;margin:0}
@@ -60,6 +61,12 @@ async function find(k) {   // the newest message made with this code
   return [];
 }
 const alive = h => fetch('https://' + h + '/api/health', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(6000) }).then(() => h);
+const kept = (code, h) => { try { if (h) localStorage.setItem('thv-' + code, h); return localStorage.getItem('thv-' + code) } catch { return '' } };
+async function way(hosts, code) {   // the address this laptop used before, else the first one. The next one is tried only when that fails or stays silent, so that a closed tab, opened again, is the same person
+  const old = kept(code), row = [...hosts].sort((a, b) => (b === old) - (a === old)); let fail; const failed = new Promise(r => { fail = r });
+  const first = alive(row[0]); first.catch(fail);
+  return Promise.any([first, ...row.slice(1).map(h => Promise.race([failed, wait(2500)]).then(() => alive(h)))]);
+}
 async function join() {
   const code = C.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) { say('The code has five letters or numbers.'); C.focus(); return }
   const me = ++run; say('Opening the class …');
@@ -68,7 +75,7 @@ async function join() {
     if (me !== run) return;
     try {
       const hosts = await find(k); if (me !== run) return;
-      if (hosts.length) { const h = await Promise.any(hosts.map(alive)).catch(() => hosts[0]); if (me === run) location.replace('https://' + h + '/?room=' + code + '&edition=cambridge'); return }
+      if (hosts.length) { const h = await way(hosts, code); if (me !== run) return; kept(code, h); location.replace('https://' + h + '/?room=' + code + '&edition=cambridge'); return }
       if (++none === 2) { say('No class has this code. Check it on the screen.'); C.select(); return }
     } catch { }
     await wait(700 + 1300 * i * Math.random() + 500 * i);   // a full room asks at the same moment: everyone waits a little longer each time, and not equally long

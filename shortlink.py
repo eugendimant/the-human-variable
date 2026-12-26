@@ -8,6 +8,7 @@ import base64, hashlib, hmac, json, re, secrets, time, urllib.request
 
 SHORT = 'eugendimant.github.io/go'
 BOARD = 'https://ntfy.sh/'
+TWO = 'name="thv-way" content="in-order"'   # stands in a page that tries the addresses one after the other. An older page takes whichever answers first, so it gets only one
 MARK = 'thv-go-1'   # stands in the page and in the keys: a page of another generation is not used
 HOST_RE = re.compile(r'[a-z0-9-]+\.trycloudflare\.com')
 
@@ -54,10 +55,13 @@ def publish(code: str, links: list, opener=urllib.request.urlopen, pause: float 
     hosts = [u.removeprefix('https://') for u in links if HOST_RE.fullmatch(u.removeprefix('https://'))]
     if not hosts: return ''
     try:
+        with opener(f'https://{SHORT}/', timeout=8) as r: page = r.read().decode('utf-8', 'replace') if r.status == 200 else ''
+        if MARK not in page: return ''
+        if TWO not in page: hosts = hosts[:1]
         with opener(urllib.request.Request(BOARD + keys(code)[0], data=seal(code, hosts).encode(), method='POST', headers={'Firebase': 'no'}), timeout=8) as r: r.read()
         for _ in range(8):   # the board needs a moment before it hands a new message out
             if look(code, opener) == hosts: break
             time.sleep(pause)
         else: return ''
-        with opener(f'https://{SHORT}/', timeout=8) as r: return SHORT if r.status == 200 and MARK in r.read().decode('utf-8', 'replace') else ''
+        return SHORT
     except (OSError, ValueError): return ''

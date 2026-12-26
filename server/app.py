@@ -5,7 +5,7 @@ In a container: HOST=0.0.0.0 PORT=8080 python -m server.app
 Environment: see docs/DEPLOYMENT.md.
 """
 from __future__ import annotations
-import hmac, json, os, re, threading, time, urllib.parse
+import hmac, json, os, re, sys, threading, time, urllib.parse
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -303,6 +303,8 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 128
+    def handle_error(self, request, client_address):   # a laptop that closes its tab in the middle of an answer is no news for the presenter's window
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)): super().handle_error(request, client_address)
 
 def _housekeeping():
     while True:
@@ -314,7 +316,7 @@ def serve(host: str | None = None, port: int | None = None):
     host = host or os.environ.get('HOST', '127.0.0.1'); port = port or int(os.environ.get('PORT', '8502'))
     httpd = Server((host, port), Handler)
     STORE.purge(); TUTOR.purge_cache(); threading.Thread(target=_housekeeping, daemon=True).start()
-    print(f'The Human Variable on http://{"localhost" if host in ("127.0.0.1", "0.0.0.0") else host}:{port}/   classroom: /classroom   tutor: {"Gemini" if TUTOR.enabled else "curated only"}', flush=True)
+    if not os.environ.get('THV_QUIET'): print(f'The Human Variable on http://{"localhost" if host in ("127.0.0.1", "0.0.0.0") else host}:{port}/   classroom: /classroom   tutor: {"Gemini" if TUTOR.enabled else "curated only"}', flush=True)
     httpd.serve_forever()
 
 if __name__ == '__main__':

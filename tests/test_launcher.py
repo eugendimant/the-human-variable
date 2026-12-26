@@ -1,7 +1,7 @@
 """start_cambridge.py: the one-click launcher for the Cambridge class (server + free Cloudflare quick tunnel).
 The real tunnel needs Cloudflare's network; here a stub cloudflared prints the same lines and the browser
 routes the public https address to the local server, so the hand-off and the join banner are tested end to end."""
-import base64, json, re, subprocess, sys, threading, time, urllib.error, urllib.request
+import base64, json, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 import pytest
 
@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import start_cambridge as L
 import shortlink as K
+BOOKS, L.DIRECTORIES = L.DIRECTORIES, ()   # the tests ask nobody outside
 
 L_SHORT = K.SHORT
 
@@ -86,7 +87,7 @@ def test_launch_opens_the_console_with_the_room_and_the_public_join_link(tmp_pat
     monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB')
     monkeypatch.setattr(L, 'publish', lambda *a, **k: '')   # no real message board in the test run
     monkeypatch.setattr(L.subprocess, 'Popen', popen)
-    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
+    monkeypatch.setattr(L, 'findable', lambda url: True); monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(url.replace(PUBLIC, f'http://127.0.0.1:{port["p"]}'), t))
     monkeypatch.setattr(L, 'find_chrome', lambda: None)   # the test run opens nothing on this computer
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
     threading.Thread(target=L.main, daemon=True).start()
@@ -146,6 +147,7 @@ class Board:
 def test_the_short_address_is_the_same_in_every_class_and_the_code_finds_the_way():
     b = Board(); assert K.publish('AB2CD', [PUBLIC], b) == 'eugendimant.github.io/go' and K.look('AB2CD', b) == [PUBLIC[8:]] and K.look('ab2cd', b) == [PUBLIC[8:]]
     two = 'https://second-way-in.trycloudflare.com'; K.publish('AB2CD', [two, PUBLIC], b); assert K.look('AB2CD', b) == [two[8:], PUBLIC[8:]]   # the newest message counts
+    old = Board(page=GO.replace(K.TWO, '')); assert K.TWO in GO and K.publish('AB2CD', [two, PUBLIC], old) == K.SHORT and K.look('AB2CD', old) == [two[8:]]   # an older page takes whichever answers first, so it gets one
     assert K.look('ZZZZZ', b) == [] and PUBLIC[8:] not in str(b.kept) and 'AB2CD' not in str(b.kept)   # nobody reads the address or the code on the board
 
 
@@ -186,6 +188,46 @@ def test_the_page_opens_the_class_with_the_code(tmp_path):
             pg.keyboard.type('yw4b9'); pg.wait_for_url(PUBLIC + '/?room=YW4B9*', timeout=15000); assert not errors; pg.close()
         br.close()
     assert K.MARK in GO and 'eugendimant.github.io' in GO and '\u2014' not in GO
+
+
+def test_the_page_keeps_to_the_first_address_and_to_the_one_this_laptop_had():
+    """Two addresses, both alive: always the first, because a closed tab, opened again, must be the same person. Dead first address: the second at once. Silent first address: the second after a moment, and from then on always that one."""
+    pw = pytest.importorskip('playwright.sync_api'); one, two = PUBLIC, 'https://second-way-in.trycloudflare.com'; b, bad = Board(), {'how': 'fine'}; K.publish('YW4B9', [one, two], b)
+    with pw.sync_playwright() as p:
+        br = p.chromium.launch()
+        def route(r):
+            u = r.request.url; head = {'access-control-allow-origin': '*'}
+            if 'github.io' in u: return r.fulfill(body=GO, content_type='text/html')
+            if 'ntfy.sh' in u: return r.fulfill(body=b(u).body, headers=head)
+            if u.startswith(one) and bad['how'] == 'dead': return r.abort('namenotresolved')
+            if u.startswith(one) and bad['how'] == 'silent': return None
+            return r.fulfill(body='<h1>class</h1>', content_type='text/html', headers=head)
+        for how, want, again in (('fine', one, one), ('dead', two, two), ('silent', two, two)):
+            c = br.new_context(); c.route('**/*', route)
+            for state, url in ((how, want), ('fine', again)):   # the second time everything is well again
+                bad['how'] = state; pg = c.new_page(); t = time.time(); pg.goto('https://eugendimant.github.io/go/#YW4B9'); pg.wait_for_url(url + '/?room=YW4B9*', timeout=9000); assert time.time() - t < 6, how; pg.close()
+            c.close()
+        br.close()
+
+
+def test_a_new_address_is_asked_for_here_only_once_the_public_directories_know_it(monkeypatch):
+    """26 Dec 2026, two of 36 Windows computers: Safari's engine could not resolve the first address, because it had been asked for before it existed. An early question is what must not happen."""
+    log, public = [], iter([False, False, True]); monkeypatch.setattr(L.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(L, 'listed', lambda h: log.append('public') or next(public)); monkeypatch.setattr(L.socket, 'getaddrinfo', lambda *a: log.append('here') or [1])
+    assert L.findable(PUBLIC) and log == ['public'] * 3 + ['here']
+    def unknown(*a): raise socket.gaierror('no such host')
+    monkeypatch.setattr(L, 'listed', lambda h: True); monkeypatch.setattr(L.socket, 'getaddrinfo', unknown); assert not L.findable(PUBLIC)   # this network missed it: another address takes its place
+    monkeypatch.setattr(L, 'listed', lambda h: None); monkeypatch.setattr(L.socket, 'getaddrinfo', lambda *a: [1]); assert L.findable(PUBLIC)   # no directory can be asked: a pause must do
+    monkeypatch.setattr(L, 'listed', lambda h: False); assert not L.findable(PUBLIC, patience=-1)
+
+
+def test_the_public_directories_must_agree(monkeypatch):
+    monkeypatch.setattr(L, 'DIRECTORIES', BOOKS); assert len(BOOKS) == 2
+    ask = lambda *said: (lambda q, timeout, it=iter(said): next(it))
+    assert L.listed('x', ask(_Resp('{"Status":0,"Answer":[{"data":"104.16.230.132"}]}'), _Resp('{"Status":0,"Answer":[{"data":"104.16.230.132"}]}'))) is True
+    assert L.listed('x', ask(_Resp('{"Status":3}'), _Resp('{"Status":0,"Answer":[{}]}'))) is False
+    def refuses(q, timeout): raise OSError('refused')
+    assert L.listed('x', refuses) is None and L.listed('x', ask(_Resp('<html>blocked</html>'), _Resp('<html>blocked</html>'))) is None
 
 
 def test_quick_edit_is_cleared_only_on_windows_and_never_raises(monkeypatch):
@@ -440,7 +482,7 @@ def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_p
     monkeypatch.setattr(L, 'free_port', lambda: port.setdefault('p', real_free(8650)))
     monkeypatch.setattr(L, 'cloudflared', lambda: 'STUB'); posted = []; monkeypatch.setattr(L, 'publish', lambda code, links: posted.append((code, links)) or L_SHORT)
     monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'find_chrome', lambda: None)
-    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port["p"]}', url), t))
+    monkeypatch.setattr(L, 'findable', lambda url: True); monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port["p"]}', url), t))
     monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
     threading.Thread(target=L.main, daemon=True).start()
     def until(f, what):
@@ -477,7 +519,7 @@ def test_a_silent_try_for_the_link_gets_another_beside_it(tmp_path, monkeypatch,
     def get_ok(url, t):
         if int(url.split('number-')[1].split('.')[0]) > dead: return True
         time.sleep(t); return False
-    monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'get_ok', get_ok); monkeypatch.setattr(L, 'DIAL_GAP', .6); monkeypatch.setattr(L, 'DIAL_LIFE', 6)
+    monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'findable', lambda url: True); monkeypatch.setattr(L, 'get_ok', get_ok); monkeypatch.setattr(L, 'DIAL_GAP', .6); monkeypatch.setattr(L, 'DIAL_LIFE', 6)
     links = L.Links('STUB', 1, 'x'); t = time.time()
     assert links.open(.2) == '' and len(tries) == 1 and time.time() - t < 1   # it never holds the slides back longer than it was told to
     assert links.open(5) == f'https://try-number-{dead + 1}.trycloudflare.com' == links.public and links.up() == [links.public] and time.time() - t < 5
@@ -503,7 +545,7 @@ def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monk
     stub = tmp_path / 'stub.py'; stub.write_text("import time\nprint('https://late-but-there-now.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(600)\n"); real_ok, real_popen = L.get_ok, subprocess.Popen
     monkeypatch.setattr(L, 'cloudflared', cloudflared); monkeypatch.setattr(L, 'free_port', lambda: port); monkeypatch.setattr(L, 'publish', lambda code, links: K.SHORT)
     monkeypatch.setattr(L.subprocess, 'Popen', lambda cmd, *a, **k: real_popen([sys.executable, str(stub)] if cmd[0] == 'STUB' else cmd, *a, **k)); monkeypatch.setattr(L, 'find_chrome', lambda: None)
-    monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port}', url), t)); monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
+    monkeypatch.setattr(L, 'findable', lambda url: True); monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port}', url), t)); monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)
     run = threading.Thread(target=L.main, daemon=True); run.start()
     try:
         for _ in range(80):
@@ -516,6 +558,17 @@ def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monk
             net.append(1); pg.wait_for_selector('.join-url:has-text("eugendimant.github.io/go")', timeout=30000); assert pg.locator('.join-banner svg.qr').count(); b.close()
         out = capsys.readouterr().out; assert 'slides open all the same' in out and 'Join at:     eugendimant.github.io/go' in out
     finally: L.STOP.set(); run.join(20)
+
+
+def test_a_laptop_that_leaves_in_the_middle_writes_nothing_into_the_black_window(capfd):
+    """26 Dec 2026: one closed tab filled the presenter's window with fifty lines of error text and pushed the join address out of sight. A real fault still shows."""
+    from server import app
+    srv = app.Server(('127.0.0.1', 0), app.Handler)
+    for fault, shown in ((ConnectionAbortedError(10053, 'aborted'), False), (BrokenPipeError(), False), (KeyError('real'), True)):
+        try: raise fault
+        except Exception: srv.handle_error(None, ('127.0.0.1', 1))
+        assert ('Traceback' in capfd.readouterr().err) == shown
+    srv.server_close(); assert L.server_env('p', 1, ROOT)['THV_QUIET'] == '1'
 
 
 def test_thirty_simulated_students_fill_a_rehearsal(tmp_path):

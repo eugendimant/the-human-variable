@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 
 import shortlink as K
-import start_cambridge as L
+import start_cambridge as L; L.DIRECTORIES = ()
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = r'''
 import pathlib, subprocess, sys, tempfile
 tmp = pathlib.Path(sys.argv[1]); tempfile.tempdir = str(tmp); sys.path.insert(0, sys.argv[2])
-import start_cambridge as L
+import start_cambridge as L; L.DIRECTORIES = ()
 stub = tmp / 'stub.py'
 stub.write_text("import time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'https://tunnel-number-{n}.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(300)\n")
 real, ok, free, port = subprocess.Popen, L.get_ok, L.free_port, {}
@@ -21,6 +21,7 @@ def popen(cmd, *a, **k):
     p = real([sys.executable, str(stub)] if cmd[0] == 'STUB' else cmd, *a, **k); note('pids' if '--no-first-run' not in cmd else 'chrome', str(p.pid)); return p
 L.subprocess.Popen = popen; L.cloudflared = lambda: 'STUB'; L.free_port = lambda s=int(sys.argv[3]): port.setdefault('p', free(s))
 L.publish = lambda code, links: note('posted', code + ' ' + ' '.join(links)) or 'eugendimant.github.io/go'
+L.findable = lambda u: True
 L.get_ok = lambda u, t: ok(L.URL_RE.sub(f"http://127.0.0.1:{port['p']}", u), t)
 L.webbrowser.open = lambda u: note('opened', u)
 chrome = sys.argv[4]; L.find_chrome = lambda: chrome or None
