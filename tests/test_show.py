@@ -244,7 +244,7 @@ def test_results_say_how_often_the_room_was_wrong_when_it_felt_sure_and_j_brings
         st.forward()
     st.until('Small fine, which message?'); assert G.locator('.join-slim').is_hidden(); st.keys('j'); assert G.locator('.join-slim').is_visible(); st.keys('j'); assert G.locator('.join-slim').is_hidden()
     sb = S.scoreboard(code)['sure']; assert sb['from'] == 80 and sb['n'] >= 10 and 0 < sb['right'] < sb['n'], sb
-    st.until('Results'); t = G.locator('.stg').inner_text(); assert 'You were at least 80% sure of these. How many are wrong?' in t and 'you were wrong' not in t, t   # first the question, his press brings the answer
+    st.until('Results'); t = G.locator('.stg').inner_text(); assert 'You were at least 80% sure. How many answers are wrong?' in t and 'you were wrong' not in t, t   # first the question, his press brings the answer
     st.pg.wait_for_timeout(2400); st.pg.keyboard.press('PageDown'); st.pg.wait_for_timeout(1500); assert st.name() == 'Results'; t = G.locator('.stg').inner_text(); assert f"you were wrong {100 - int(100 * sb['right'] / sb['n'] + .5)}% of the time" in t, (t, sb)
     st.pg.reload(); st.pg.wait_for_function('() => window.show', timeout=20000); st.pg.wait_for_timeout(600); assert st.name() == 'Results'   # a reload stays on the picture
     st.forward(); assert st.name() == 'Results, top three' and not st.errors, st.errors

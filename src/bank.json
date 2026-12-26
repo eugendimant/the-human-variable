@@ -6969,7 +6969,7 @@
    "track": "Business",
    "concept": "Weak sanctions",
    "title": "Small fine, which message?",
-   "scene": "Players were asked to send back part of an investor’s money, a small sum. Some faced a small fine for sending too little, a message on what most others do or think is right, or both.",
+   "scene": "An investor sent players a small sum and asked for half of it back. Some faced a small fine for sending back less, a message on what most others do or think is right, or both.",
    "question": "What clearly raised the share sent back?",
    "options": [
     "Small fine plus “most others comply”",
@@ -7045,7 +7045,7 @@
      0,
      1
     ],
-    "brief": "The fine alone gave 34.4% and the fine plus “most others comply” 32.1%. Neither is a clear rise on 28.7%."
+    "brief": ""
    },
    "keep": "When complying was costly, the fine plus “most others comply” cut the share sent back from 36.5% to 22.2%. Test the message before you pair it with a fine."
   },
@@ -8987,7 +8987,7 @@
    "track": "Business",
    "concept": "Side effects before launch",
    "title": "Your own fix",
-   "scene": "Think of one rule, fine or message you plan to introduce at work. Name it on your laptop.",
+   "scene": "Think of one rule, fine or message you plan to introduce at work, and name it.",
    "question": "Which question will you ask first?",
    "options": [
     "What does it say others do?",

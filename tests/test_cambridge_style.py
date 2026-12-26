@@ -96,7 +96,7 @@ def test_d4_says_the_task_in_plain_words_and_the_slider_names_its_unit():
 
 def test_d8_defines_high_and_low_stakes_once_and_the_options_use_the_words():
     c = C['dimant-deviant-choice']; t = json.dumps(c, ensure_ascii=False)
-    assert c['scene'].count('a small sum.') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 43: one situation, so nobody holds two factors in mind; the costly case is the surprise on page 14
+    assert c['scene'].count('a small sum') == 1 and 'stakes' not in c['scene'] + ' '.join(c['options']) + c['answerTitle'] + c['explain']   # loop 43: one situation, so nobody holds two factors in mind; the costly case is the surprise on page 14
     assert c['options'][0] == 'Small fine plus “most others comply”' and c['options'][c['answer']] == 'Small fine plus “most think it’s right”' and 'costly' not in ' '.join(c['options'])
     assert 'avoiding the fine cost' not in t and 'avoiding it cost' not in t
     assert '28.7' in c['explain'] and '42.7' in c['explain']   # the costly case is on the slide that follows
