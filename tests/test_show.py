@@ -114,7 +114,7 @@ def test_jumps_back_a_backup_page_a_second_window_and_the_spare_decision(show, b
     st.until(d3 + ', result'); st.pg.wait_for_timeout(2300); st.keys('PageUp'); assert st.name() == 'Page 6'   # back never reopens a decision
     st.keys('PageDown'); assert st.name() == d3 + ', result' and st.S.state(st.s['code'], admin=True)['phase'] == 'revealed'
     other = browser.new_context(viewport={'width': 1280, 'height': 720}); pg = st.open(other); assert st.name(pg) == d3 + ', result'; other.close()   # another browser opens where the class is
-    st.pg.wait_for_timeout(1800); st.keys('1', '2', 'Enter'); assert st.name() == d3; st.keys('1', '2', 'Enter'); assert st.name() == 'Page 12'; st.keys('s'); assert 'Four honesty messages' in st.pg.text_content('#note')
+    st.pg.wait_for_timeout(1800); st.keys('1', '2', 'Enter'); assert st.name() == d3 + ', result'; st.keys('1', '2', 'Enter'); assert st.name() == 'Page 12'; st.keys('s'); assert 'Four honesty messages' in st.pg.text_content('#note')
     st.forward(); assert st.step()['id'] == 'dimant-requiem-forecast' and st.S.state(st.s['code'], admin=True)['challenge'] == 'dimant-requiem-forecast'
     assert 'Decision 7 of 8' in st.pg.frame_locator('#game').locator('.stage-kick').text_content()
     st.keys('s'); assert 'already seen' in st.pg.text_content('#note') and st.step()['id'] == 'dimant-requiem-forecast'
