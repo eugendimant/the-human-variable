@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Four students join over that link in Edge, Firefox, WebKit (Safari's engine) and on an iPhone-sized WebKit
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.request
+import base64, json, os, pathlib, re, subprocess, sys, threading, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -22,6 +22,9 @@ def chrome_link():
         if m: return m.group(0)
 def close_all():
     ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+
+
+LINKS = []
 
 
 def pages(p, since, sec=40):
@@ -96,17 +99,32 @@ def play(w, port, join, code, since):
         room = []
         for k, (name, b) in enumerate((('edge', p.chromium.launch(channel='msedge')), ('firefox', p.firefox.launch()), ('webkit', p.webkit.launch()), ('iphone', p.webkit.launch()))):
             q = b.new_context(**p.devices['iPhone 13'], accept_downloads=True).new_page() if name == 'iphone' else b.new_page(viewport={'width': 1440, 'height': 760} if name != 'webkit' else {'width': 1440, 'height': 790}, accept_downloads=True); q.on('pageerror', lambda e, n=name: errors.append(n + ' ' + str(e)))
-            t = time.time()
+            t = time.time(); net = []   # what the join page asked for and what came back, printed only when a join fails
+            for ev in ('request', 'response', 'requestfailed'): q.on(ev, lambda r, ev=ev, t=t, net=net: net.append(f'{time.time() - t:.1f} {ev} {r.url[:60]} {getattr(r, "status", "") if ev == "response" else (r.failure or "") if ev == "requestfailed" else ""}'))
             for go in (1, 2):   # a second try is what a student would do. The log keeps the screen of the first
                 q.goto(join, timeout=60000)
                 if code: q.click('#c'); q.keyboard.type(code.lower(), delay=90)   # as a person types: all five at once lost the first letter in WebKit before the field was ready
                 try: q.wait_for_selector('.room-wait', timeout=40000); break
                 except Exception:
                     say(name, 'try', go, 'is still at', q.url.split('/?')[0], '|', q.inner_text('body')[:300].replace('\n', ' / ')); picture(q, f'{name}_join_{go}')
+                    say(name, 'network:', ' ; '.join(net[-30:]))
+                    for u in (join, 'https://ntfy.sh/v1/health', *('https://' + re.sub('^https://', '', h) + '/api/health' for h in LINKS)):   # which address does this browser not reach
+                        try: say(name, 'reaches', u[:70], q.evaluate("async u => { const t = Date.now(); try { await fetch(u, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(9000) }); return 'yes ' + (Date.now() - t) } catch (e) { return 'NO ' + e + ' ' + (Date.now() - t) } }", u))
+                        except Exception as e: say(name, 'reaches', u[:70], str(e)[:200])
                     if go == 2: raise
             say(name, f'joined after {time.time() - t:.1f} s at', q.url.split('/?')[0])
             if q.locator('#room-name-in').count(): q.fill('#room-name-in', name.title()); q.keyboard.press('Enter')
             room.append((name, q))
+        slow = []
+        for k in range(12):   # a class has a dozen Macs and iPhones: each of these is a fresh browser that has never been here
+            b = p.webkit.launch(); q = b.new_page(viewport={'width': 1440, 'height': 790}); t = time.time(); net = []
+            for ev in ('request', 'response', 'requestfailed'): q.on(ev, lambda r, ev=ev, t=t, net=net: net.append(f'{time.time() - t:.1f} {ev} {r.url[:60]} {getattr(r, "status", "") if ev == "response" else (r.failure or "") if ev == "requestfailed" else ""}'))
+            q.goto(join, timeout=60000)
+            if code: q.click('#c'); q.keyboard.type(code.lower(), delay=90)
+            try: q.wait_for_selector('.room-wait', timeout=25000)
+            except Exception: slow.append(k); say('webkit', k, 'did not get in |', ' ; '.join(net[-30:]))
+            say('webkit', k, f'{time.time() - t:.1f} s'); b.close()
+        check(not slow, f'twelve fresh WebKit browsers got in, {len(slow)} did not')
         urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{code}/join', data=b'{}', headers={'Content-Type': 'application/json'})).read()   # a fifth person: from five on, a class that was cut off is carried on
         seen, shown, cut = [], [], 0
         for n in range(80):
@@ -151,6 +169,12 @@ def main():
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
     m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 75); check(bool(m), 'the short address ' + (m.group(0).strip() if m else ''))
     port = re.search(r':(\d+)/show', link or ':8502/show').group(1)
+    both, t = [], time.time()   # the second link, which goes over TCP while the first uses QUIC
+    while len(both) < 2 and time.time() - t < 60:
+        time.sleep(2); d = json.loads(base64.urlsafe_b64decode((link or '#launch=e30').split('#launch=')[1] + '=='))
+        try: both = json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{d["code"]}', headers={'X-Instructor-Key': d['secret']}), timeout=5)).get('links', [])
+        except (OSError, KeyError) as e: say('links', e)
+    LINKS[:] = both; ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2 and ways.count('http2') == 1, f'a second link stands by over the other protocol ({len(both)} links)')
     q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     try: w = play(w, port, join, code, t)

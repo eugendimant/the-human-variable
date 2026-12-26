@@ -327,7 +327,7 @@ def test_build_id_falls_back_to_the_version_file_outside_a_git_checkout(monkeypa
 def test_quick_edit_is_cleared_before_anything_slow_starts():
     """Loop 9: a click in the black window during the 30 to 90 seconds before READY paused the launcher, so QuickEdit goes off first."""
     body = (ROOT / 'start_cambridge.py').read_text().split('def main')[1]
-    assert body.index('disable_quick_edit()') < body.index('free_port()') < body.index('links.open()')
+    assert body.index('disable_quick_edit()') < body.index('free_port()') < body.index('links.open(')
 
 
 def test_without_chrome_the_black_window_says_what_to_do(monkeypatch, capsys):
@@ -372,7 +372,7 @@ def test_main_starts_the_server_with_that_folder_and_removes_it_at_the_end():
 
 def test_the_launch_notes_match_the_launcher_loop_12():
     t = (ROOT / 'docs' / 'CAMBRIDGE_LAUNCH.md').read_text()
-    assert 'Build 119 ' in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
+    assert f"Build {(ROOT / 'VERSION').read_text().strip()} " in t and 'Build 96' not in t and 'eugendimant.github.io/go' in t and 'Join the live class' not in t
     assert 'C:\\thv_tmp' in t and 'temporary folder' in t
 
 
@@ -428,7 +428,7 @@ def test_quit_and_rehearse_are_keys():
 def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_path, monkeypatch, capsys):
     """The class repairs itself: a second tunnel stands by, a stopped one is replaced, a stopped server starts again with the same answers, and only `quit` ends the class and removes the folder."""
     stub = tmp_path / 'cloudflared_stub.py'
-    stub.write_text("import sys, time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'INF |  https://tunnel-number-{n}.trycloudflare.com  |', flush=True)\ntime.sleep(600)\n")
+    stub.write_text("import sys, time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'INF |  https://tunnel-number-{n}.trycloudflare.com  |', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(600)\n")
     monkeypatch.setattr(L.tempfile, 'gettempdir', lambda: str(tmp_path))
     port, servers, tunnels, opened = {}, [], [], []
     real_free, real_ok, real_popen = L.free_port, L.get_ok, subprocess.Popen
@@ -469,6 +469,30 @@ def test_a_dead_tunnel_and_a_dead_server_are_replaced_and_the_answers_stay(tmp_p
     until(lambda: not list(tmp_path.glob('thv_data_*')) and all(p.poll() is not None for p in servers + tunnels), 'something was left running')
 
 
+@pytest.mark.parametrize('dead', [1, 2])
+def test_a_silent_try_for_the_link_gets_another_beside_it(tmp_path, monkeypatch, dead):
+    """26 Dec 2026: on one of three Windows runs the first tunnel never answered, and the slides waited ninety seconds for it. Now a second try starts beside a silent one, over TCP, and the first that answers wins."""
+    stub = tmp_path / 'stub.py'; stub.write_text("import sys, time\nprint(f'https://try-number-{sys.argv[1]}.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(600)\n"); real_popen, tries = subprocess.Popen, []
+    def popen(cmd, *a, **k): p = real_popen([sys.executable, str(stub), str(len(tries) + 1)], *a, **k); tries.append((cmd, p)); return p
+    def get_ok(url, t):
+        if int(url.split('number-')[1].split('.')[0]) > dead: return True
+        time.sleep(t); return False
+    monkeypatch.setattr(L.subprocess, 'Popen', popen); monkeypatch.setattr(L, 'get_ok', get_ok); monkeypatch.setattr(L, 'DIAL_GAP', .6); monkeypatch.setattr(L, 'DIAL_LIFE', 6)
+    links = L.Links('STUB', 1, 'x'); t = time.time()
+    assert links.open(.2) == '' and len(tries) == 1 and time.time() - t < 1   # it never holds the slides back longer than it was told to
+    assert links.open(5) == f'https://try-number-{dead + 1}.trycloudflare.com' == links.public and links.up() == [links.public] and time.time() - t < 5
+    assert '--protocol' not in tries[0][0] and tries[1][0][2:4] == ['--protocol', 'http2'] and not links.dials
+    for _, p in tries[:-1]: p.wait(5)   # the tries that lost are gone
+    links.close(links.tunnels[0]); tries[-1][1].wait(5)
+
+
+def test_every_try_for_the_link_failing_says_why(monkeypatch):
+    real_popen = subprocess.Popen; monkeypatch.setattr(L.subprocess, 'Popen', lambda cmd, *a, **k: real_popen([sys.executable, '-c', "print('failed to request quick Tunnel: no such host')"], *a, **k))
+    links = L.Links('STUB', 1, 'x')
+    with pytest.raises(SystemExit) as e: links.open(20)
+    assert 'Check the internet connection' in str(e.value) and not links.dials and not links.tunnels
+
+
 def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monkeypatch, capsys):
     """No internet at 14:40: the slides open all the same, the projector says that the way in opens shortly, and the link appears once Cloudflare answers."""
     pw = pytest.importorskip('playwright.sync_api')
@@ -476,7 +500,7 @@ def test_the_class_opens_without_a_public_link_and_gets_one_later(tmp_path, monk
     def cloudflared():
         if not net: raise SystemExit('The download did not finish (no internet).')
         return 'STUB'
-    stub = tmp_path / 'stub.py'; stub.write_text("import time\nprint('https://late-but-there-now.trycloudflare.com', flush=True)\ntime.sleep(600)\n"); real_ok, real_popen = L.get_ok, subprocess.Popen
+    stub = tmp_path / 'stub.py'; stub.write_text("import time\nprint('https://late-but-there-now.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(600)\n"); real_ok, real_popen = L.get_ok, subprocess.Popen
     monkeypatch.setattr(L, 'cloudflared', cloudflared); monkeypatch.setattr(L, 'free_port', lambda: port); monkeypatch.setattr(L, 'publish', lambda code, links: K.SHORT)
     monkeypatch.setattr(L.subprocess, 'Popen', lambda cmd, *a, **k: real_popen([sys.executable, str(stub)] if cmd[0] == 'STUB' else cmd, *a, **k)); monkeypatch.setattr(L, 'find_chrome', lambda: None)
     monkeypatch.setattr(L, 'get_ok', lambda url, t: real_ok(L.URL_RE.sub(f'http://127.0.0.1:{port}', url), t)); monkeypatch.setattr(L.webbrowser, 'open', lambda u: opened.append(u) or True)

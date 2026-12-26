@@ -13,7 +13,7 @@ import pathlib, subprocess, sys, tempfile
 tmp = pathlib.Path(sys.argv[1]); tempfile.tempdir = str(tmp); sys.path.insert(0, sys.argv[2])
 import start_cambridge as L
 stub = tmp / 'stub.py'
-stub.write_text("import time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'https://tunnel-number-{n}.trycloudflare.com', flush=True)\ntime.sleep(300)\n")
+stub.write_text("import time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'https://tunnel-number-{n}.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(300)\n")
 real, ok, free, port = subprocess.Popen, L.get_ok, L.free_port, {}
 def note(name, line):
     with open(tmp / name, 'a') as f: f.write(line + '\n')
