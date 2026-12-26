@@ -456,7 +456,7 @@ function play() {
   const said = rec.correct ? 'Your answer matched the study.' : EDITION && c.format === 'multi' && rec.score === .5 ? 'One of your two picks was right.' : (['multi', 'delegate'].includes(c.format) ? rec.score > 0 && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c)) : c.format !== 'forecast' && rec.score >= (c.format === 'estimate' ? .2 : .5) && rec.score > (typeof rec.base === 'number' ? rec.base : S.baseline(c))) ? 'Your answer was partly right.' : ['multi', 'delegate'].includes(c.format) && rec.score > 0 ? 'Your answer was partly right, no better than guessing.' : c.format === 'forecast' && rec.response === 50 ? 'You sat on the fence.' : 'Your answer did not match the study.';
   if (c.own && st.room) return `<section class="focus">${top}<article class="focus-card reveal lap-own" aria-labelledby="r-h"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(c.implication)}</h1>${ownNote() ? `<p class="own-said">Your fix: <b>${esc(ownNote())}</b></p>` : ''}<ol class="own-four">${c.options.map((o, i) => `<li${i === rec.response && !rec.missed ? ' class="mine"' : ''}><span>${esc(o)}</span>${c.stage && c.stage.reminders ? `<small>${esc(c.stage.reminders[i])}</small>` : ''}</li>`).join('')}</ol>${records.some(r => r.room === st.room.code) || !rec.missed ? '<p class="own-save"><button class="btn btn-solid" data-act="save-class">Save my answers and the findings</button> <button class="btn btn-quiet" data-act="remind-class">Remind me in four weeks</button></p>' : ''}</article></section>`;   // the closing question: all four to take home, the person's own pick marked
   if (EDITION && st.room && st.room.phase === 'revealed' && c.mirror && st.room.agg && st.room.agg.mirror) return mirrorReveal(c, rec, top);
-  if (EDITION && st.room && st.room.phase === 'revealed' && (c.format !== 'poll' || (!rec.missed && c.compare && st.room.answers && st.room.answers[c.compare] != null))) return lapReveal(c, rec, top, said);
+  if (EDITION && st.room && st.room.phase === 'revealed' && (c.format !== 'poll' || (!rec.missed && c.compare && st.room.answers && st.room.answers[c.compare] != null))) return lapReveal(c, rec, top);
   const mine = EDITION && st.room && !own;   // a class laptop leads with the person's own result, the finding is the projector's headline (loop 32)
   return `<section class="focus">${top}<article class="focus-card reveal" aria-labelledby="r-h">
       <h1 class="reveal-title" id="r-h" tabindex="-1">${own ? was == null ? `Your answer: ${opt(rec.response)}.` : was === rec.response ? 'You kept your answer.' : 'You changed your answer.' : mine ? (rec.missed ? 'You did not answer this one.' : said) : esc(c.answerTitle)}</h1>
@@ -853,7 +853,9 @@ function roomMine() {   // the participant's own record in this room: the averag
   const n = m ? m.answered : mine.length, partial = !!m && mine.length < n;   // the rows and the biggest miss come from records saved in this browser: with fewer of them than the server counted, the list and the miss would be drawn from part of the answers, so they are left out (loop 15)
   if (!n) return '<p class="scene"></p>';
   const avg = m ? m.average : Math.round(mine.reduce((a, r) => a + pct(r.score), 0) / mine.length), hits = m ? m.matched : mine.filter(r => r.correct).length;
-  return `<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial ? '' : biggestMiss(mine)}
+  const s = EDITION && m && m.sure, times = k => k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times';   // the insight that the screen at the front shows for the room, for this person alone
+  const felt = s && s[0] ? `<p class="scene felt">You felt at least 80% sure <b>${times(s[0])}</b> and were right <b>${s[1] ? times(s[1]) : 'not once'}</b>.</p>` : '';
+  return `${felt}<p class="scene">Your average score was <strong class="num">${avg}</strong> out of 100.${m && m.room != null ? ` The room’s was ${m.room}.` : ''}${m ? '' : ` You matched the study on ${hits} of ${n}.`}</p>${partial || felt ? '' : biggestMiss(mine)}
     ${partial ? '' : EDITION ? `<ul class="hist room-mine rm-found">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><strong>${esc(r.answerTitle || r.title)}</strong><span>${classSaid(r)}</span></li>`).join('')}</ul>` : `<ul class="hist room-mine">${mine.map(r => `<li${r.correct ? ' class="hit"' : ''}><span>${esc(r.title || (BY_ID[r.id] || {}).title || r.id)}</span><span class="num">${pct(r.score)}</span></li>`).join('')}</ul>`}`;
 }
 // What a person answered and what the study found, in words, for the "biggest miss" line. Taken while the evidence is loaded (at reveal) and stored on the record, because the served bank carries no answers before.
@@ -960,14 +962,23 @@ function mirrorReveal(c, rec, top) {   // the question about the room: this pers
     <div class="lap-two${g == null ? ' lap-one' : ''}">${g == null ? '' : lapBox('', 'Your guess', `<p class="lap-v lap-xl">${g}%</p>`)}${lapBox('lap-ev', 'This room said yes', `<p class="lap-v lap-xl">${m.yes}%</p>`)}</div>
     <div class="lap-end"><p class="lap-find">${esc(c.question)}</p></div></article></section>`;
 }
-function lapReveal(c, rec, top, said) {
+// Where this person stands in the room, in one line. A ranking never says what the room put first
+function lapRoom(c, rec) {
+  const a = st.room.agg; if (!a || !a.n) return '';
+  if (c.format === 'estimate') return a.n < 2 || a.median == null ? '' : `The room’s median was ${mn(Math.round(a.median))}${c.estimate.unit ?? '%'}.`;
+  const k = c.format === 'forecast' ? (a.points || []).reduce((x, [v, n]) => x + (v !== 50 && (v > 50) === !!c.forecast.truth ? n : 0), 0) : c.format === 'rank' ? (a.pairs || []).slice(-1)[0] : c.format === 'choice' ? (a.counts || [])[c.answer] : null;
+  if (k == null || a.n < 2) return '';
+  const others = k - 1;
+  return rec.missed || !rec.correct ? (k ? `${k} of ${a.n} in this room had it right.` : 'Nobody in this room had it right.') : others > 0 ? `You and ${others} ${others === 1 ? 'other' : 'others'} in this room had it right.` : 'You were the only one in this room who had it right.';
+}
+function lapReveal(c, rec, top) {
   const said0 = c.format === 'poll' ? st.room.answers && st.room.answers[c.compare] : null, truth = c.format === 'estimate' ? c.estimate.target : c.format === 'forecast' ? (c.forecast.truth ? 100 : 0) : c.format === 'rank' ? c.rankAnswer : c.format === 'multi' ? c.multiAnswers : c.answer;
   const box = (cls, h, r) => lapBox(cls, h, lapSaid(c, r)), how = rec.missed ? (st.room.lockClosed === c.id ? CLOSED_LOCK : '') : c.format === 'rank' ? rankPairNote(c, rec) : !['poll', 'multi', 'choice'].includes(c.format) && rec.score > 0 && rec.score < 1 && !(c.format === 'forecast' && rec.score > .5) ? scoreHow(c) : '', note = [how, c.stage && c.stage.brief != null ? c.stage.brief : ''].filter(Boolean).join(' ');
-  const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : rec.missed ? 'You did not answer this one.' : said;
+  const poll = c.format === 'poll', head = poll ? (said0 === rec.response ? 'You kept your answer.' : 'You changed your answer.') : c.answerTitle, room = poll ? '' : lapRoom(c, rec), first = poll ? '' : rec.missed ? 'You did not answer this one.' : '';   // the finding is the headline: the two boxes already say whether the answer matched
   return `<section class="focus">${top}<article class="focus-card reveal lap-rv" aria-labelledby="r-h">
-    <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${head}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
-    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('', 'After the message', rec.response) : (rec.missed ? '' : box('', lapYour(c, rec.response), rec.response)) + box('lap-ev', 'The study', truth)}</div>
-    <div class="lap-end">${poll ? '' : `<p class="lap-find">${esc(c.answerTitle)}${/[.?!]$/.test(c.answerTitle) ? '' : '.'}</p>`}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
+    <div class="lap-top"><h1 class="reveal-title" id="r-h" tabindex="-1">${esc(head)}</h1>${poll || rec.missed ? '' : `<p class="verdict"><span class="num">Score ${mn(pct(rec.score))} out of 100</span></p>`}</div>
+    <div class="lap-two${rec.missed ? ' lap-one' : ''}">${poll ? box('', 'Before the message', said0) + box('', 'After the message', rec.response) : (rec.missed ? '' : box(rec.correct ? 'lap-hit' : '', lapYour(c, rec.response), rec.response)) + box('lap-ev', 'The study', truth)}</div>
+    <div class="lap-end">${first || room ? `<p class="lap-find">${esc([first, room].filter(Boolean).join(' '))}</p>` : ''}${note ? `<p class="reveal-body">${esc(note)}</p>` : ''}${poll ? '' : `<p class="gap-caption">${srcHtml(c)}</p>`}</div></article></section>`;
 }
 function roomLocked(c) {
   const R = st.room;

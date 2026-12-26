@@ -13,7 +13,7 @@ PRE = 'cambridge-emba-2027'
 DECK = """<!doctype html><title>deck</title><h1 id=t></h1><script>
 const P = Array.from({ length: 21 }, (_, i) => i), starts = [1,2,3,4,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21]; let i = 0;
 const go = n => { i = n; t.textContent = 'slide ' + (n + 1) }; go(0);
-window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, get i() { return i } };</script>"""
+window.live = { go, P, starts, play() { }, rest() { }, busy: () => false, asked: [{ q: 'Is <b>two</b> right?', a: 'Two is right.', at: ['p2'] }, { q: 'And sixteen?', a: 'Sixteen too.', at: ['p16'] }], get i() { return i } };</script>"""
 
 
 @pytest.fixture()
@@ -248,3 +248,46 @@ def test_the_own_score_and_the_last_screen_keep_their_margins_at_every_size(show
         y = ph.evaluate("() => ['.lap-own h1', '.own-said', '.own-four', '.own-save'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom] })")
         assert all(a[1] <= b[0] + 1 for a, b in zip(y, y[1:])) and (w < 1000 or y[-1][1] <= h), (w, h, y)
     assert not errs, errs; ph.close()
+
+
+def test_q_answers_the_questions_of_the_page_that_is_up_on_the_private_screen_only(show, browser):
+    st = Stage(browser, *show); st.keys('2', 'Enter')
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.set_viewport_size({'width': 1440, 'height': 760}); d.wait_for_function("() => document.querySelector('#n1').textContent === 'Page 2'", timeout=9000); A = d.locator('#asked')
+    d.keyboard.press('q'); d.wait_for_timeout(300); assert A.inner_text().split('\n') == ['Is <b>two</b> right?', 'Two is right.'] and 'Two is right' not in st.pg.content()
+    d.keyboard.press('q'); d.wait_for_timeout(300); assert 'Two is right.' in A.inner_text() and 'Sixteen too.' in A.inner_text()
+    d.keyboard.press('q'); d.wait_for_timeout(300); assert A.is_hidden()
+    d.keyboard.press('q'); d.wait_for_timeout(300); assert A.is_visible(); st.pg.wait_for_timeout(600); st.forward(); d.wait_for_timeout(500); assert A.is_hidden() and not st.errors, st.errors   # the next step closes it
+
+
+def test_a_click_on_a_fix_shows_it_alone_and_forward_returns_to_all_of_them(show, browser):
+    st = Stage(browser, *show); S, code = st.S, st.s['code']; long = 'W' * 6 + ' weekly report on expenses abroad'; words = ['Late fee', long, '', '<b>Parking fine</b>', 'League table']
+    st.keys('1', '6', 'Enter'); st.forward()
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.set_viewport_size({'width': 1440, 'height': 760})
+    for t, a, w in zip(st.toks, (3, 2, 1, 0, 3), words): S.submit(code, t, a, None, 'own-fix-poll', w)
+    G = st.pg.frame_locator('#game'); st.forward(); G.locator('.own-rv.named').wait_for(timeout=9000); at = st.pg.evaluate('show.at')
+    for w, k in (('Late fee', 4), (long, 3), ('<b>Parking fine</b>', 1)):
+        d.wait_for_selector('#fixes [data-fix]', timeout=9000); d.locator('#fixes [data-fix]', has_text=w).click(); G.locator('.stg-big').wait_for(timeout=4000)
+        assert G.locator('.stg-head').inner_text().replace('\n', ' ') == w and G.locator('.own-big li.on b').inner_text() == str(k) and G.locator('.own-rv').count() == 0
+        box = G.locator('.stg-big').evaluate("e => { const R = q => e.querySelector(q).getBoundingClientRect(), h = R('.stg-head'), o = R('.own-big'); return [e.querySelector('.stg-head').scrollWidth <= e.clientWidth + 1, h.top >= 0, h.bottom <= o.top, o.bottom <= innerHeight] }"); assert all(box), (w, box)
+    st.pg.wait_for_timeout(2300); st.pg.keyboard.press('PageDown'); G.locator('.own-rv.named').wait_for(timeout=4000); assert st.pg.evaluate('show.at') == at
+    d.locator('#fixes [data-fix]').first.click(); G.locator('.stg-big').wait_for(timeout=4000); d.locator('#fixes [data-fix]').first.click(); G.locator('.own-rv.named').wait_for(timeout=4000)
+    st.keys('h'); assert G.locator('.stg-big').count() == 0 and not st.errors, st.errors
+
+
+def test_a_laptop_leads_with_the_finding_and_says_where_the_room_stands(show, browser):
+    S, base = show; s = S.create('Cambridge Judge EMBA', PRE); code, key = s['code'], s['secret']; ph = browser.new_page(viewport={'width': 1440, 'height': 760}); errs = []; ph.on('pageerror', lambda e: errs.append(str(e)))
+    ph.goto(base + f'/?room={code}&edition=cambridge'); ph.wait_for_selector('.room-wait'); toks = [S.join(code)['token'] for _ in range(4)]
+    est = "const e=document.querySelector('#est');e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))"; sure = "const e=document.querySelector('#fc');e.value=90;e.dispatchEvent(new Event('input',{bubbles:true}))"
+    for cid, act, others, want, tick in (('civic-wallet-rank', lambda: ph.click('[data-rank="0"][data-dir="1"]'), [[0, 1, 2]] * 4, 'Nobody in this room had it right.', 0), ('civic-wallet-experts', lambda: (ph.keyboard.press('1'), ph.evaluate(sure)), [90, 20, 80, 30], 'You and 2 others in this room had it right.', 1),
+                                         ('misperceived-norms-support', lambda: ph.evaluate(est), [40, 40, 50, 60], 'The room’s median was 40%.', 0), ('bz08', lambda: (ph.keyboard.press('1'), ph.evaluate(sure)), [90, 20, 80, 30], '2 of 5 in this room had it right.', 0)):
+        S.control(code, key, 'open', cid); ph.wait_for_selector('#lock-btn', timeout=9000); act(); ph.wait_for_timeout(150)
+        for t, a in zip(toks, others): S.submit(code, t, a, None, cid)
+        ph.click('#lock-btn'); ph.wait_for_timeout(900); S.control(code, key, 'reveal'); ph.wait_for_selector('.lap-rv .reveal-title', timeout=9000)
+        t = ph.inner_text('.lap-rv'); right = cl.CHALLENGES[cid]['answerTitle']
+        assert ph.inner_text('.lap-rv h1').replace('\n', ' ') == right and 'did not match' not in t and ph.locator('.lap-hit').count() == tick, t
+        assert want in t, t
+    S.control(code, key, 'results'); ph.wait_for_selector('.rm-found', timeout=9000)
+    assert ph.inner_text('.felt').replace('\n', ' ') == 'You felt at least 80% sure twice and were right once.' and not errs, errs
+    ph.close()

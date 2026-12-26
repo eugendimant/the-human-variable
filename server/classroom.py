@@ -374,6 +374,8 @@ class Store:
         if not p: return None
         right = {cid: [sum(r[4] for r in tally[3] if r[1] == cid), sum(1 for r in tally[3] if r[1] == cid)] for cid in tally[1]}   # for the page to keep: how many of the room had each finding right
         out = {'average': self._average(p), 'answered': p['answered'], 'matched': p['matched'], 'room': half_up(100 * sum(r[3] for r in tally[3]) / len(tally[3])), 'right': right}
+        fc = [(r[2], CHALLENGES[r[1]]['forecast']['truth']) for r in tally[3] if r[0] == num and CHALLENGES[r[1]]['format'] == 'forecast' and max(r[2], 100 - r[2]) >= SURE]
+        out['sure'] = [len(fc), sum(1 for a, t in fc if bool(t) == (a > 50))]   # how often this person felt sure, and how often that was right
         for cid in tally[0]:
             m = self.aggregate(code, cid).get('mirror') if CHALLENGES[cid].get('mirror') else None
             if m: out['mirror'] = {'id': cid, 'yes': m['yes'], 'guess': self.my_guess(code, token, cid)}

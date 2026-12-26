@@ -479,3 +479,12 @@ body.projector .join-known{display:none!important}body.projector .join-known+.pl
 .fin-top li:first-child strong{color:#e8b23a}
 @media (prefers-reduced-motion:reduce){.spot-play :is(.sure-r,.sure-w),.fin-play .fin-top li{animation:none!important}}
 /* --w: Windows draws Arial above 700 as Arial Black, wider and taller than the slides and too tall for its line, so a class never asks for more than bold */
+/* the number opens its row, the dots after it are the people: nobody who chose otherwise is drawn */
+.stg-rows.stacked .stg-row:has(.stg-ppl),.stg-rows.stacked .stg-row:has(.four){grid-template-columns:max(2.1ch,var(--nw,2.1ch)) minmax(0,1fr);column-gap:0}.stg-rows.stacked .stg-row:has(.stg-ppl) b{text-align:left}
+/* one fix at full size, with the four questions to put to it */
+.stg.stg-big .stg-head.stg-head{font-size:calc(var(--u)*var(--z,8.6));line-height:1.05;letter-spacing:-.02em;overflow-wrap:anywhere;margin:auto 0}.stg-big .stg-panels{flex:none}
+.own-big{list-style:none;margin:0;padding:0;flex:1;align-self:end;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(var(--u)*1.6)}
+.own-big li{border-top:2px solid #50545f;padding-top:calc(var(--u)*1.2);color:#c4c7ce}.own-big b{display:block;font-size:calc(var(--u)*4.4);line-height:1;margin-bottom:calc(var(--u)*.7)}.own-big span{font-size:calc(var(--u)*1.94);line-height:1.2;font-weight:700;text-wrap:balance;display:block}
+.own-big li.on{border-color:#e8b23a;color:#e8b23a}
+.stg-rows.stacked .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*2.7)));gap:calc(var(--u)*.45)}.stg-rows.stacked .stg-ppl.four{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.65)));gap:calc(var(--u)*.35)}
+.stg-fin .fin-rows .stg-row:has(.stg-ppl){grid-template-columns:minmax(0,1.25fr) 2.1ch minmax(0,1.5fr);column-gap:calc(var(--u)*.9)}.stg-fin .fin-rows .stg-row:has(.stg-ppl) b{text-align:right}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.7)));gap:calc(var(--u)*.35)}

@@ -69,6 +69,7 @@ async function enter(j, dir) {
 }
 async function forward() {
   if (away !== null) { const j = away; await enter(j, -1); return }   // after a backup page the show returns to where it was
+  if (side === 'game' && game.big() != null) { game.fix(game.big()); return }   // a press with one fix up returns to all of them
   if (side === 'deck' && deck.busy()) { deck.rest(); since = performance.now(); return }   // a press while a picture moves finishes the picture
   const j = ahead(); if (j < steps.length) await enter(j, 1);
 }
