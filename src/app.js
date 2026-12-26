@@ -754,23 +754,44 @@ function exportCSV() { const head = ['decision_id', 'title', 'area', 'format', '
 function roomHeaders(json) { const h = { 'X-Client-Id': clientId() }; if (json) h['Content-Type'] = 'application/json'; if (st.room && st.room.token && !json) h['X-Room-Token'] = st.room.token; return h }   // the poll carries the participant's token so the results can hand back their own average, computed on the server
 // The class has two public addresses. After two polls without an answer the page asks the class at the next one and stays there; nothing on the screen changes
 const roomURL = path => ((st.room && st.room.base) || '') + '/api/rooms/' + path;
-function roomNext(R) { const L = R.links || []; if (L.length) R.base = L[(L.indexOf(R.base || location.origin) + 1) % L.length]; if (R.base === location.origin) R.base = '' }
-// The laptop at the front was restarted: every known address is dead. The new one lies under the class code on the board where the short address looks too (shortlink.py, launcher/go.html), so the page finds it by itself and stays the same participant
-async function roomFind(R) {
-  const enc = new TextEncoder(), k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('thv-go-1'), iterations: 100000 }, await crypto.subtle.importKey('raw', enc.encode(R.code), 'PBKDF2', false, ['deriveBits']), 768));
-  const key = b => crypto.subtle.importKey('raw', b, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sign = async (q, d) => new Uint8Array(await crypto.subtle.sign('HMAC', q, d)), seal = await key(k.slice(32, 64)), mac = await key(k.slice(64));
-  const r = await fetch('https://ntfy.sh/thv' + [...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('') + '/json?poll=1&since=12h', { cache: 'no-store', signal: AbortSignal.timeout(8000) }); if (!r.ok) return [];
-  for (const l of (await r.text()).trim().split('\n').reverse()) {
-    let raw; try { raw = Uint8Array.from(atob(JSON.parse(l).message.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) } catch { continue }
-    const want = await sign(mac, raw.slice(16)); if (raw.length < 33 || raw.slice(0, 16).some((b, i) => b !== want[i])) continue;
-    const body = raw.slice(32); for (let i = 0; i * 32 < body.length; i++) { const pad = await sign(seal, new Uint8Array([...raw.slice(16, 32), i])); for (let j = 0; j < 32 && i * 32 + j < body.length; j++) body[i * 32 + j] ^= pad[j] }
-    return new TextDecoder().decode(body).split(' ').filter(h => /^[a-z0-9-]+\.trycloudflare\.com$/.test(h)).map(h => 'https://' + h);
-  }
-  return [];
+function roomNext(R) {   // every second try goes to the newest address, however many old ones the page knows
+  const L = R.links || [], at = R.base || location.origin; if (!L.length) return;
+  if (R.best && at !== R.best) { R.turn = at; R.base = R.best } else R.base = L[(L.indexOf(R.best ? R.turn || at : at) + 1) % L.length];
+  if (R.base === location.origin) R.base = '';
 }
-async function roomLost(R) {   // asked every half minute at most, and never by the whole room in the same second
-  if (!R.links || Date.now() < (R.ask || 0)) return; const first = !R.ask; R.ask = Date.now() + (first ? 4000 + 8000 * Math.random() : 20000 + 15000 * Math.random()); if (first) return;
-  try { const L = await roomFind(R); if (L.length && L[0] !== (R.base || location.origin)) { R.links = [...new Set([...L, ...R.links])].slice(0, 6); R.base = L[0] } } catch { }
+// The laptop at the front was restarted: every known address is dead. The new one will lie under the class code on the board where the short address looks too (shortlink.py, launcher/go.html), so the page finds it by itself and stays the same participant.
+// The page asks once and keeps the line open, so the new address arrives the moment it exists. The board takes 60 requests at once and then one every five seconds from a whole campus: a full room asking again and again would lock itself out
+async function roomWatch(R) {
+  const stop = R.watch = new AbortController(), enc = new TextEncoder(); let quiet, buf = '';
+  try {
+    const k = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('thv-go-1'), iterations: 100000 }, await crypto.subtle.importKey('raw', enc.encode(R.code), 'PBKDF2', false, ['deriveBits']), 768));
+    const key = b => crypto.subtle.importKey('raw', b, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sign = async (q, d) => new Uint8Array(await crypto.subtle.sign('HMAC', q, d)), seal = await key(k.slice(32, 64)), mac = await key(k.slice(64));
+    const open = async line => {
+      let raw; try { raw = Uint8Array.from(atob(JSON.parse(line).message.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) } catch { return [] }
+      const want = await sign(mac, raw.slice(16)); if (raw.length < 33 || raw.slice(0, 16).some((b, i) => b !== want[i])) return [];
+      const body = raw.slice(32); for (let i = 0; i * 32 < body.length; i++) { const pad = await sign(seal, new Uint8Array([...raw.slice(16, 32), i])); for (let j = 0; j < 32 && i * 32 + j < body.length; j++) body[i * 32 + j] ^= pad[j] }
+      return new TextDecoder().decode(body).split(' ').filter(h => /^[a-z0-9-]+\.trycloudflare\.com$/.test(h)).map(h => 'https://' + h);
+    };
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 100000) }; alive();   // the board says every 45 seconds that the line still stands
+    const r = await fetch('https://ntfy.sh/thv' + [...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('') + '/json?since=12h' + (R.full ? '&poll=1' : ''), { cache: 'no-store', signal: stop.signal });
+    R.full = r.status === 429; if (!r.ok) throw Error('board ' + r.status);   // 30 open lines for one campus: whoever finds them taken asks now and then instead
+    for (const rd = r.body.getReader(), dec = new TextDecoder(); ;) {
+      const { value, done } = await rd.read(); alive(); if (st.room !== R) { stop.abort(); break } buf += done ? '\n' : dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines.reverse()) {   // the newest message counts
+        const L = await open(l); if (!L.length) continue;
+        if (st.room === R && R.misses && L[0] !== R.best) { R.links = [...new Set([...L, ...(R.links || [])])].slice(0, 6); R.base = R.best = L[0]; if (!R.busy) { clearTimeout(R.timer); R.timer = setTimeout(roomPoll, 1500 * Math.random()) } }
+        break;
+      }
+      if (done) break;
+    }
+  } catch { }
+  clearTimeout(quiet); if (R.watch === stop) R.watch = null; R.ask = Date.now() + 20000 + 15000 * Math.random();
+}
+function roomLost(R) {   // never by the whole room in the same second, and not for a short hiccup
+  if (!R.links || R.watch || Date.now() < (R.ask || 0)) return;
+  if (!R.ask) { R.ask = Date.now() + 4000 + 8000 * Math.random(); return }
+  roomWatch(R);
 }
 async function roomName(name) {   // set or clear the name on the room's results; the server cleans it (length, control characters)
   const R = st.room; if (!R) return;
@@ -817,12 +838,12 @@ async function roomJoin(code, name = '') {
   } catch (e) { modal(`<h2>You are not in the room yet</h2><p>${esc(e.message)}</p><p>Ask your instructor to reopen joining or check the code, then open the room link again.</p><button class="btn btn-solid" data-close="1">Close</button>`, 'Could not join the room') }   // stays until closed, unlike a toast
 }
 async function roomPoll() {
-  if (!st.room) return; const R = st.room;
+  if (!st.room) return; const R = st.room, asked = R.base || ''; let moved = false; R.busy = true;
   try {
     const r = await fetch(roomURL(`${R.code}?v=${encodeURIComponent(R.etag)}`), { headers: roomHeaders(), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
     if (r.status === 404 && /json/.test(r.headers.get('content-type') || '')) { st.room = null; st.view = 'home'; render(true); modal('<h2>This live session has ended</h2><p>Your instructor ended the session. Your answers stay in your record on this device.</p><button class="btn btn-solid" data-close="1">Close</button>', 'Session ended'); return }   // a dialog, so the end is not missed
     if (!r.ok) throw Error('poll ' + r.status);   // a 429 or error body is not class state: keep the current card and answer
-    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code; R.misses = 0; const live = qs('#room-live'); if (live) live.textContent = roomLine() } R.misses = 0; R.ask = 0;   // the question screen says when the phone lost the class (review 35, m10)
+    const d = await r.json(); roomSeen(R); if (R.misses) { const rc = qs('#room-conn'); if (rc) rc.textContent = EDITION ? '' : 'Room ' + R.code; R.misses = 0; const live = qs('#room-live'); if (live) live.textContent = roomLine() } R.misses = 0; R.ask = 0; R.best = ''; if (R.watch) R.watch.abort();   // the question screen says when the phone lost the class (review 35, m10)
     if (d.links) R.links = d.links;
     if (!d.same && d.phase) {
       const changed = d.challenge !== R.challenge, phaseChanged = d.phase !== R.phase;
@@ -844,8 +865,8 @@ async function roomPoll() {
     const f = R.failed;   // a stranded answer: checked on every good poll, including an unchanged room (audit 49, M2)
     if (f && (R.challenge !== f.cid || R.phase === 'revealed')) { R.failed = null; if (st.view === 'play') render() }   // the class moved on: never file it under another decision (audit 49, M1)
     else if (f && !R.resending && R.phase === 'open' && Date.now() >= f.next && f.tries < 10) { R.resending = true; roomSubmit(f.c, f.rec, true).finally(() => { if (st.room) st.room.resending = false }) }
-  } catch { R.misses++; if (R.misses > 1) { roomNext(R); await roomLost(R) } if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
-  clearTimeout(R.timer); R.timer = setTimeout(roomPoll, document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
+  } catch { R.misses++; if (R.misses > 1) { moved = (R.base || '') !== asked; if (!moved) roomNext(R); roomLost(R) } if (R.misses === 1) { const live = qs('#room-live'); if (live) live.textContent = 'Reconnecting…'; const rc = qs('#room-conn'); if (rc) rc.textContent = 'Reconnecting…' } }   // announced once, not on every failed poll (audit 49, m3)
+  R.busy = false; clearTimeout(R.timer); R.timer = setTimeout(roomPoll, moved ? 300 : document.hidden ? 6000 : Math.min(8000, 2000 * (1 + R.misses)));
 }
 function roomHead() { const m = st.room.mine; return m && m.answered ? `You got <span class="nw"><b>${m.matched}</b> of ${m.answered}</span> right.` : 'The room’s results are on the screen at the front.' }
 function roomMine() {   // the participant's own record in this room: the average the server computed once from the raw totals, the same integer the screen at the front shows (council loop 4)
