@@ -36,13 +36,17 @@ try {
         Write-Host 'The new version is in place.'
     } catch {   # no internet, or the game is open: the version that is already here starts
         if (-not (Test-Path -LiteralPath (Join-Path $live 'start_cambridge.py'))) { throw }
-        Write-Host ('The version from before starts. ' + $_.Exception.Message)
+        Write-Host ('The version from before starts. ' + $_.Exception.Message) -ForegroundColor Red
     } }
     $dir = Join-Path $live 'slides'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-    $copy = Copy-Item -LiteralPath $slides.FullName -Destination $dir -Force -PassThru
-    $copy.LastWriteTime = Get-Date
-    Write-Host ('Slides: ' + $slides.Name)
+    $has = Get-ChildItem -LiteralPath $dir -Filter '*_live.html' | Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($has -and -not ((Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $Version))) { Write-Host ('Slides from before, they belong to this game: ' + $has.Name) -ForegroundColor Red }   # slides and game always from the same day
+    else {
+        $copy = Copy-Item -LiteralPath $slides.FullName -Destination $dir -Force -PassThru
+        $copy.LastWriteTime = Get-Date
+        Write-Host ('Slides: ' + $slides.Name)
+    }
     if (-not $NoStart) { Start-Process -FilePath (Join-Path $live 'start_cambridge.bat') -WorkingDirectory $live }
 }
 catch { Write-Host ''; Write-Host ('Nothing was changed. ' + $_.Exception.Message) -ForegroundColor Red; exit 1 }

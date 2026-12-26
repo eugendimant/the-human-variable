@@ -5,7 +5,7 @@
 2. Put the slides (`..._live.html`) in the `slides` folder of the game. The launcher uses the newest one.
 3. If Python is missing, install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. If Chrome is missing, close the black window, install Chrome and double-click again.
 4. Double-click **start_cambridge.bat**. If Windows asks, click **More info**, then **Run anyway**, and **Allow** for cloudflared.
-5. Check that the black window says READY with the build you expect (`Build 118 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
+5. Check that the black window says READY with the build you expect (`Build 119 ` and the short commit hash) and prints **Join at: eugendimant.github.io/go** with a five-letter code. Go there once on a phone and type the code.
 6. Type `test` and press Enter. Forty simulated laptops use the public link for two minutes, and the black window says whether it is ready for the room.
 7. Type `rehearse` and press Enter. Thirty simulated students join the class and answer every question, so the results look as they will on the day. Type `new` to go back to an empty class.
 
@@ -21,20 +21,20 @@
 |---|---|
 | Forward, Space, Page Down | The next step |
 | Back, Page Up | One step back. A decision the room has seen never opens again |
-| A page number, then Enter | Jump to that page. From a backup page, forward returns to where you were |
-| S | Swap the day-care decision for the spare one, or back. Before it opens |
+| A page number, then Enter | Show that page. Forward plays its clicks and returns to where you were. Type the number again to go on from that page |
+| S | On pages 1 and 2: another opening story in place of the park sign, or back. From page 3 on: swap the day-care decision for the spare one, or back. Before it opens |
 | R | Play the picture again |
-| B | Black screen on and off |
+| B | Black screen. The next press brings the same picture back |
 | T | Minutes planned and spent for each part, amber where you ran over. C copies the table |
 | M | Opens the private screen again: what is up, what comes next, the clock, how many have answered, who was right |
 | J | Puts address and code back above the question. They leave after the second result |
 | H | Hides or shows what people wrote at the closing question |
 | Click on a fix in the private screen | That fix fills the projector with the four questions under it. A second click, or forward, returns to all of them |
 | Q | On the private screen only: short answers to likely questions about the page that is up. Again for all of them, a third time to close. They come with the slides |
-| K | Takes page 10, 12 or 15 out of the running order. Works only when you are more than two minutes late |
+| K | Takes page 9, 10 or 15 out of the running order. Works only when you are more than two minutes late |
 | F | Full screen on and off |
 
-A small amber dot in the bottom right corner means that the session is more than two minutes behind the timetable (`clock` in the preset). With the private screen open, the dot stays off and the private screen says it. Every key works in either window.
+A small amber dot in the bottom right corner means that the session is more than two minutes behind the timetable (`clock` in the preset). With the private screen open, the dot stays off and the private screen says it. The private screen also shows every message for you, so the projector stays clean. Every key works in either window.
 
 **How the room joins**
 Everyone opens **eugendimant.github.io/go** and types the five letters on the screen. The address is the same in every class, the code is new each time. The QR code leads a phone straight in. The private screen (M) shows address and code all session, for latecomers. Someone who joins after the first question opens shows as Participant N unless they set a name there.

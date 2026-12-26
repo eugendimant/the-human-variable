@@ -6,17 +6,18 @@ const $ = s => document.querySelector(s), deckF = $('#deck'), gameF = $('#game')
 try { const m = /^#launch=([A-Za-z0-9_-]+)$/.exec(location.hash); if (m) { const d = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (d && d.code && d.secret) { sessionStorage.setItem('thv:session', JSON.stringify(d)); sessionStorage.setItem('thv:projector', d.code) } history.replaceState(null, '', location.pathname) } } catch { }
 const S = JSON.parse(sessionStorage.getItem('thv:session') || 'null');
 let deck = null, game = null, steps = [], at = -1, side = null, num = '', busy = false, since = 0, hold = 0, away = null;
-const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = [JSON.parse(localStorage.getItem(KEY) || '{}'), /*@KEPT@*/{}].filter(x => S && x.code === S.code).sort((a, b) => b.t - a.t)[0] || {}, log = saved.log || [], out = new Set(saved.out || []);   // out: pages that the presenter has taken out because the class runs late
+const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = [JSON.parse(localStorage.getItem(KEY) || '{}'), /*@KEPT@*/{}].filter(x => S && x.code === S.code).sort((a, b) => b.t - a.t)[0] || {}, log = saved.log || [], out = new Set(saved.out || []);
+let alt = !!saved.alt;   // the opening story for a day on which a speaker before has told the first one   // out: pages that the presenter has taken out because the class runs late
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Where the show stands goes to the game server too: Chrome writes its own storage to disk up to a minute later, too late for a laptop that stops in between
-const keep = () => { if (!S) return; const x = l => JSON.stringify({ code: S.code, t: Date.now(), at, log: l, out: [...out] }), all = x(log); try { localStorage.setItem(KEY, all) } catch { } fetch('/show/at', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: all.length < 7500 ? all : x([...log.slice(0, 2), ...log.slice(-40)]), keepalive: true }).catch(() => { }) };
-const say = t => { const n = $('#note'); n.textContent = t; n.hidden = !t; clearTimeout(n._t); if (t) n._t = setTimeout(() => { n.hidden = true }, 4000) };
+const keep = () => { if (!S) return; const x = l => JSON.stringify({ code: S.code, t: Date.now(), at, log: l, out: [...out], alt }), all = x(log); try { localStorage.setItem(KEY, all) } catch { } fetch('/show/at', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: all.length < 7500 ? all : x([...log.slice(0, 2), ...log.slice(-40)]), keepalive: true }).catch(() => { }) };
+const say = t => { try { if (desk && !desk.closed && desk.note) return desk.note(t) } catch { } const n = $('#note'); n.textContent = t; n.hidden = !t; clearTimeout(n._t); if (t) n._t = setTimeout(() => { n.hidden = true }, 4000) };
 
 // "p4" becomes one step for each click of page 4, a decision becomes open and reveal, a poll that the next poll compares with is only stopped
 function plan(order) {
   const all = [], starts = deck.starts, total = deck.P.length, clock = game.clock();
   order.forEach((x, k) => {
-    const n0 = all.length;
+    const n0 = all.length; if (alt && x === 'p2' && starts[20]) x = 'p21';
     const m = /^p(\d+)$/.exec(x);
     if (m) { const a = starts[m[1] - 1], b = starts[m[1]] || total + 1; for (let i = a; i < b; i++) all.push({ kind: 'deck', i: i - 1, page: +m[1], name: 'Page ' + m[1] }) }
     else if (x === 'join') all.push({ kind: 'join', name: 'Join screen', page: 5 });
@@ -34,6 +35,7 @@ function standing(s) {
   if (s.kind === 'open') return cur && g.phase === 'open' ? 'here' : rev || (cur && g.phase === 'closed') || played ? 'past' : 'ahead';
   if (s.kind === 'close') return cur && g.phase === 'closed' ? 'here' : cur && g.phase === 'open' ? 'ahead' : 'past';
   if (s.kind === 'reveal') return cur && g.phase === 'revealed' ? 'here' : cur && (g.phase === 'open' || g.phase === 'closed') ? 'ahead' : 'past';
+  if ((s.kind === 'spot' || s.kind === 'all') && steps.slice(steps.indexOf(s)).some(x => x.kind === 'reveal' && (g.revealed || []).includes(x.id))) return 'past';   // a decision after the results is out: they never come up again on their own
   if (s.kind === 'spot') return g.phase === 'results' && game.spot() === 1 ? 'here' : g.phase === 'results' && game.spot() === 2 ? 'past' : 'ahead';
   return g.phase === 'results' && game.spot() === 2 ? 'here' : 'ahead';
 }
@@ -69,35 +71,45 @@ async function enter(j, dir) {
   at = j; away = null; since = performance.now(); mark(s.name, s.part); pace(true);
 }
 async function forward() {
-  if (away !== null) { const j = away; await enter(j, -1); return }   // after a backup page the show returns to where it was
+  if (lit()) return;
   if (side === 'game' && game.big() != null) { game.fix(game.big()); return }   // a press with one fix up returns to all of them
+  if (side === 'game' && game.rest()) { hold = 1800; since = performance.now(); return }   // the dots of the sure answers: the first press turns the wrong ones red
   if (side === 'deck' && deck.busy()) { deck.rest(); since = performance.now(); return }   // a press while a picture moves finishes the picture
+  if (away !== null) { if (more()) { deck.go(deck.i + 1); hold = 500; since = performance.now() } else await enter(away, -1); return }   // a backup page plays its own clicks, then the show returns to where it was
   const j = ahead(); if (j < steps.length) await enter(j, 1);
 }
+const more = () => away !== null && deck.i + 1 < deck.P.length && !deck.starts.includes(deck.i + 2);   // does the backup page have another click?
 function ahead() { let j = at + 1; while (j < steps.length && (isDeck(steps[j]) ? out.has(steps[j].page) : standing(steps[j]) === 'past' || !possible(j))) j++; return j }
 // More than two minutes late: K takes the next page that may go out of the running order. Typing its number still shows it
 const offer = () => { if (lag() <= 2) return 0; const s = steps.find((x, j) => j > at && isDeck(x) && game.spare().includes('p' + x.page) && !out.has(x.page)); return s ? s.page : 0 };
 function drop() { const n = offer(); if (n) { out.add(n); keep() } }
 // Results need at least one revealed decision, and a room with no shared mistake goes straight to the full screen
 function possible(j) { const s = steps[j], g = game.state(); if (s.kind === 'spot' || s.kind === 'all') return (g.revealed || []).length > 0; return true }
+// After B a press only brings the picture back, so no decision opens behind a black screen
+const lit = () => { const b = document.body.classList, was = b.contains('off'); b.remove('off'); return was };
 async function back() {
+  if (lit()) return;
   if (away !== null) { const j = away; await enter(j, -1); return }
   let j = at - 1; while (j >= 0 && !isDeck(steps[j]) && standing(steps[j]) !== 'here') j--;
   if (j >= 0) await enter(j, -1);
 }
-async function jump(n) {   // a numbered page: inside the timetable the show continues from there, a backup page comes back
-  const live = game.state().phase === 'open' || game.state().phase === 'closed';
-  const j = steps.findIndex(s => s.page === n);
-  if (j >= 0) { if (live && j > at) return say('Reveal the open decision first.'); await enter(j, 1); return }
-  if (deck.starts[n - 1]) { if (away === null) away = at; deck.go(deck.starts[n - 1] - 1); show('deck'); hold = 500; since = performance.now(); mark('Page ' + n) }
+// A page number is a look: forward comes back to where the show stood. Among the slides that are up, and when the number is typed a second time, the show goes on from that page
+async function jump(n) {
+  const live = game.state().phase === 'open' || game.state().phase === 'closed', j = steps.findIndex(s => s.page === n), first = deck.starts[n - 1];
+  if (j >= 0 && live && j > at) return say('Reveal the open decision first.');
+  const near = j >= 0 && steps.slice(Math.min(j, at), Math.max(j, at) + 1).every(isDeck), again = j >= 0 && away !== null && side === 'deck' && deck.i + 1 >= first && deck.i + 1 < (deck.starts[n] || deck.P.length + 1);
+  if (near || again || (j >= 0 && !first)) return enter(j, 1);
+  if (first) { if (away === null) away = at; deck.go(first - 1); show('deck'); hold = 500; since = performance.now(); mark('Page ' + n) }
 }
 async function act(f) { if (busy) return; busy = true; try { await f() } catch (e) { say(e.message) } finally { busy = false } }
 
-// S puts the replacement for a decision that a speaker before has already told into the running order, or takes it out again. Never for a decision the room has seen
+// S on pages 1 and 2 changes the opening story. Later it puts the replacement for a decision that a speaker before has already told into the running order, or takes it out again. Never for a decision the room has seen
 async function swap() {
+  const o = steps.findLastIndex(s => s.page === 2 || s.page === 21);
+  if (at <= o && deck.starts[20]) { alt = !alt; steps = plan(game.order()); window.show.steps = steps; if (at > 0) await enter(1, 1); else if (away !== null) await enter(0, -1); else keep(); return say(`Page 2 is now ${alt ? 'the letter about saving' : 'the sign in the park'}.`) }
   const old = steps; if (await game.swap() === null) return;
   const next = plan(game.order()), k = next.findIndex((x, i) => x.id !== (old[i] || {}).id); if (k < 0) return;
-  if (at >= k) { await game.swap(); return say('The room has already seen this decision.') }
+  if (at >= k || standing(old[k]) !== 'ahead') { await game.swap(); return say('The room has already seen this decision.') }
   steps = next; window.show.steps = steps; say('Next in its place: ' + steps[k].name + '.');
 }
 // The timetable against the clock: each part of the running order with its planned and its real minutes
@@ -114,7 +126,7 @@ function table(node) {
   node.querySelectorAll('tr td:first-child').forEach((c, i) => { c.replaceChildren(d.createTextNode(rows[i].name)) });
   return rows.map(r => [r.name, mm(r.plan), mm(r.spent)].join('\t')).join('\n');
 }
-function times() { const t = $('#times'); if (!t.hidden) { t.hidden = true; return } table(t); t.hidden = false }
+function times() { if (desk && !desk.closed) return desk.dispatchEvent(new desk.KeyboardEvent('keydown', { key: 't' })); const t = $('#times'); if (!t.hidden) { t.hidden = true; return } table(t); t.hidden = false }
 // M opens a second window for the presenter's own screen: what is up, what comes next, the clock and the answers
 let desk = null, screens = null;
 const own = () => screens.screens.find(s => s.isInternal) || screens.screens.find(s => s.isPrimary) || screens.screens[0];
@@ -177,7 +189,7 @@ async function ready(f, what) { for (let i = 0; i < 200; i++) { try { const x = 
   if (j < 0) { j = 0; steps.forEach((s, k) => { if (!isDeck(s) && s.kind !== 'join' && standing(s) === 'here') j = k }) }   // a new window on a running class opens where the class is
   if (!isDeck(steps[j]) && standing(steps[j]) !== 'here') { const h = steps.findIndex(s => !isDeck(s) && s.kind !== 'join' && standing(s) === 'here'); if (h >= 0) j = h }
   await enter(j, -1);
-  window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press, key, deck, game, minutes, lag, offer, following, table, get next() { return away !== null ? steps[at] : steps[ahead()] } };
+  window.show = { steps, get at() { return at }, get side() { return side }, log, forward: press, key, deck, game, minutes, lag, offer, following, table, get next() { return more() ? { kind: 'deck', i: deck.i + 1, name: 'Page ' + deck.starts.filter(x => x <= deck.i + 1).length } : away !== null ? steps[at] : steps[ahead()] } };
   setInterval(pace, 5000); focus(); watch();
 })();
 })();
