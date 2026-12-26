@@ -25,6 +25,7 @@ def close_all():
 
 
 LINKS = []
+JOIN_ONLY = bool(os.environ.get('JOIN_ONLY'))   # the joining alone, on many computers at once
 
 
 def pages(p, since, sec=40):
@@ -45,7 +46,7 @@ def pull_the_plug():
 def double_click():
     FOLDER.mkdir(parents=True, exist_ok=True); (FOLDER / 'Session4_Test_live.html').write_text(DECK, encoding='utf-8')
     for f in ('update_and_start.bat', 'update_and_start.ps1'): (FOLDER / f).write_bytes((ROOT / 'launcher' / f).read_bytes().replace(b'{HASH}', os.environ['GITHUB_SHA'].encode()))
-    for n in (1, 2):
+    for n in (1,) if JOIN_ONLY else (1, 2):
         t = time.time(); r = subprocess.run(['cmd', '/c', str(FOLDER / 'update_and_start.bat')], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300); say(r.stdout.strip(), r.stderr.strip()[-500:])
         check(r.returncode == 0 and (GAME / 'start_cambridge.py').exists() and (GAME / 'slides' / 'Session4_Test_live.html').exists(), f'double-click {n}: update')
         if r.returncode: say('ALL FAILED: the update did not work'); sys.exit(1)
@@ -125,6 +126,7 @@ def play(w, port, join, code, since):
             except Exception: slow.append(k); say('webkit', k, 'did not get in |', ' ; '.join(net[-30:]))
             say('webkit', k, f'{time.time() - t:.1f} s'); b.close()
         check(not slow, f'twelve fresh WebKit browsers got in, {len(slow)} did not')
+        if JOIN_ONLY: return w
         urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{code}/join', data=b'{}', headers={'Content-Type': 'application/json'})).read()   # a fifth person: from five on, a class that was cut off is carried on
         seen, shown, cut = [], [], 0
         for n in range(80):
@@ -179,6 +181,7 @@ def main():
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     try: w = play(w, port, join, code, t)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
+    if JOIN_ONLY: return
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
     w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(12)
