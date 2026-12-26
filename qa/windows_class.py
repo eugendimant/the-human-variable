@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Four students join over that link in Edge, Firefox, WebKit (Safari's engine) and on an iPhone-sized WebKit
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, os, pathlib, re, subprocess, sys, threading, time, urllib.request
+import base64, json, os, pathlib, re, subprocess, sys, threading, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -151,6 +151,12 @@ def main():
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
     m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 75); check(bool(m), 'the short address ' + (m.group(0).strip() if m else ''))
     port = re.search(r':(\d+)/show', link or ':8502/show').group(1)
+    both, t = [], time.time()   # the second link, which goes over TCP while the first uses QUIC
+    while len(both) < 2 and time.time() - t < 60:
+        time.sleep(2); d = json.loads(base64.urlsafe_b64decode((link or '#launch=e30').split('#launch=')[1] + '=='))
+        try: both = json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{d["code"]}', headers={'X-Instructor-Key': d['secret']}), timeout=5)).get('links', [])
+        except (OSError, KeyError) as e: say('links', e)
+    ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2 and ways.count('http2') == 1, f'a second link stands by over the other protocol ({len(both)} links)')
     q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     try: w = play(w, port, join, code, t)
