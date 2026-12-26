@@ -11,8 +11,8 @@ function tieEnds(root) {
     const cs = getComputedStyle(e), d = cs.display;
     if (/flex|grid|contents|table(?!-cell)/.test(d) || cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre') continue;
     // The last three words stay together (owner, council loop 5: a last line of one or two words is a stranded line). Three that would be wider than 85% of the box fall back to two.
-    const tx = n.textContent;
-    for (const k of [3, 2]) {   // k words are tied: the last k of this text node
+    const tx = n.textContent, few = e.textContent.trim().split(/\s+/).length < 6;   // four or five words over two lines: two and two, never a first line of one word
+    for (const k of few ? [2] : [3, 2]) {   // k words are tied: the last k of this text node
       const m = tx.match(new RegExp('^([\\s\\S]*\\S)\\s+((?:\\S+\\s+){' + (k - 1) + '}\\S+\\s*)$')); if (!m) continue;
       if (m[2].trim().length > (k === 3 ? 48 : 40)) continue;
       const sp = document.createElement('span'); sp.className = 'nw'; sp.textContent = m[2];

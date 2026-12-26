@@ -986,7 +986,7 @@ function mirrorReveal(c, rec, top) {   // the question about the room: this pers
 // Where this person stands in the room, in one line. A ranking never says what the room put first
 function lapRoom(c, rec) {
   const a = st.room.agg; if (!a || !a.n) return '';
-  if (c.format === 'estimate') return a.n < 2 || a.median == null ? '' : `The room’s median was ${mn(Math.round(a.median))}${c.estimate.unit ?? '%'}.`;
+  if (c.format === 'estimate') return a.n < 2 || a.median == null ? '' : `The room’s middle guess was ${mn(Math.round(a.median))}${c.estimate.unit ?? '%'}.`;
   const k = c.format === 'forecast' ? (a.points || []).reduce((x, [v, n]) => x + (v !== 50 && (v > 50) === !!c.forecast.truth ? n : 0), 0) : c.format === 'rank' ? (a.pairs || []).slice(-1)[0] : c.format === 'choice' ? (a.counts || [])[c.answer] : null;
   if (k == null || a.n < 2) return '';
   const others = k - 1;

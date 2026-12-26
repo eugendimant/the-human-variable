@@ -10,7 +10,7 @@ const KEY = S ? 'thv:show:' + S.code : 'thv:show', saved = [JSON.parse(localStor
 let alt = !!saved.alt;   // the opening story for a day on which a speaker before has told the first one   // out: pages that the presenter has taken out because the class runs late
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Where the show stands goes to the game server too: Chrome writes its own storage to disk up to a minute later, too late for a laptop that stops in between
-const keep = () => { if (!S) return; const x = l => JSON.stringify({ code: S.code, t: Date.now(), at, log: l, out: [...out], alt }), all = x(log); try { localStorage.setItem(KEY, all) } catch { } fetch('/show/at', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: all.length < 7500 ? all : x([...log.slice(0, 2), ...log.slice(-40)]), keepalive: true }).catch(() => { }) };
+const keep = () => { if (!S) return; const x = l => JSON.stringify({ code: S.code, t: Date.now(), at, log: l, out: [...out], alt, end: at === steps.length - 1 }), all = x(log); try { localStorage.setItem(KEY, all) } catch { } fetch('/show/at', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: all.length < 7500 ? all : x([...log.slice(0, 2), ...log.slice(-40)]), keepalive: true }).catch(() => { }) };
 const say = t => { try { if (desk && !desk.closed && desk.note) return desk.note(t) } catch { } const n = $('#note'); n.textContent = t; n.hidden = !t; clearTimeout(n._t); if (t) n._t = setTimeout(() => { n.hidden = true }, 4000) };
 
 // "p4" becomes one step for each click of page 4, a decision becomes open and reveal, a poll that the next poll compares with is only stopped

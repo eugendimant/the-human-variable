@@ -1,6 +1,6 @@
 """The class on a real Windows computer, the way the presenter starts it: double-click, black window, public link, Chrome. Four students join over that link in Edge, Firefox, WebKit (Safari's engine) and on an iPhone-sized WebKit
 and answer every decision by hand while the clicker key alone moves the show. Run by .github/workflows/windows.yml. A small stand-in deck takes the place of the slides, which are not in this repository."""
-import base64, json, os, pathlib, re, subprocess, sys, threading, time, urllib.request
+import base64, json, os, pathlib, re, socket, subprocess, sys, threading, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
@@ -20,11 +20,20 @@ def chrome_link():
     for line in ps("Get-CimInstance Win32_Process -Filter \"name='chrome.exe'\" | ForEach-Object { $_.CommandLine }").splitlines():
         m = re.search(r'http://127\.0\.0\.1:\d+/show#launch=[\w-]+', line)
         if m: return m.group(0)
+def names(when):
+    """What Windows remembers about the names of the public links, and what it answers when asked again."""
+    say(when, 'cache:', ' ; '.join(ps("Get-DnsClientCache | Where-Object { $_.Entry -like '*trycloudflare*' } | ForEach-Object { \"$($_.Entry) type $($_.Type) status $($_.Status) ttl $($_.TimeToLive) $($_.Data)\" }").split('\n')))
+    for h in [re.sub('^https://', '', u) for u in LINKS]:
+        for fam in (socket.AF_UNSPEC, socket.AF_INET, socket.AF_INET6):
+            try: got = sorted({a[4][0] for a in socket.getaddrinfo(h, 443, fam, socket.SOCK_STREAM)})
+            except OSError as e: got = e
+            say(when, h[:24], fam.name, got)
 def close_all():
     ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
 
 
 LINKS = []
+JOIN_ONLY = bool(os.environ.get('JOIN_ONLY'))   # the joining alone, on many computers at once
 
 
 def pages(p, since, sec=40):
@@ -45,7 +54,7 @@ def pull_the_plug():
 def double_click():
     FOLDER.mkdir(parents=True, exist_ok=True); (FOLDER / 'Session4_Test_live.html').write_text(DECK, encoding='utf-8')
     for f in ('update_and_start.bat', 'update_and_start.ps1'): (FOLDER / f).write_bytes((ROOT / 'launcher' / f).read_bytes().replace(b'{HASH}', os.environ['GITHUB_SHA'].encode()))
-    for n in (1, 2):
+    for n in (1,) if JOIN_ONLY else (1, 2):
         t = time.time(); r = subprocess.run(['cmd', '/c', str(FOLDER / 'update_and_start.bat')], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300); say(r.stdout.strip(), r.stderr.strip()[-500:])
         check(r.returncode == 0 and (GAME / 'start_cambridge.py').exists() and (GAME / 'slides' / 'Session4_Test_live.html').exists(), f'double-click {n}: update')
         if r.returncode: say('ALL FAILED: the update did not work'); sys.exit(1)
@@ -107,7 +116,7 @@ def play(w, port, join, code, since):
                 try: q.wait_for_selector('.room-wait', timeout=40000); break
                 except Exception:
                     say(name, 'try', go, 'is still at', q.url.split('/?')[0], '|', q.inner_text('body')[:300].replace('\n', ' / ')); picture(q, f'{name}_join_{go}')
-                    say(name, 'network:', ' ; '.join(net[-30:]))
+                    names('hang'); say(name, 'network:', ' ; '.join(net[-30:]))
                     for u in (join, 'https://ntfy.sh/v1/health', *('https://' + re.sub('^https://', '', h) + '/api/health' for h in LINKS)):   # which address does this browser not reach
                         try: say(name, 'reaches', u[:70], q.evaluate("async u => { const t = Date.now(); try { await fetch(u, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(9000) }); return 'yes ' + (Date.now() - t) } catch (e) { return 'NO ' + e + ' ' + (Date.now() - t) } }", u))
                         except Exception as e: say(name, 'reaches', u[:70], str(e)[:200])
@@ -125,6 +134,7 @@ def play(w, port, join, code, since):
             except Exception: slow.append(k); say('webkit', k, 'did not get in |', ' ; '.join(net[-30:]))
             say('webkit', k, f'{time.time() - t:.1f} s'); b.close()
         check(not slow, f'twelve fresh WebKit browsers got in, {len(slow)} did not')
+        if JOIN_ONLY: return w
         urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{code}/join', data=b'{}', headers={'Content-Type': 'application/json'})).read()   # a fifth person: from five on, a class that was cut off is carried on
         seen, shown, cut = [], [], 0
         for n in range(80):
@@ -142,7 +152,7 @@ def play(w, port, join, code, since):
                 for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
-            if st['kind'] == 'deck' and len(shown) == 2 and not cut:   # in the middle of the class the black window is closed and the launcher is double-clicked again
+            if st['name'] == 'Page 15' and not cut:   # after the results, with a page and a question to come, the black window is closed and the launcher is double-clicked again
                 cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p, cut)
                 now = g and g.evaluate('show.at'); check(now == at, f'the show stands where it stood ({now} of {at})'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
                 for name, q in room:
@@ -174,11 +184,12 @@ def main():
         time.sleep(2); d = json.loads(base64.urlsafe_b64decode((link or '#launch=e30').split('#launch=')[1] + '=='))
         try: both = json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{d["code"]}', headers={'X-Instructor-Key': d['secret']}), timeout=5)).get('links', [])
         except (OSError, KeyError) as e: say('links', e)
-    LINKS[:] = both; ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2 and ways.count('http2') == 1, f'a second link stands by over the other protocol ({len(both)} links)')
+    LINKS[:] = both; names('start'); ways = ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' } | ForEach-Object { $_.CommandLine }"); check(len(both) == 2, f'a second link stands by ({len(both)} links, {ways.count("http2")} over TCP)')   # the other protocol is asked first. When it stays silent, a second link over the same one is better than none
     q, t = Window(), time.time(); check(bool(q.wait('already running', 30)), 'a second double-click only brings the show back'); q.p.wait(30)
     m = m or w.wait(r'Join link:\s+(\S+)()', 5); join, code = 'https://' + m.group(1), m.group(2)
     try: w = play(w, port, join, code, t)
     except Exception as e: check(False, 'the class: ' + str(e)[:900])
+    if JOIN_ONLY: return
     w.type('test'); w.wait(r'laptops joined and answered', 200); r = [l for l in w.lines if 'laptops joined' in l or 'link is ready for the room' in l]; check(len(r) == 2, 'test: ' + ' '.join(r))
     w.type('rehearse'); check(bool(w.wait('REHEARSAL', 30)), 'rehearse'); time.sleep(3)
     w.type('quit'); w.type(''); check(bool(w.wait('removing the temporary answers folder', 30)), 'quit'); time.sleep(12)

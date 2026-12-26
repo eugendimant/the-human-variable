@@ -389,3 +389,4 @@ def test_the_class_answers_at_both_of_its_own_addresses_and_at_no_other(base, mo
     assert door('/', Host=A[8:]) == (302, f"/?room={s['code']}&edition=cambridge") and door('/?room=ZZZZZ', Host=A[8:]) == 200 and door('/') == 200
     mine, room = req(base, path, key=s['secret'])[1], req(base, path)[1]
     assert mine['short'] == 'eugendimant.github.io/go' and mine['public'] == A and room['links'] == [A, B] and 'short' not in room and 'public' not in room
+    req(base, '/api/links', {**d, 'code': s['code'], 'passcode': 'p' * 12, 'stuck': True}); assert req(base, path, key=s['secret'])[1]['stuck'] is True and 'stuck' not in req(base, path)[1]   # only the presenter hears that no link gets out

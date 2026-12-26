@@ -225,14 +225,20 @@ class Seat:
         return sorted(out, key=lambda x: x[0])
 
 
-def carry_on(port: int, old: dict) -> bool:
-    """Is the interrupted class worth carrying on? Five people or more have joined and the results are not out yet. A test with one phone and a rehearsal always start afresh."""
+def finished(folder: Path) -> bool:
+    """The closing page is up (show.js says so): a show that is closed now stays closed. The results come earlier, and pages and a question follow them."""
+    try: return json.loads((folder / 'show.json').read_text(encoding='utf-8')).get('end') is True
+    except (OSError, ValueError, AttributeError): return False
+
+
+def carry_on(port: int, old: dict, folder: Path) -> bool:
+    """Is the interrupted class worth carrying on? Five people or more have joined and the closing page is not up yet. A test with one phone and a rehearsal always start afresh."""
     if old.get('kind') != 'Class' or not old.get('session'): return False
     try:
         q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{old['session']['code']}", headers={'X-Instructor-Key': old['session']['secret']})
         with urllib.request.urlopen(q, timeout=5) as r: d = json.load(r)
     except (OSError, ValueError, KeyError): return False
-    return d.get('participants', 0) >= 5 and d.get('phase') != 'results'
+    return d.get('participants', 0) >= 5 and not finished(folder)
 
 
 def find_deck(root: Path = ROOT) -> Path | None:
@@ -247,7 +253,7 @@ def find_deck(root: Path = ROOT) -> Path | None:
 
 def server_env(passcode: str, port: int, data_dir: Path) -> dict:
     """The environment of the game server: loopback only, this launch's passcode and port, and the data folder outside the game folder."""
-    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''), THV_SPARE_LINKS='1')
+    return dict(os.environ, HOST='127.0.0.1', PORT=str(port), THV_INSTRUCTOR_PASSCODE=passcode, THV_DATA_DIR=str(data_dir), THV_SHOW_DECK=str(find_deck() or ''), THV_SPARE_LINKS='1', THV_QUIET='1')
 
 
 def free_port(start: int = 8502) -> int:
@@ -401,9 +407,43 @@ def reopen_ok(now: float, last: float, gap: float = REOPEN_GAP) -> bool:
     return now - last >= gap
 
 
+NO_WAY = 90   # seconds without any public link until the presenter hears what to do about it
+
+
+def no_way_lines() -> list:
+    """What the black window says when this building lets no public link out. The laptops in the room stay on its network, only this one changes."""
+    return ['', 'NO WAY IN YET. This network holds the public link back. Put this laptop on your phone\'s hotspot. The way in then opens by itself, and no answer is lost.']
+
+
 def tunnel_down_lines() -> list:
     """What the black window says when every public link has stopped. A new one is already being opened, and the server keeps the class and every answer."""
     return ['', 'THE PUBLIC LINK STOPPED. A new one opens by itself and its address appears on the projector. No answer has been lost.']
+
+
+DIRECTORIES = ('https://cloudflare-dns.com/dns-query?type=A&name=', 'https://dns.google/resolve?type=A&name=')   # the public phone books of the internet, asked over an ordinary web address
+
+
+def listed(host: str, opener=urllib.request.urlopen):
+    """Whether the public directories know a new name: True, False, or None when none of them can be asked from here."""
+    said = []
+    for u in DIRECTORIES:
+        try:
+            with opener(urllib.request.Request(u + host, headers={'Accept': 'application/dns-json'}), timeout=5) as r: said.append(bool(json.load(r).get('Answer')))
+        except (OSError, ValueError, AttributeError): pass
+    return all(said) if said else None
+
+
+def findable(url: str, patience: float = 45, pause: float = 3) -> bool:
+    """Whether every computer in this building will find a new address. A network that is asked for a name before it exists remembers for minutes that it does not,
+    and then some laptops in the room cannot join (seen on Windows on 26 December 2026, for Safari's engine). So the public directories are asked first, and this network only once they know the name.
+    A name that this network misses all the same is given up, and another one takes its place."""
+    host, end = url.split('://')[1].split('/')[0], time.time() + patience
+    while (known := listed(host)) is False:
+        if time.time() > end: return False
+        time.sleep(pause)
+    if known is None: time.sleep(pause)
+    try: return bool(socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM))
+    except OSError: return False
 
 
 DIAL_GAP, DIAL_LIFE = 15, 60   # seconds until a silent try for a public link gets a second one beside it, and until it is given up
@@ -416,22 +456,24 @@ class Links:
         self.exe, self.port, self.passcode, self.tunnels, self.public, self.short, self.code, self.next_try, self.checked = exe, port, passcode, [], '', '', '', 0.0, 0.0
         self.past = []   # every address this class has had: a page that was opened at one of them may still ask
         self.left, self.next_left = [], 0.0   # the addresses that the short one leads to, and when they are due again
+        self.lit, self.stuck = time.time(), False   # when a public link was last seen, and whether the presenter has been told that none gets out
         self.dials, self.heard, self.turn, self.dialed = [], queue.Queue(), 0, 0.0   # tries that have not answered yet, what they report, how many there have been, when the last one started
 
     def dial(self) -> None:
         """Start one try for a public link. It reports to `heard` once it answers or gives up. Every second try goes over TCP, for a network that lets no QUIC through."""
-        way = ['--protocol', 'http2'] if self.turn % 2 else []; self.turn += 1; self.dialed = time.time()
+        tcp = bool(self.tunnels and not self.tunnels[0]['tcp']) != bool(self.turn % 2)   # the standby link takes the way that the first one does not
+        way = ['--protocol', 'http2'] if tcp else []; self.turn += 1; self.dialed = time.time()
         p = subprocess.Popen([self.exe, 'tunnel', *way, '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
-        t, there = {'p': p, 'url': '', 'bad': 0}, threading.Event(); self.dials.append(t)
+        t, there = {'p': p, 'url': '', 'bad': 0, 'tcp': tcp}, threading.Event(); self.dials.append(t)
         def lines():
             for line in iter(p.stdout.readline, ''):
                 if 'Registered tunnel connection' in line: there.set()
                 yield line
         def run():
             try:
-                url = tunnel_url(lines(), DIAL_LIFE); there.wait(8)   # a computer that asks for a new address too early remembers for minutes that it does not exist
-                self.heard.put((t, url, '') if get_ok(url + '/api/health', DIAL_LIFE) else (t, '', 'The public link did not answer.'))
+                url = tunnel_url(lines(), DIAL_LIFE); there.wait(8)
+                self.heard.put((t, url, '') if findable(url) and get_ok(url + '/api/health', DIAL_LIFE) else (t, '', 'The public link did not answer.'))
             except (SystemExit, OSError, ValueError) as e: self.heard.put((t, '', str(e)))
         threading.Thread(target=run, daemon=True).start()
 
@@ -449,7 +491,7 @@ class Links:
             if t not in self.dials: continue   # a try that was given up when another one won
             self.dials.remove(t)
             if url and url not in self.up():
-                t['url'] = url; self.tunnels.append(t); self.public = self.public or url; self.past = ([url] + self.past)[:20]
+                t['url'] = url; self.turn = 0; self.tunnels.append(t); self.public = self.public or url; self.past = ([url] + self.past)[:20]
                 for d in self.dials: self.close(d)
                 self.dials = []; return url
             self.close(t)
@@ -463,16 +505,16 @@ class Links:
 
     def tell(self) -> None:
         """Hand the addresses to the game server on this laptop, which passes them to the laptops in the room and to the projector."""
-        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'past': self.past, 'public': self.public, 'short': self.short, 'code': self.code}).encode()
+        body = json.dumps({'passcode': self.passcode, 'all': self.up(), 'past': self.past, 'public': self.public, 'short': self.short, 'code': self.code, 'stuck': self.stuck}).encode()
         try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{self.port}/api/links', method='POST', headers={'Content-Type': 'application/json'}, data=body), timeout=5).read()
         except OSError: pass
 
     def shorten(self, now: float) -> None:
-        """Leave today's address behind the short one: at the start, when it changes and every hour. Until a try succeeds the projector shows an address that works.
-        Everybody is sent to the same address, so that a closed tab, opened again, is the same person."""
+        """Leave today's addresses behind the short one: at the start, when they change and every hour. Until a try succeeds the projector shows an address that works.
+        Everybody is sent to the first address, so that a closed tab, opened again, is the same person. Only a laptop that cannot find it takes the second."""
         if self.public not in self.up(): return
-        short = publish(self.code, [self.public])
-        if short: self.left, self.next_left = [self.public], now + 3600
+        both = [self.public] + [u for u in self.up() if u != self.public]; short = publish(self.code, both)
+        if short: self.left, self.next_left = both, now + 3600
         else: self.next_left = now + 30
         self.short = short or (self.short if set(self.left) & set(self.up()) else '')
 
@@ -498,6 +540,10 @@ class Links:
             if self.short != old: self.tell()
             if self.short and not old and not first: said.append(join_lines(self.public, self.code, self.short)[0])
         if first and self.public: said += ['The public link is there.', *join_lines(self.public, self.code, self.short)]
+        if any(t['bad'] < 3 for t in self.tunnels): self.lit = now
+        if (now - self.lit > NO_WAY) != self.stuck:
+            self.stuck = not self.stuck; self.tell()
+            if self.stuck: said += no_way_lines()
         if moved:
             self.tell(); said += ['The class now runs over its second link. Laptops in the room changed over by themselves.'] + ([] if self.short else [f'  Join link for newcomers: {self.public[len("https://"):]}'])
         return said
@@ -583,14 +629,6 @@ def console_link(public: str, session: dict, page: str = '/classroom') -> str:
     return f'{public}{page}#launch={blob}'
 
 
-def finished(port: int, session: dict) -> bool:
-    """The results are out: a show that is closed now stays closed."""
-    try:
-        q = urllib.request.Request(f"http://127.0.0.1:{port}/api/rooms/{session['code']}", headers={'X-Instructor-Key': session['secret']})
-        with urllib.request.urlopen(q, timeout=5) as r: return json.load(r).get('phase') == 'results'
-    except (OSError, ValueError): return False
-
-
 RUNNING = 9   # how a second double-click ends: start_cambridge.bat then closes its window without a question
 STOP = threading.Event()   # set by `quit`: the class ends, everything started here stops and the answers folder goes
 
@@ -616,7 +654,7 @@ def main() -> None:
         say('Starting the game server on this laptop ...')
         server = serve()
         if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
-        links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before)
+        links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before, data_dir)
         if same: say(f"The class {before['session']['code']} was interrupted. It carries on with the same code and every answer. To start afresh instead, type new.")
         else: say('Opening the public link (Cloudflare, free, no account) ...')
         try: same or links.open(30) or say('The public link takes longer than usual. The slides open all the same.')   # an interrupted class shows its slides first, and tend() brings the link
@@ -680,7 +718,7 @@ def main() -> None:
                 server = serve()
                 if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
             two_screens(); asked, gone = seat.asked(), show.gone(time.time())
-            again = gone and not finished(port, session)
+            again = gone and not finished(data_dir)
             if again: say('The show was closed, so it opens again. To end the class, type quit.')
             if asked or again: show.open(class_link(links.public, port, dict(session, short=links.short) if links.short else session)); opened = time.time()
             STOP.wait(1)

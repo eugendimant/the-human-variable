@@ -473,6 +473,7 @@ body.projector .join-known{display:none!important}body.projector .join-known+.pl
 /* how often the room was wrong when it felt sure: all dots are white for five seconds, then the wrong answers turn red */
 .sure-r{fill:#8e939e}.sure-w{fill:#f0685c}.stg-pic .pic-num.sure-n{fill:#f0685c}
 .spot-play :is(.sure-r,.sure-w){animation:sure-r .8s linear calc(5s + var(--el)) backwards}@keyframes sure-r{from{fill:#fff}}
+.stg-sure h2{position:relative}.stg-sure h2[data-ask]::before{content:attr(data-ask);position:absolute;left:0;top:0;width:100%;opacity:0;animation:ask-out .4s linear calc(5s + var(--el)) backwards}@keyframes ask-out{from{opacity:1}}
 .stg-sure.spot-play .late{animation-delay:calc(5.6s + var(--el))}.spot-wait :is(.sure-r,.sure-w){fill:#fff}.spot-wait .late{opacity:0}
 /* the top three arrive as a ceremony: third, second, first */
 .fin-play .fin-top li{animation:fin-in .5s ease-out calc(.7s + var(--p)*1.1s + var(--el)) backwards}@keyframes fin-in{from{opacity:0;transform:translateX(-24px)}}

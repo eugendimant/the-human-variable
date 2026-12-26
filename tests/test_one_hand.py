@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 
 import shortlink as K
-import start_cambridge as L
+import start_cambridge as L; L.DIRECTORIES = ()
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = r'''
 import pathlib, subprocess, sys, tempfile
 tmp = pathlib.Path(sys.argv[1]); tempfile.tempdir = str(tmp); sys.path.insert(0, sys.argv[2])
-import start_cambridge as L
+import start_cambridge as L; L.DIRECTORIES = ()
 stub = tmp / 'stub.py'
 stub.write_text("import time, pathlib\nf = pathlib.Path(__file__).with_name('n'); n = int(f.read_text()) + 1 if f.exists() else 1; f.write_text(str(n))\nprint(f'https://tunnel-number-{n}.trycloudflare.com', flush=True)\nprint('INF Registered tunnel connection', flush=True)\ntime.sleep(300)\n")
 real, ok, free, port = subprocess.Popen, L.get_ok, L.free_port, {}
@@ -21,6 +21,7 @@ def popen(cmd, *a, **k):
     p = real([sys.executable, str(stub)] if cmd[0] == 'STUB' else cmd, *a, **k); note('pids' if '--no-first-run' not in cmd else 'chrome', str(p.pid)); return p
 L.subprocess.Popen = popen; L.cloudflared = lambda: 'STUB'; L.free_port = lambda s=int(sys.argv[3]): port.setdefault('p', free(s))
 L.publish = lambda code, links: note('posted', code + ' ' + ' '.join(links)) or 'eugendimant.github.io/go'
+L.findable = lambda u: True
 L.get_ok = lambda u, t: ok(L.URL_RE.sub(f"http://127.0.0.1:{port['p']}", u), t)
 L.webbrowser.open = lambda u: note('opened', u)
 chrome = sys.argv[4]; L.find_chrome = lambda: chrome or None
@@ -88,7 +89,11 @@ def test_a_second_double_click_and_a_closed_window_never_cost_the_class(tmp_path
         assert f'{code} was interrupted' in o2.read_text() and lap.seat()['session']['code'] == code and (s['participants'], s['responses'], s['challenge'], s['phase']) == (5, 1, 'bz08', 'open') and lap.seat()['port'] == 8560
         until(lambda: lap.lines('posted')[-1] == f'{code} https://tunnel-number-3.trycloudflare.com', 'the new address is not behind the code')
         d, h = until(lambda: (lambda x: x[1].get('Access-Control-Allow-Origin') and x)(lap.ask(origin='https://tunnel-number-1.trycloudflare.com')), 'a page from the address before is not let in'); assert 'https://tunnel-number-3.trycloudflare.com' in d['links']
-        p2.stdin.write('quit\n'); p2.stdin.flush(); p2.wait(30); assert not list(tmp_path.glob('thv_data_*'))
+        # the results are out, pages and the closing question still follow: the class is still worth carrying on. With the closing page up it is over
+        [lap.ask('/control', {'action': a}, key='x') for a in ('close', 'reveal', 'results')]; assert lap.ask(key='x')[0]['phase'] == 'results'; lap.power_off(); p3, o3 = lap.double_click(); until(lambda: 'READY' in o3.read_text(), 'no READY after the results')
+        assert f'{code} was interrupted' in o3.read_text() and lap.seat()['session']['code'] == code and lap.ask(key='x')[0]['phase'] == 'results'
+        folder = next(tmp_path.glob('thv_data_*')); assert not L.finished(folder); (folder / 'show.json').write_text(json.dumps({'code': code, 't': time.time() * 1000, 'at': 47, 'end': True})); assert L.finished(folder) and not L.carry_on(lap.seat()['port'], lap.seat(), folder)
+        p3.stdin.write('quit\n'); p3.stdin.flush(); p3.wait(30); assert not list(tmp_path.glob('thv_data_*'))
     finally: lap.end()
 
 

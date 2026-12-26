@@ -5,7 +5,7 @@ In a container: HOST=0.0.0.0 PORT=8080 python -m server.app
 Environment: see docs/DEPLOYMENT.md.
 """
 from __future__ import annotations
-import hmac, json, os, re, threading, time, urllib.parse
+import hmac, json, os, re, sys, threading, time, urllib.parse
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -70,10 +70,10 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
        f"font-src 'self' data:; connect-src 'self'{' https://*.trycloudflare.com https://ntfy.sh' if os.environ.get('THV_SPARE_LINKS') else ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {FRAME_ANCESTORS}")
 
 # The public addresses of this class, kept by the launcher on the same laptop: a page that loses one address asks the next, and the projector shows the short link that works.
-LINKS: dict = {'all': [], 'past': [], 'short': '', 'public': '', 'code': '', 'v': 0}
+LINKS: dict = {'all': [], 'past': [], 'short': '', 'public': '', 'code': '', 'stuck': False, 'v': 0}
 def set_links(d: dict) -> dict:
     ok = lambda u: isinstance(u, str) and re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', u)
-    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'past': [u for u in d.get('past') or [] if ok(u)][:20], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'v': LINKS['v'] + 1})
+    LINKS.update({'all': [u for u in d.get('all') or [] if ok(u)][:4], 'past': [u for u in d.get('past') or [] if ok(u)][:20], 'public': d['public'] if ok(d.get('public')) else '', 'short': 'eugendimant.github.io/go' if d.get('short') == 'eugendimant.github.io/go' else '', 'code': d['code'] if re.fullmatch(r'[A-Z0-9]{4,8}', str(d.get('code', ''))) else '', 'stuck': d.get('stuck') is True, 'v': LINKS['v'] + 1})
     return {'v': LINKS['v']}
 
 class Limiter:
@@ -227,6 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                     s['etag'] = tag
                     if LINKS['all']: s['links'] = LINKS['all']
                     if admin and LINKS['public']: s['public'], s['short'] = LINKS['public'], LINKS['short']
+                    if admin and LINKS.get('stuck'): s['stuck'] = True
                     if s.get('challenge'):
                         s['decision'] = public_challenge(CHALLENGES[s['challenge']])
                         if s['phase'] == 'revealed': s['evidence'] = CHALLENGES[s['challenge']]
@@ -303,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 128
+    def handle_error(self, request, client_address):   # a laptop that closes its tab in the middle of an answer is no news for the presenter's window
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)): super().handle_error(request, client_address)
 
 def _housekeeping():
     while True:
@@ -314,7 +317,7 @@ def serve(host: str | None = None, port: int | None = None):
     host = host or os.environ.get('HOST', '127.0.0.1'); port = port or int(os.environ.get('PORT', '8502'))
     httpd = Server((host, port), Handler)
     STORE.purge(); TUTOR.purge_cache(); threading.Thread(target=_housekeeping, daemon=True).start()
-    print(f'The Human Variable on http://{"localhost" if host in ("127.0.0.1", "0.0.0.0") else host}:{port}/   classroom: /classroom   tutor: {"Gemini" if TUTOR.enabled else "curated only"}', flush=True)
+    if not os.environ.get('THV_QUIET'): print(f'The Human Variable on http://{"localhost" if host in ("127.0.0.1", "0.0.0.0") else host}:{port}/   classroom: /classroom   tutor: {"Gemini" if TUTOR.enabled else "curated only"}', flush=True)
     httpd.serve_forever()
 
 if __name__ == '__main__':
