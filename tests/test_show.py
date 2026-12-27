@@ -365,7 +365,8 @@ def test_the_talk_runs_to_the_end_when_nobody_can_join(show, browser):
     st = Stage(browser, *show, n=0); seen, wide = [st.name()], []; n = st.pg.evaluate('show.steps.length')
     while st.pg.evaluate('show.at') < n - 1:
         assert st.forward() >= 1, st.name(); seen.append(st.name()); k = st.step()['kind']; g = st.pg.frame_locator('#game')
-        if k == 'open': assert g.locator('.count-row').is_hidden()
+        if k == 'open':   # the answers to choose from stand on the projector, because no laptop shows them
+            c = cl.CHALLENGES[st.step()['id']]; assert g.locator('.count-row').is_hidden() and g.locator('ol.present-opts li').first.is_visible() == (c['format'] in ('choice', 'poll') and not c.get('mirror')) if g.locator('ol.present-opts li').count() else True, st.name()
         if k == 'reveal':
             assert g.locator('.stg-panel').count() == 1 and 'This room' not in g.locator('.stg-panels').inner_text() or g.locator('.stg-panel.stg-wide').count(), st.name()
             wide.append(g.locator('.stg-panel').first.evaluate('e => e.getBoundingClientRect().width / innerWidth'))
