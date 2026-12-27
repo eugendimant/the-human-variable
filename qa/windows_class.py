@@ -32,6 +32,27 @@ def close_all():
     ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'start_cambridge|server.app|cloudflared|update_and_start' -or $_.Name -eq 'chrome.exe' } | Where-Object { $_.ProcessId -ne " + str(os.getpid()) + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
 
 
+def block(on):
+    """The Windows firewall holds cloudflared back, which is what a network without a way out looks like to the class."""
+    ps("Remove-NetFirewallRule -DisplayName 'thv test' -ErrorAction SilentlyContinue" if not on else f"Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'thv test' -Direction Outbound -Action Block -Program '{GAME / '.cloudflared' / 'cloudflared.exe'}'")
+def freeze():
+    """The game server stands still without stopping."""
+    import ctypes; pids = [int(x) for x in ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'server.app' -and $_.Name -like 'py*' } | ForEach-Object { $_.ProcessId }").split()]
+    for i in pids: h = ctypes.windll.kernel32.OpenProcess(0x0800, False, i); ctypes.windll.ntdll.NtSuspendProcess(ctypes.c_void_p(h))
+    return pids
+def ctrl_c(pid):
+    """Ctrl+C in the window of another program."""
+    return subprocess.run([sys.executable, '-c', f"import ctypes, time; k = ctypes.windll.kernel32; k.FreeConsole(); a = k.AttachConsole({pid}); k.SetConsoleCtrlHandler(None, True); b = k.GenerateConsoleCtrlEvent(0, 0); time.sleep(1); raise SystemExit(0 if a and b else 1)"]).returncode == 0
+def hiccups():
+    """Before the class: Ctrl+C ends an ordinary program, so the check in play() means something. The slides cannot be read, and the game starts all the same."""
+    q = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], creationflags=subprocess.CREATE_NEW_CONSOLE); time.sleep(2); sent = ctrl_c(q.pid); time.sleep(2); check(sent and q.poll() is not None, 'control: Ctrl+C ends an ordinary program'); q.poll() is None and q.kill()
+    deck = FOLDER / 'Session4_Test_live.html'; run = lambda: subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(FOLDER / 'update_and_start.ps1'), '-NoStart'], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+    deck.rename(deck.with_suffix('.away')); r = run(); check(r.returncode == 0 and 'from the last start' in r.stdout, 'no slides in the folder: those of the last start ' + r.stdout.strip()[-200:]); deck.with_suffix('.away').rename(deck)
+    import msvcrt
+    with open(deck, 'r+b') as f: msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 100); r = run(); f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 100)
+    check(r.returncode == 0 and 'from the last start' in r.stdout and DECK == (GAME / 'slides' / deck.name).read_text(encoding='utf-8'), 'slides that cannot be read: those of the last start ' + r.stdout.strip()[-200:])
+
+
 LINKS = []
 JOIN_ONLY = bool(os.environ.get('JOIN_ONLY'))   # the joining alone, on many computers at once
 
@@ -66,7 +87,7 @@ def double_click():
 class Window:
     """The black window, with its keyboard."""
     def __init__(self):
-        self.lines = []; self.p = subprocess.Popen(['cmd', '/c', 'start_cambridge.bat'], cwd=GAME, env=dict(os.environ, THV_CHROME=CHROME), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+        self.lines = []; self.p = subprocess.Popen(['cmd', '/c', 'start_cambridge.bat'], cwd=GAME, env=dict(os.environ, THV_CHROME=CHROME), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1, creationflags=subprocess.CREATE_NEW_CONSOLE)
         threading.Thread(target=self.read, daemon=True).start()
     def read(self):
         for l in self.p.stdout: self.lines.append(l.rstrip()); say('  |', re.sub(r'#launch=\S+', '#launch=...', l.rstrip()))
@@ -152,6 +173,22 @@ def play(w, port, join, code, since):
                 for name, q in room: size(name, st['name'], q); q.screenshot(path=str(OUT / f'{len(seen):02d}_{name}_r.png'))
                 if len(shown) < 5: k = len(shown); shown.append(k); picture(*[(g, 'projector'), (room[2][1], 'webkit'), (room[1][1], 'firefox'), (d, 'private'), (room[0][1], 'edge')][k])
                 g.screenshot(path=str(OUT / f'{len(seen):02d}_projector.png'))
+            if st['name'] == 'Page 3':   # the buttons of a clicker, and a hand on the black window
+                g.evaluate('window.mark = 1'); g.keyboard.press('F5'); g.evaluate('document.exitFullscreen()'); g.wait_for_timeout(2500); check(g.evaluate('!!document.fullscreenElement && window.mark === 1'), 'the show takes the full screen back by itself')
+                sent = ctrl_c(w.p.pid); time.sleep(4); w.type('x'); check(sent and w.p.poll() is None and json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/health', timeout=5)) is not None, 'Ctrl+C in the black window ends nothing')
+            if st['name'] == 'Page 9':   # the network of the building goes away for two minutes while the show goes on
+                t = time.time(); block(True); g.keyboard.press('PageDown'); g.wait_for_timeout(1500); nxt = g.evaluate('show.steps[show.at].kind'); check(nxt == 'open', f'without a network the show goes on ({nxt})')
+                try: d.wait_for_function("() => /No way in yet/.test(document.querySelector('#way').innerText)", timeout=240000); say(f'the private screen says so after {time.time() - t:.0f} s')
+                except Exception: check(False, 'the private screen says that there is no way in: ' + d.inner_text('#way'))
+                picture(d, 'private_without_a_network'); block(False); t = time.time()
+                for name, q in room:
+                    try: q.wait_for_selector('#lock-btn', timeout=180000); say(name, f'is back {time.time() - t:.0f} s after the network')
+                    except Exception: check(False, f'{name} did not come back after the network: {q.inner_text("body")[:200]}'); picture(q, f'{name}_no_network')
+                continue
+            if st['name'] == 'Page 12':   # the game server stands still
+                t = time.time(); had = len(w.lines); ids = freeze(); ok = bool(ids)
+                while ok and time.time() - t < 90 and not any('restarted by itself' in l for l in w.lines[had:]): time.sleep(1)
+                check(ok and any('restarted by itself' in l for l in w.lines[had:]), f'a game server that stands still is replaced after {time.time() - t:.0f} s'); time.sleep(5)
             if st['name'] == 'Page 15' and not cut:   # after the results, with a page and a question to come, the black window is closed and the launcher is double-clicked again
                 cut = time.time(); at = g.evaluate('show.at'); g.wait_for_timeout(6000); pull_the_plug(); w = Window(); check(bool(w.wait('carries on with the same code', 60)), 'the class that was cut off carries on'); w.wait('READY', 60); g, d = pages(p, cut)
                 now = g and g.evaluate('show.at'); check(now == at, f'the show stands where it stood ({now} of {at})'); m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 120); check(m and m.group(2) == code, 'the same code'); say(f'back after {time.time() - cut:.0f} s')
@@ -175,7 +212,7 @@ def play(w, port, join, code, since):
 
 
 def main():
-    double_click()
+    double_click(); JOIN_ONLY or hiccups()
     before = set(pathlib.Path(os.environ['TEMP']).glob('thv_data_*')); w = Window(); check(bool(w.wait('READY', 240)), 'READY'); time.sleep(5); link = chrome_link(); check(bool(link), 'Chrome opened on the show')
     m = w.wait(r'Join at:\s+(\S+)\s+Code: (\S+)', 75); check(bool(m), 'the short address ' + (m.group(0).strip() if m else ''))
     port = re.search(r':(\d+)/show', link or ':8502/show').group(1)
@@ -199,5 +236,5 @@ def main():
 
 
 try: main()
-finally: close_all()
+finally: block(False); close_all()
 say('FAILED: ' + ' | '.join(fails) if fails else 'ALL GOOD'); sys.exit(bool(fails))

@@ -3,7 +3,7 @@
 Starts the server on this laptop with a passcode made up at launch, opens a free Cloudflare
 quick tunnel (no account), creates the class session and opens the instructor console at the
 public address, so the join link, QR code and room code on screen work from any laptop.
-Press Ctrl+C or type quit and press Enter to stop everything and remove the temporary answers folder. Closing the window with its X also stops the
+Type quit and press Enter to stop everything and remove the temporary answers folder. Ctrl+C does nothing on Windows, so a copied line never ends a class. Closing the window with its X also stops the
 server and the tunnel, but Windows then skips the clean-up, so the folder stays in the temporary folder until the next launch removes it.
 """
 from __future__ import annotations
@@ -225,6 +225,17 @@ class Seat:
         return sorted(out, key=lambda x: x[0])
 
 
+class Pulse:
+    """Whether the game server still answers. One that runs without answering three times in a row is taken for lost."""
+    def __init__(self, url: str, gap: float = 5): self.url, self.gap, self.next, self.missed = url, gap, time.time() + gap, 0
+
+    def lost(self, now: float) -> bool:
+        if now < self.next: return False
+        self.missed = 0 if get_ok(self.url, .1) else self.missed + 1; self.next = time.time() + (self.gap if not self.missed else 0)
+        if self.missed < 3: return False
+        self.missed = 0; return True
+
+
 def finished(folder: Path) -> bool:
     """The closing page is up (show.js says so): a show that is closed now stays closed. The results come earlier, and pages and a question follow them."""
     try: return json.loads((folder / 'show.json').read_text(encoding='utf-8')).get('end') is True
@@ -338,6 +349,13 @@ def disable_quick_edit() -> None:
         mode = ctypes.c_uint32()
         if h in (0, -1, None) or not k.GetConsoleMode(h, ctypes.byref(mode)): return   # no console attached (a redirected run)
         k.SetConsoleMode(h, (mode.value & ~0x0040) | 0x0080)   # clear ENABLE_QUICK_EDIT_MODE, set ENABLE_EXTENDED_FLAGS
+    except Exception: pass
+
+
+def ignore_ctrl_c() -> None:
+    """Windows: Ctrl+C in the black window, the usual way to copy a line, does not end the class. The server and the tunnels inherit this. The way to end it is `quit`."""
+    if os.name != 'nt': return
+    try: import ctypes; ctypes.windll.kernel32.SetConsoleCtrlHandler(None, True)
     except Exception: pass
 
 
@@ -464,7 +482,7 @@ class Links:
         tcp = bool(self.tunnels and not self.tunnels[0]['tcp']) != bool(self.turn % 2)   # the standby link takes the way that the first one does not
         way = ['--protocol', 'http2'] if tcp else []; self.turn += 1; self.dialed = time.time()
         p = subprocess.Popen([self.exe, 'tunnel', *way, '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
         t, there = {'p': p, 'url': '', 'bad': 0, 'tcp': tcp}, threading.Event(); self.dials.append(t)
         def lines():
             for line in iter(p.stdout.readline, ''):
@@ -635,7 +653,7 @@ STOP = threading.Event()   # set by `quit`: the class ends, everything started h
 
 def main() -> None:
     os.chdir(ROOT)
-    disable_quick_edit()   # first, so a click in the black window during the 30 to 90 seconds before READY cannot pause the launcher
+    ignore_ctrl_c(); disable_quick_edit()   # first, so a click in the black window during the 30 to 90 seconds before READY cannot pause the launcher
     if sys.version_info < (3, 10): raise SystemExit('This needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ and double-click again.')
     passcode = secrets.token_urlsafe(9)   # made up at each launch, never written to the repository
     clean_stale_data_dirs()   # folders an earlier launch left behind when its window was closed with the X
@@ -644,16 +662,16 @@ def main() -> None:
         old.file.with_name('open').touch(); say('The class is already running. Its window comes to the front.'); time.sleep(4); raise SystemExit(RUNNING)
     old = old if age < Seat.RESUME and old.d.get('kind') == 'Class' and old.d.get('session') else None
     port = free_port(old.d['port']) if old else free_port()   # with the same port a show that is still open carries on
-    data_dir = old.file.parent if old else fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (Ctrl+C, quit, or the server stopping)
+    data_dir = old.file.parent if old else fresh_data_dir()   # the answers database lives here, outside the game folder and any Dropbox sync; it is deleted when the launcher ends normally (quit)
     env = server_env(passcode, port, data_dir)
     STOP.clear(); links = None; seat = old or Seat(data_dir); before = dict(seat.d); seat.save(port=port); show = Show(data_dir / 'chrome')
     threading.Thread(target=lambda: [seat.beat() for _ in iter(lambda: STOP.wait(2), True)], daemon=True).start()
-    serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env)
+    serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env, stdin=subprocess.DEVNULL)   # its own keyboard would make a second server wait on Windows for the next key in this window
     ended = old is None   # an interrupted class is kept until it has ended
     try:
         say('Starting the game server on this laptop ...')
         server = serve()
-        if not get_ok(f'http://127.0.0.1:{port}/api/health', 30): raise SystemExit('The game server did not start.')
+        if not get_ok(f'http://127.0.0.1:{port}/api/health', 60): raise SystemExit('The game server did not start.')
         links = Links('', port, passcode); links.past = list(before.get('past', [])); same = carry_on(port, before, data_dir)
         if same: say(f"The class {before['session']['code']} was interrupted. It carries on with the same code and every answer. To start afresh instead, type new.")
         else: say('Opening the public link (Cloudflare, free, no account) ...')
@@ -675,30 +693,37 @@ def main() -> None:
         def fresh(kind: str = 'Class'):
             nonlocal session, record
             guests.set(); record.write(time.time() + 60); session = begin(kind); record = Record(port, session, kind)
-        def keys():
+        def act(line: str) -> None:
             nonlocal opened, guests
+            what = key_action(line)
+            if what == 'quit': STOP.set(); return
+            if what in ('new', 'rehearse'):
+                fresh('Rehearsal' if what == 'rehearse' else 'Class'); say(f'New session {session["code"]}.')
+                if what == 'new':
+                    for ln in join_lines(links.public, session['code'], links.short): say(ln)
+                else:
+                    guests = threading.Event(); threading.Thread(target=rehearse, args=(port, session['code'], guests), daemon=True).start()
+                    say('REHEARSAL. Thirty simulated students are joining. To go back to an empty class, type new.')
+            elif what == 'test':
+                say('Forty simulated laptops are using the public link. This takes two minutes.')
+                try: [say(ln) for ln in load_check(links.public, port, passcode)]
+                except Exception as e: say(f'The test could not run: {e}')
+                return
+            elif what is None: return   # a stray key and Enter does nothing
+            elif not reopen_ok(time.time(), opened): say('The show was opened a moment ago. Wait 5 seconds, then press Enter again.'); return   # one press opens it; a second press must not open another
+            now = dict(session, short=links.short) if links.short else session
+            if what == 'console': open_console(console_link(links.public if links.up() else f'http://127.0.0.1:{port}', now))
+            else: show.open(class_link(links.public, port, now))
+            opened = time.time()
+        def keys():
             try:
-                for line in sys.stdin:
-                    what = key_action(line)
-                    if what == 'quit': STOP.set(); return
-                    if what in ('new', 'rehearse'):
-                        fresh('Rehearsal' if what == 'rehearse' else 'Class'); say(f'New session {session["code"]}.')
-                        if what == 'new':
-                            for ln in join_lines(links.public, session['code'], links.short): say(ln)
-                        else:
-                            guests = threading.Event(); threading.Thread(target=rehearse, args=(port, session['code'], guests), daemon=True).start()
-                            say('REHEARSAL. Thirty simulated students are joining. To go back to an empty class, type new.')
-                    elif what == 'test':
-                        say('Forty simulated laptops are using the public link. This takes two minutes.')
-                        try: [say(ln) for ln in load_check(links.public, port, passcode)]
-                        except Exception as e: say(f'The test could not run: {e}')
-                        continue
-                    elif what is None: continue   # a stray key and Enter does nothing
-                    elif not reopen_ok(time.time(), opened): say('The show was opened a moment ago. Wait 5 seconds, then press Enter again.'); continue   # one press opens it; a second press must not open another
-                    now = dict(session, short=links.short) if links.short else session
-                    if what == 'console': open_console(console_link(links.public if links.up() else f'http://127.0.0.1:{port}', now))
-                    else: show.open(class_link(links.public, port, now))
-                    opened = time.time()
+                while not STOP.is_set():
+                    line = sys.stdin.readline()
+                    if not line:   # Ctrl+C in a Windows window looks like the end of the keyboard and is not
+                        if os.name != 'nt' or not sys.stdin.isatty(): return
+                        STOP.wait(.5); continue
+                    try: act(line)
+                    except Exception as e: say(f'That did not work: {e}')   # the next press of Enter counts all the same
             except (OSError, ValueError): pass   # no keyboard (a test run): the console link is simply not offered again
         threading.Thread(target=keys, daemon=True).start()
         def tend():
@@ -706,26 +731,27 @@ def main() -> None:
                 try:
                     for ln in links.tend(time.time()): say(ln)
                     if links.past != seat.d.get('past'): seat.save(past=list(links.past))
+                    record.write(time.time())
                 except Exception as e: say(f'Link check: {e}')
-                record.write(time.time())
                 STOP.wait(2)
         threading.Thread(target=tend, daemon=True).start()
-        falls = []; ended = False
-        while not STOP.is_set():
-            if server.poll() is not None:   # the answers are in a file, so a new server carries on where the old one stopped
-                falls = [t for t in falls if time.time() - t < 60] + [time.time()]
-                if len(falls) > 5: break
-                server = serve()
-                if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
-            two_screens(); asked, gone = seat.asked(), show.gone(time.time())
-            again = gone and not finished(data_dir)
-            if again: say('The show was closed, so it opens again. To end the class, type quit.')
-            if asked or again: show.open(class_link(links.public, port, dict(session, short=links.short) if links.short else session)); opened = time.time()
+        falls, pulse = [], Pulse(f'http://127.0.0.1:{port}/api/health'); ended = False
+        while not STOP.is_set():   # whatever goes wrong in one round, the next one starts a second later. Only `quit` ends the class
+            try:
+                if server.poll() is None and pulse.lost(time.time()): say('The game server does not answer, so it is started again.'); server.kill(); server.wait(5)
+                if server.poll() is not None:   # the answers are in a file, so a new server carries on where the old one stopped
+                    falls = [t for t in falls if time.time() - t < 60] + [time.time()]
+                    if len(falls) > 5: STOP.wait(10)   # the slides stay up meanwhile
+                    server = serve()
+                    if get_ok(f'http://127.0.0.1:{port}/api/health', 30): links.tell(); say('The game server restarted by itself. No answer has been lost.')
+                two_screens(); asked, gone = seat.asked(), show.gone(time.time())
+                again = gone and not finished(data_dir)
+                if again: say('The show was closed, so it opens again. To end the class, type quit.')
+                if asked or again: show.open(class_link(links.public, port, dict(session, short=links.short) if links.short else session)); opened = time.time()
+            except Exception as e: say(f'Show check: {e}')
             STOP.wait(1)
         if record.write(time.time() + 60): say(f'What the room said is kept here: {record.path}')
-        ended = STOP.is_set()
-        if ended: say('Stopping the class and removing the temporary answers folder.')
-        else: say('The game server stopped. Close this window and double-click again. The class carries on with the same code.')
+        ended = True; say('Stopping the class and removing the temporary answers folder.')
     except KeyboardInterrupt: ended = True
     finally:
         STOP.set(); show.close()

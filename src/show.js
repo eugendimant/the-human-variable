@@ -41,7 +41,7 @@ function standing(s) {
 }
 function show(which) { side = which; deckF.classList.toggle('on', which === 'deck'); gameF.classList.toggle('on', which === 'game'); if (which === 'game') game.fit() }
 // The timetable: on the day by the clock on the wall (14:45), in a rehearsal from the moment page 1 is left. A dot in the corner says "more than two minutes behind"
-const DAY = new Date(2027, 1, 12, 14, 45).getTime();
+const DAY = Date.UTC(2027, 1, 12, 14, 45);   // Greenwich time, whatever time zone the laptop is set to
 let behind = 0;
 function minutes() { const t = Date.now(), d = (t - DAY) / 60000; if (d > -15 && d < 120) return d; return log.length > 1 ? (t - log[1].t) / 60000 + 1 : 0 }
 const following = () => { const s = steps[at]; return s && steps.slice(at + 1).find(x => x.due > s.due && !out.has(x.page)) };
@@ -83,8 +83,11 @@ function ahead() { let j = at + 1; while (j < steps.length && (isDeck(steps[j]) 
 // More than two minutes late: K takes the next page that may go out of the running order. Typing its number still shows it
 const offer = () => { if (lag() <= 2) return 0; const s = steps.find((x, j) => j > at && isDeck(x) && game.spare().includes('p' + x.page) && !out.has(x.page)); return s ? s.page : 0 };
 function drop() { const n = offer(); if (n) { out.add(n); keep() } }
-// Results need at least one revealed decision, and a room with no shared mistake goes straight to the full screen
-function possible(j) { const s = steps[j], g = game.state(); if (s.kind === 'spot' || s.kind === 'all') return (g.revealed || []).length > 0; return true }
+// Results need a room and a revealed decision, and a room with no shared mistake goes straight to the full screen. Without any answer the screens that show nothing but the room are left out, so the talk also runs when nobody can join
+function possible(j) {
+  const s = steps[j], g = game.state(); if (s.kind === 'spot' || s.kind === 'all') return g.participants > 0 && (g.revealed || []).length > 0;
+  return !(['close', 'reveal'].includes(s.kind) && g.challenge === s.id && !g.responses && game.ours(s.id));
+}
 // After B a press only brings the picture back, so no decision opens behind a black screen
 const lit = () => { const b = document.body.classList, was = b.contains('off'); b.remove('off'); return was };
 async function back() {
@@ -150,14 +153,19 @@ async function place() {
     await wait(500); if (!desk || desk.closed) privately();
   } catch { } finally { placing = 0 }
 }
+// The stop button of a clicker sends Escape, and Chrome then leaves the full screen on its own. The show takes it back, at once where Chrome allows it and otherwise with the next press. Only F leaves it for good
+let full = false;
+const fill = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) full = true; else if (full) setTimeout(() => { if (full && !placing && !document.fullscreenElement) fill() }, 300) });
 async function watch() {
   try { if ((await navigator.permissions.query({ name: 'window-management' })).state !== 'granted') return; screens = await getScreenDetails() } catch { return }
   let t = 0; screens.addEventListener('screenschange', () => { clearTimeout(t); t = setTimeout(place, 1500) }); await place();
 }
 function key(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
-  if (['F5', 'F11', 'F12', 'Tab'].includes(k)) return;
+  if (['F11', 'F12', 'Tab'].includes(k)) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+  if (k === 'F5') return fill();   // the start button of a clicker: the show fills the screen and is never loaded again
   if (/^[0-9]$/.test(k)) { num += k; return }
   if (k === 'Enter' && num) { const n = +num; num = ''; act(() => jump(n)); return } num = '';
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n'].includes(k)) press();
@@ -169,10 +177,10 @@ function key(e) {
   else if (k === 'm' || k === 'M') privately();
   else if (k === 'h' || k === 'H') game.hide();
   else if (k === 'j' || k === 'J') game.join();
-  else if (k === 'f' || k === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
+  else if (k === 'f' || k === 'F') { if (document.fullscreenElement) { full = false; document.exitFullscreen() } else fill() }
   else if (k === 'b' || k === 'B' || k === '.') document.body.classList.toggle('off');
 }
-function press() { if (performance.now() - since < hold) return; act(forward) }   // a second press right after a change is a slip: it never skips a result
+function press() { if (full && !document.fullscreenElement && !placing) fill(); if (performance.now() - since < hold) return; act(forward) }   // a second press right after a change is a slip: it never skips a result
 
 async function ready(f, what) { for (let i = 0; i < 200; i++) { try { const x = f(); if (x) return x } catch { } await wait(50) } throw Error(what) }
 (async () => {
