@@ -76,14 +76,14 @@ function tick() {
   const F = $('#fixes'); if (F._h !== own) { F._h = own; F.innerHTML = own; F.hidden = !own; let z = 3.4; do F.style.fontSize = z + 'vh'; while (F.scrollHeight > F.clientHeight && (z -= .1) > 1.2); }
   if (own) put($('#n2'), V.some(v => v.note) ? 'Click a fix to show it large' : 'Their fixes');
   const way = s.game.way(), W3 = st.stuck ? '<b>No way in yet.</b> Use your phone’s hotspot.' : way ? `Late? <b>${esc(way[0])}</b> Code <b>${esc(way[1])}</b>` : ''; if ($('#way')._h !== W3) $('#way').innerHTML = $('#way')._h = W3;
-  const o = s.offer(); put($('#skip'), told || (opener.document.body.classList.contains('off') ? 'The projector is black. Press B or forward.' : o ? `Press K to skip page ${o}` : ''));
+  const o = s.offer(); put($('#skip'), told || (!document.hasFocus() && !opener.document.hasFocus() ? 'Click here once. The clicker is in another window.' : opener.document.body.classList.contains('off') ? 'The projector is black. Press B or forward.' : o ? `Press K to skip page ${o}` : ''));
   const sw = s.steps.findIndex(x => x.id === 'bz08' || x.id === 'dimant-requiem-forecast'), keys = [now.page < 3 || now.page === 21 ? ['S', 'other opening'] : sw > s.at ? ['S', s.steps[sw].id === 'bz08' ? 'swap decision 7' : 'day-care question back'] : null, own && V.some(v => v.note) ? ['H', 'hide the fixes'] : ['B', 'black'], ['18', 'pilot'], ['19', 'day care'], ['T', 'times'], (s.deck.asked || []).length ? ['Q', 'questions'] : null].filter(Boolean);
   const H = keys.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join(''); if ($('#keys')._h !== H) $('#keys').innerHTML = $('#keys')._h = H;
 }
 // A click on somebody's fix puts it on the projector at full size, a second click takes it down
 $('#fixes').addEventListener('click', e => { const p = e.target.closest('[data-fix]'), s = show(); if (p && s) { s.game.fix(+p.dataset.fix); tick() } });
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || ['F5', 'F11', 'F12', 'Tab'].includes(e.key)) return; e.preventDefault(); if (e.repeat) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || ['F11', 'F12', 'Tab'].includes(e.key)) return; e.preventDefault(); if (e.repeat) return;
   const s = show(), k = e.key.toLowerCase(), T = $('#times');
   if (k === 'f') return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
   if (!s || k === 'm') return;

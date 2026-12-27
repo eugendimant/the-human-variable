@@ -358,3 +358,41 @@ def test_a_later_page_shown_early_comes_back_and_no_decision_is_lost(show, brows
     st = Stage(browser, *show); st.until('Page 7'); st.keys('1', '4', 'Enter'); assert st.name() == 'Page 7'
     for _ in range(3): st.keys('PageDown')
     assert st.name() == 'Page 7'; st.forward(); assert st.step()['kind'] == 'open' and st.step()['id'] == 'misperceived-norms-support' and not st.errors, st.errors
+
+
+def test_the_talk_runs_to_the_end_when_nobody_can_join(show, browser):
+    """No link, no laptops: the questions are put to the room by voice, the study has the reveal to itself, and the screens that show nothing but the room are left out."""
+    st = Stage(browser, *show, n=0); seen, wide = [st.name()], []; n = st.pg.evaluate('show.steps.length')
+    while st.pg.evaluate('show.at') < n - 1:
+        assert st.forward() >= 1, st.name(); seen.append(st.name()); k = st.step()['kind']; g = st.pg.frame_locator('#game')
+        if k == 'open': assert g.locator('.count-row').is_hidden()
+        if k == 'reveal':
+            assert g.locator('.stg-panel').count() == 1 and 'This room' not in g.locator('.stg-panels').inner_text() or g.locator('.stg-panel.stg-wide').count(), st.name()
+            wide.append(g.locator('.stg-panel').first.evaluate('e => e.getBoundingClientRect().width / innerWidth'))
+    assert seen[-1] == 'Page 17' and len(wide) == 8 and min(wide) > .8, (seen, wide)
+    assert not {'Results', 'Results, top three', 'The brakes fail, stopped', 'The brakes fail, with a message, result', 'Your next fix, result'} & set(seen), seen
+    assert not st.errors, st.errors
+
+
+def test_the_buttons_of_a_clicker_never_load_the_show_again_or_leave_the_full_screen(show, browser):
+    st = Stage(browser, *show); st.until('Page 3'); st.pg.evaluate('window.mark = 1'); full = lambda: st.pg.evaluate('!!document.fullscreenElement')
+    st.keys('F5'); assert full() and st.name() == 'Page 3'   # its start button
+    st.keys('Shift+F5'); assert full() and st.pg.evaluate('window.mark') == 1
+    st.pg.evaluate('document.exitFullscreen()'); st.pg.wait_for_timeout(200); st.forward(); st.pg.wait_for_timeout(500); assert full() and st.name() == 'Page 4'   # its stop button, then forward
+    st.keys('f'); assert not full(); st.forward(); st.pg.wait_for_timeout(500); assert not full() and not st.errors, st.errors   # F means it
+
+
+def test_the_private_screen_says_when_the_clicker_is_in_another_window(show, browser):
+    st = Stage(browser, *show); st.forward()
+    with st.pg.expect_popup() as pop: st.pg.keyboard.press('m')
+    d = pop.value; d.wait_for_timeout(900); assert d.is_hidden('#skip')
+    for w in (d, st.pg): w.evaluate('document.hasFocus = () => false')
+    d.wait_for_timeout(600); assert 'Click here once' in d.text_content('#skip')
+    st.pg.evaluate('document.hasFocus = () => true'); d.wait_for_timeout(600); assert d.is_hidden('#skip') and not st.errors, st.errors
+
+
+def test_the_clock_follows_cambridge_in_any_time_zone(show, browser):
+    for zone in ('America/New_York', 'Europe/Berlin', 'Europe/London'):
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 720}, timezone_id=zone); ctx.clock.install(time='2027-02-12T15:00:00Z')
+        S, base = show; s = S.create('C', PRE); pg = ctx.new_page(); blob = base64.urlsafe_b64encode(json.dumps({**s, 'public': ''}).encode()).decode().rstrip('=')
+        pg.goto(base + '/show#launch=' + blob); pg.clock.run_for(3000); pg.wait_for_function('() => window.show', timeout=20000); assert 14.9 < pg.evaluate('show.minutes()') < 16, zone; ctx.close()

@@ -613,3 +613,20 @@ def test_the_load_check_fills_a_room_of_its_own_and_says_what_happened(tmp_path)
         gone = L.load_check('http://127.0.0.1:9', port, '', 4, 2); assert gone[0].startswith('0 of 4') and 'struggled' in gone[1]
     finally: srv.shutdown()
     assert L.key_action(' Test ') == 'test'
+
+
+def test_a_server_that_runs_without_answering_is_found_after_three_looks():
+    import http.server, threading
+    hang = threading.Event()
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self): self.send_response(500 if hang.is_set() else 200); self.end_headers()
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    p = L.Pulse(f'http://127.0.0.1:{srv.server_address[1]}/', gap=0)
+    assert not any(p.lost(time.time()) for _ in range(4)); hang.set(); assert [p.lost(time.time()) for _ in range(3)] == [False, False, True]
+    hang.clear(); assert not p.lost(time.time()) and p.missed == 0; srv.shutdown()
+
+
+def test_only_quit_ends_the_class():
+    src = Path(L.__file__).read_text(encoding='utf-8'); loop = src[src.index('while not STOP.is_set():   # whatever goes wrong'):src.index("ended = True; say('Stopping the class")]
+    assert 'break' not in loop and 'except Exception' in loop and 'ignore_ctrl_c(); disable_quick_edit()' in src

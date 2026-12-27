@@ -489,3 +489,4 @@ body.projector .join-known{display:none!important}body.projector .join-known+.pl
 .own-big li.on{border-color:#e8b23a;color:#e8b23a}
 .stg-rows.stacked .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*2.7)));gap:calc(var(--u)*.45)}.stg-rows.stacked .stg-ppl.four{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.65)));gap:calc(var(--u)*.35)}
 .stg-fin .fin-rows .stg-row:has(.stg-ppl){grid-template-columns:minmax(0,1.25fr) 2.1ch minmax(0,1.5fr);column-gap:calc(var(--u)*.9)}.stg-fin .fin-rows .stg-row:has(.stg-ppl) b{text-align:right}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.45)));gap:calc(var(--u)*.22) calc(var(--u)*.35)}
+.in-show .count-row.nobody{visibility:hidden}.stg .stg-panels>.stg-panel:only-child{flex:1 1 0!important}   /* a talk without a room: no count of nobody, and the study over the whole width */

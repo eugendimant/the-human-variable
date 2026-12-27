@@ -21,7 +21,7 @@ jobs:
   class:
     if: github.event_name == 'push'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: python -m pip install -q playwright
