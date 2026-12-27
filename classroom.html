@@ -1271,6 +1271,7 @@ body.projector .join-known{display:none!important}body.projector .join-known+.pl
 .stg-fin .fin-rows .stg-row:has(.stg-ppl){grid-template-columns:minmax(0,1.25fr) 2.1ch minmax(0,1.5fr);column-gap:calc(var(--u)*.9)}.stg-fin .fin-rows .stg-row:has(.stg-ppl) b{text-align:right}.stg-fin .stg-ppl{grid-template-columns:repeat(var(--c),minmax(0,calc(var(--u)*1.45)));gap:calc(var(--u)*.22) calc(var(--u)*.35)}
 .in-show .count-row.nobody{visibility:hidden}.stg .stg-panels>.stg-panel:only-child{flex:1 1 0!important}   
 body.projector.projector .play-grid>.card[data-told]:has(.nobody):not(:has(.rv,.mir-ask)) ol.present-opts{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*.8) calc(var(--u)*3);margin:calc(var(--u)*1.2) 0 0;padding:0;list-style:none}body.projector.projector .play-grid>.card[data-told]:has(.nobody):not(:has(.rv,.mir-ask)) ol.present-opts li{font-size:calc(var(--u)*2.2*var(--q,1));line-height:1.3;margin:0;padding:0;border:0}   
+@media (max-aspect-ratio:3/2){.stg-panels:has(.stg-panel.late .stg-pic) .stg-panel:first-child:not(:only-child){flex:0 0 34%}}   
 </style></head>
 <body>
 <header class="bar"><div class="bar-in"><a class="brand" href="./">The Human Variable</a><span class="kicker" style="margin-left:auto">Instructor console</span></div></header>
@@ -3821,7 +3822,7 @@ function revealStage(c, a, controls) {
     body = `<ol class="own-big">${c.options.map((t, i) => `<li${i === v.answer ? ' class="on"' : ''}><b>${i + 1}</b><span>${esc(t)}</span></li>`).join('')}</ol>` }
   else if (c.own) { lateHead = false; let k = 0;
     const said = i => (state.voices || []).filter(v => v.answer === i && v.note).map(v => v.note), named = !hideFixes && (state.voices || []).some(v => v.note), d = named ? 26 : 60, cols = Math.max(6, Math.ceil(Math.max(...a.counts) / (a.n > 12 ? 2 : 1)));
-    body = `<div class="own-rv${named ? ' named' : a.n > 12 ? ' two' : ''}" style="--d:${d}px;--c:${cols};--f:30px">${c.options.map((t, i) => { const w = named ? said(i) : []; return `<p>${esc(t)}${st.reminders ? `<small>${esc(st.reminders[i])}</small>` : ''}</p><b class="num">${a.counts[i]}</b><span>${w.map(x => `<em><i style="--i:${k++}"></i>${esc(x)}</em>`).join('')}${(x => x && named ? `<em class="bare">${x}</em>` : x)(Array.from({ length: a.counts[i] - w.length }, () => `<i style="--i:${k++}"></i>`).join(''))}</span>` }).join('')}</div>` }
+    body = `<div class="own-rv${named ? ' named' : a.n > 12 ? ' two' : ''}" style="--d:${d}px;--c:${cols};--f:30px;zoom:${Math.max(1, Math.min(innerWidth / 1280, innerHeight / 720)).toFixed(3)}">${c.options.map((t, i) => { const w = named ? said(i) : []; return `<p>${esc(t)}${st.reminders ? `<small>${esc(st.reminders[i])}</small>` : ''}</p><b class="num">${a.counts[i]}</b><span>${w.map(x => `<em><i style="--i:${k++}"></i>${esc(x)}</em>`).join('')}${(x => x && named ? `<em class="bare">${x}</em>` : x)(Array.from({ length: a.counts[i] - w.length }, () => `<i style="--i:${k++}"></i>`).join(''))}</span>` }).join('')}</div>` }
   else if (f === 'poll') { if (cmp) head = 'Nobody has answered both polls yet'; lateHead = false; body = stagePanel('This room', '', stageRows(rows(a.counts), Math.max(1, a.n), true)) }
   else {
     let room = '';

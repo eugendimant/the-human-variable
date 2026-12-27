@@ -397,3 +397,14 @@ def test_the_clock_follows_cambridge_in_any_time_zone(show, browser):
         ctx = browser.new_context(viewport={'width': 1280, 'height': 720}, timezone_id=zone); ctx.clock.install(time='2027-02-12T15:00:00Z')
         S, base = show; s = S.create('C', PRE); pg = ctx.new_page(); blob = base64.urlsafe_b64encode(json.dumps({**s, 'public': ''}).encode()).decode().rstrip('=')
         pg.goto(base + '/show#launch=' + blob); pg.clock.run_for(3000); pg.wait_for_function('() => window.show', timeout=20000); assert 14.9 < pg.evaluate('show.minutes()') < 16, zone; ctx.close()
+
+
+def test_the_closing_screen_is_as_large_on_a_full_hd_projector(show, browser):
+    st = Stage(browser, *show); S = st.S; S.control(st.s['code'], st.s['secret'], 'open', 'own-fix-poll')
+    for i, t in enumerate(st.toks): S.submit(st.s['code'], t, i % 4, None, 'own-fix-poll', 'Late fee')
+    S.control(st.s['code'], st.s['secret'], 'reveal'); share = []
+    for w, h in ((1280, 720), (1920, 1080)):
+        ctx = browser.new_context(viewport={'width': w, 'height': h}); pg = st.open(ctx); g = pg.frame_locator('#game'); g.locator('.own-rv').wait_for(); pg.wait_for_timeout(800)
+        share.append(g.locator('.own-rv b').first.evaluate('e => e.getBoundingClientRect().height / innerHeight'))
+        assert g.locator('.own-rv').evaluate('e => Math.max(...[...e.children].map(x => x.getBoundingClientRect().bottom)) <= innerHeight'); ctx.close()
+    assert abs(share[0] - share[1]) < .01 and not st.errors, share
