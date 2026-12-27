@@ -482,7 +482,7 @@ class Links:
         tcp = bool(self.tunnels and not self.tunnels[0]['tcp']) != bool(self.turn % 2)   # the standby link takes the way that the first one does not
         way = ['--protocol', 'http2'] if tcp else []; self.turn += 1; self.dialed = time.time()
         p = subprocess.Popen([self.exe, 'tunnel', *way, '--no-autoupdate', '--url', f'http://127.0.0.1:{self.port}'],
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', bufsize=1)
         t, there = {'p': p, 'url': '', 'bad': 0, 'tcp': tcp}, threading.Event(); self.dials.append(t)
         def lines():
             for line in iter(p.stdout.readline, ''):
@@ -666,7 +666,7 @@ def main() -> None:
     env = server_env(passcode, port, data_dir)
     STOP.clear(); links = None; seat = old or Seat(data_dir); before = dict(seat.d); seat.save(port=port); show = Show(data_dir / 'chrome')
     threading.Thread(target=lambda: [seat.beat() for _ in iter(lambda: STOP.wait(2), True)], daemon=True).start()
-    serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env)
+    serve = lambda: subprocess.Popen([sys.executable, '-m', 'server.app'], cwd=ROOT, env=env, stdin=subprocess.DEVNULL)   # its own keyboard would make a second server wait on Windows for the next key in this window
     ended = old is None   # an interrupted class is kept until it has ended
     try:
         say('Starting the game server on this laptop ...')
